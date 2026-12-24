@@ -89,9 +89,16 @@ const Desktop = struct {
 
     /// Everything Zeno sent before it answers this has been heard after it.
     fn catchUp(d: *Desktop) !void {
-        // Its thread announces between two rounds of answers.
-        for (0..2) |_| try d.expectText("Zeno Player", app, "Identity");
+        // What its thread took it announces before it answers anything more.
+        while (d.hasNews()) try io.sleep(.fromMilliseconds(1), .awake);
+        try d.expectText("Zeno Player", app, "Identity");
         while (try SdBus.more(d.lib.sd_bus_process(d.bus, null))) {}
+    }
+
+    fn hasNews(d: *Desktop) bool {
+        d.remote.monitor.lock();
+        defer d.remote.monitor.unlock();
+        return d.remote.news.changed or d.remote.news.jumped;
     }
 
     /// Tells `facts`, and expects just these properties to be announced.
