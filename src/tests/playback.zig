@@ -323,3 +323,31 @@ fn runFor(f: *Fixture, seconds: f64) !void {
         try std.testing.io.sleep(.fromMilliseconds(10), .awake);
     }
 }
+
+test "a damaged file that claims an endless length plays as one of unknown length" {
+    var folder: Folder = .init();
+    defer folder.deinit();
+    const path = try folder.copy(Fixture.clip, "damaged.mkv");
+    const a = folder.arena.allocator();
+    const bytes = try folder.tmp.dir.readFileAlloc(std.testing.io, "damaged.mkv", a, .limited(1 << 24));
+    // Matroska's Duration, eight bytes long.
+    const at = std.mem.indexOf(u8, bytes, &.{ 0x44, 0x89, 0x88 }).? + 3;
+    std.mem.writeInt(u64, bytes[at..][0..8], @bitCast(@as(f64, 1e300)), .big);
+    try folder.tmp.dir.writeFile(std.testing.io, .{ .sub_path = "damaged.mkv", .data = bytes });
+
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    f.state.queue.open(&.{path}, .replace);
+    try f.wait(struct {
+        fn done(x: *Fixture) bool {
+            return !x.player.loading and x.player.time > 0;
+        }
+    }.done);
+    try expectEqual(0, f.player.duration);
+    // To its middle, and near its end.
+    f.t.typeText("5");
+    f.t.key(.end);
+    f.t.settle(0.5);
+    try expect(f.player.open);
+}

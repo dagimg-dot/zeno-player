@@ -287,6 +287,19 @@ test "with nothing open the media keys that need a file do nothing" {
     try d.expectRefused(".Failed", d.press("PlayPause"));
 }
 
+test "a length beyond all reason is announced as the longest there is" {
+    var d: Desktop = undefined;
+    try d.open();
+    defer d.close();
+    var facts = film;
+    facts.duration = 1e297;
+    d.remote.tell(facts);
+    try d.expectText("Paused", player, "PlaybackStatus");
+    facts.state = .playing;
+    d.remote.tell(facts);
+    try d.expectText("Playing", player, "PlaybackStatus");
+}
+
 test "the desktop can move in the file, and past its end to the next" {
     var d: Desktop = undefined;
     try d.open();

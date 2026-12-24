@@ -125,7 +125,7 @@ pub fn drain(p: *Player) void {
 fn update(p: *Player, event: mpv.Event) void {
     switch (event) {
         .time => |seconds| p.time = seconds,
-        .duration => |seconds| p.duration = seconds,
+        .duration => |seconds| p.duration = plausible(seconds),
         .volume => |percent| p.volume = percent,
         .paused => |paused| p.paused = paused,
         .muted => |muted| p.muted = muted,
@@ -154,6 +154,13 @@ fn update(p: *Player, event: mpv.Event) void {
         },
         .loaded, .arrived, .picture_saved => unreachable,
     }
+}
+
+/// A damaged file may claim any length, and times are reckoned from it. What
+/// can't be true is as good as none.
+fn plausible(length: f64) f64 {
+    const longest = 10 * std.time.s_per_day * 365;
+    return if (length > 0 and length < longest) length else 0;
 }
 
 fn finish(p: *Player, how: Finish) void {

@@ -357,7 +357,7 @@ fn trackPath(buf: *[32]u8, file: u32) [:0]const u8 {
 }
 
 fn toMicroseconds(time: f64) i64 {
-    return @intFromFloat(@round(time * microseconds));
+    return std.math.lossyCast(i64, @round(time * microseconds));
 }
 
 fn seconds(time: i64) f64 {
