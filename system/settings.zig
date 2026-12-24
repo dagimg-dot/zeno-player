@@ -41,19 +41,10 @@ pub fn save(io: std.Io, at: Folders, s: *const Settings) !void {
     var w: std.Io.Writer = .fixed(&text);
     try s.write(&w);
 
-    const cwd = std.Io.Dir.cwd();
-    try cwd.createDirPath(io, at.settings);
+    try std.Io.Dir.cwd().createDirPath(io, at.settings);
     var path_buf: [std.fs.max_path_bytes]u8 = undefined;
     const path = try std.fmt.bufPrint(&path_buf, "{s}/{s}", .{ at.settings, settings_file });
-    // A settings file linked from elsewhere (a dotfiles folder) is written
-    // where it lives, so the link stays a link.
-    var link_buf: [std.fs.max_path_bytes]u8 = undefined;
-    var target_buf: [std.fs.max_path_bytes]u8 = undefined;
-    const final = if (cwd.readLink(io, path, &link_buf)) |n| blk: {
-        const link = link_buf[0..n];
-        break :blk if (std.fs.path.isAbsolute(link)) link else try std.fmt.bufPrint(&target_buf, "{s}/{s}", .{ at.settings, link });
-    } else |_| path;
-    try replace.file(io, final, w.buffered());
+    try replace.file(io, path, w.buffered());
 }
 
 pub fn addUserThemes(io: std.Io, at: Folders, lib: *core.themes.Library) void {
