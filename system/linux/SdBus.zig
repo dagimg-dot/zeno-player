@@ -2,7 +2,8 @@ const std = @import("std");
 
 /// D-Bus through sd-bus. It is looked for while Zeno runs, not when it is
 /// built: systems without systemd have the same library under another name,
-/// or none, and then only the file picker and the media keys are missing.
+/// or none, and then the file picker, the media keys and what the timer does
+/// to the computer are missing.
 const Library = @This();
 
 const names = [_][:0]const u8{ "libsystemd.so.0", "libelogind.so.0", "libbasu.so.0" };
@@ -64,6 +65,7 @@ pub const Entry = extern struct {
 };
 
 sd_bus_open_user: *const fn (bus: *?*Bus) callconv(.c) c_int,
+sd_bus_open_system: *const fn (bus: *?*Bus) callconv(.c) c_int,
 sd_bus_flush_close_unref: *const fn (bus: ?*Bus) callconv(.c) ?*Bus,
 sd_bus_get_unique_name: *const fn (bus: *Bus, name: *?[*:0]const u8) callconv(.c) c_int,
 sd_bus_match_signal: *const fn (bus: *Bus, slot: ?*?*Slot, sender: [*:0]const u8, path: [*:0]const u8, interface: [*:0]const u8, member: [*:0]const u8, handler: Handler, ctx: ?*anyopaque) callconv(.c) c_int,
