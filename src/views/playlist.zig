@@ -1,0 +1,82 @@
+const core = @import("zeno-core");
+const nanoui = @import("nanoui");
+const zeno_ui = @import("zeno-ui");
+const State = @import("zeno-app").State;
+const panel = @import("panel.zig");
+
+const ui = nanoui.ui;
+const controls = zeno_ui.controls;
+const drop_zone = zeno_ui.drop_zone;
+
+const row_height = 40;
+
+pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, box: ui.Div) void {
+    if (drop_zone.take(c, box)) |links| s.queue.openLinks(links, .add);
+    drop_zone.hint(c, k, box, "Add to playlist");
+    const count = s.queue.playlist.paths.items.len;
+
+    const header = panel.beginHeader(c, k, "Playlist");
+    if (panel.button(c, k, .{ .icon = .add, .label = "Add files" })) s.picker.show(.add_files);
+    if (panel.button(c, k, .{ .icon = .save, .label = "Save playlist", .disabled = count == 0 })) s.picker.show(.save_playlist);
+    panel.endHeader(c, s, k, header);
+    if (count == 0) return empty(c, k);
+
+    var remove: ?usize = null;
+    ui.key(c, "files");
+    var rows = ui.list(c, .{ .count = count, .row_height = row_height, .padding = .{ .left = 8, .right = 8, .bottom = 12 }, .scroll_to = toPlaying(c, s) });
+    while (rows.next()) |i| if (file(c, s, k, i)) {
+        remove = i;
+    };
+    rows.end();
+    if (remove) |i| {
+        s.queue.remove(i);
+        c.changed = true;
+    }
+}
+
+/// How far to scroll the list, whose id is next, for the playing file to be
+/// in the middle; null when it is in sight already or wasn't asked for.
+fn toPlaying(c: *ui.Context, s: *State) ?f32 {
+    if (!s.overlay.find_playing) return null;
+    s.overlay.find_playing = false;
+    const current = s.queue.playlist.current orelse return null;
+    const id = c.peekId(null);
+    const height = if (c.rects.get(id)) |r| r.h else c.size.h;
+    const from = c.scroll.get(id) orelse 0;
+    const top = row_height * @as(f32, @floatFromInt(current));
+    if (top >= from and top + row_height <= from + height) return null;
+    return @max(0, top - (height - row_height) / 2);
+}
+
+fn empty(c: *ui.Context, k: zeno_ui.Colors) void {
+    const box = ui.div(c).column().wFull().grow().center().px(30);
+    defer box.end();
+    ui.text(c, "Drop videos or folders here to add them.", .{ .size = 13, .color = k.secondary, .wrap = true });
+}
+
+/// True when the file is to be taken out.
+fn file(c: *ui.Context, s: *State, k: zeno_ui.Colors, i: usize) bool {
+    const path = s.queue.playlist.paths.items[i];
+    const current = s.queue.playlist.current == i;
+    const name = core.media.title(path);
+    const row = ui.div(c).row().wFull().h(row_height).pl(6).pr(4).gap(8).itemsCenter().rounded(9).control();
+    defer row.end();
+    _ = if (current) row.bg(k.selected) else row.hover(k.hover);
+    const ink = if (current) k.selected_text else k.text;
+    {
+        const lead = ui.div(c).w(26).row().justifyCenter().itemsCenter();
+        defer lead.end();
+        if (current)
+            zeno_ui.icon.draw(c, if (s.player.paused) .pause else .play, 15, ink)
+        else
+            ui.text(c, c.print("{d}", .{i + 1}), .{ .size = 12, .tabular = true, .color = k.tertiary });
+    }
+    ui.text(c, name, .{ .size = 13, .weight = if (current) .semibold else .regular, .color = ink, .truncate = .middle });
+    ui.spacer(c);
+
+    const it = c.interact(row.index, .{ .focusable = true });
+    ui.access.describe(c, row.index, .{ .label = name, .selected = current });
+    const removed = it.hovered and controls.iconButton(c, k, .{ .icon = .close, .label = "Remove from playlist", .size = 28, .icon_size = 14 });
+    if (it.clicked and !removed) s.queue.play(i);
+    return removed;
+}

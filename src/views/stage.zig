@@ -1,0 +1,95 @@
+const nanoui = @import("nanoui");
+const zeno_ui = @import("zeno-ui");
+const State = @import("zeno-app").State;
+const Trouble = @import("zeno-screen").Trouble;
+const side_panel = @import("side_panel.zig");
+
+const ui = nanoui.ui;
+const controls = zeno_ui.controls;
+const drop_zone = zeno_ui.drop_zone;
+const logo = zeno_ui.logo;
+const motion = zeno_ui.motion;
+
+const wheel_percent = 5;
+const logo_side = 84;
+/// Below this the start screen has room for its words only.
+const logo_height = 360;
+/// Kept free for the bar when there are words where the video would be.
+const controls_room = 100;
+/// Seconds. Most files are there before it, and would only make it flash.
+const patience = 0.6;
+
+pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, width: f32) void {
+    ui.key(c, "stage");
+    const stage = ui.div(c).column().w(width).hFull().center().gap(18).wheel();
+    defer stage.end();
+    ui.access.describe(c, stage.index, .{ .role = .group, .label = "Video" });
+
+    // A panel that covers the stage takes the drops itself.
+    const takes_drops = !side_panel.covers(c, s);
+    // Before anything is drawn: it frees the names of the last playlist.
+    if (takes_drops) if (drop_zone.take(c, stage)) |links| s.queue.openLinks(links, .replace);
+    const opening = motion.since(c, "start screen", !s.player.open);
+    const loading = motion.since(c, "loading", s.player.open and s.player.loading);
+    if (opening) |seconds| {
+        welcome(c, s, k, stage, seconds);
+    } else {
+        pointer(c, s, stage);
+        if (s.screen.trouble) |trouble| {
+            noVideo(c, k, stage, trouble);
+        } else if (loading) |seconds| {
+            if (seconds < patience) c.frameIn(patience - seconds) else logo.busy(c, logo_side, seconds - patience);
+        }
+    }
+    if (takes_drops) drop_zone.hint(c, k, stage, "Play");
+}
+
+fn pointer(c: *ui.Context, s: *State, stage: ui.Div) void {
+    const it = stage.interaction();
+    if (it.double_clicked) {
+        // The first click of the two paused it.
+        s.queue.togglePause();
+        s.screen.setFullScreen(!s.screen.isFullScreen());
+    } else if (it.clicked) s.queue.togglePause();
+    if (it.secondary_clicked) s.overlay.openContextMenu(c.input.mouse);
+
+    if (it.hovered and c.input.scroll.y != 0) {
+        const up: f64 = if (c.input.scroll.y > 0) 1 else -1;
+        // A wheel turns in lines, a trackpad slides in points.
+        const amount: f64 = if (c.input.precise) c.input.scroll.y * 0.2 else up * wheel_percent;
+        s.playback.setVolume(s.player.volume + amount);
+    }
+}
+
+fn noVideo(c: *ui.Context, k: zeno_ui.Colors, stage: ui.Div, trouble: Trouble) void {
+    _ = stage.bg(k.page);
+    const words = ui.div(c).column().itemsCenter().gap(6).px(24).pb(controls_room);
+    defer words.end();
+    const title, const why = switch (trouble) {
+        .system => .{ "Zeno can't show video on this system yet", "" },
+        .desktop => .{ "Zeno can't show video on this desktop", "It lacks linux-dmabuf 3, viewporter or subsurfaces." },
+        .graphics => .{ "Zeno can't show video with this graphics card", "It needs a driver with OpenGL 3.3 and GBM." },
+    };
+    ui.text(c, title, .{ .size = 17, .weight = .medium, .color = k.text, .truncate = .ellipsis });
+    if (why.len > 0) ui.text(c, why, .{ .size = 13, .color = k.secondary, .truncate = .ellipsis });
+    ui.text(c, "The sound still plays.", .{ .size = 13, .color = k.secondary });
+}
+
+fn welcome(c: *ui.Context, s: *State, k: zeno_ui.Colors, stage: ui.Div, seconds: f32) void {
+    _ = stage.bg(k.page);
+    if (stage.interaction().secondary_clicked) s.overlay.openContextMenu(c.input.mouse);
+    const hint = "Drop videos or folders here";
+    const last = s.queue.playlist.current != null;
+    if (c.size.h >= logo_height) logo.opening(c, logo_side, seconds);
+    if (last)
+        ui.text(c, s.queue.title(), .{ .size = 17, .weight = .medium, .color = k.text, .truncate = .ellipsis })
+    else
+        ui.text(c, hint, .{ .size = 17, .weight = .medium, .color = k.secondary });
+    {
+        const row = ui.div(c).row().gap(10);
+        defer row.end();
+        if (last and controls.button(c, k, "Continue")) s.queue.togglePause();
+        if (controls.button(c, k, "Open files")) s.picker.show(.open_files);
+    }
+    if (last) ui.text(c, hint, .{ .size = 13, .color = k.secondary });
+}

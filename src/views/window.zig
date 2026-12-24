@@ -1,0 +1,57 @@
+const app = @import("zeno-app");
+const nanoui = @import("nanoui");
+const zeno_ui = @import("zeno-ui");
+const context_menu = @import("context_menu.zig");
+const controls_bar = @import("controls_bar.zig");
+const keys = @import("keys.zig");
+const message = @import("message.zig");
+const side_panel = @import("side_panel.zig");
+const stage = @import("stage.zig");
+
+const ui = nanoui.ui;
+const State = app.State;
+const motion = zeno_ui.motion;
+const theme = zeno_ui.theme;
+
+pub fn window(s: *State, c: *ui.Context) void {
+    s.frames += 1;
+    s.queue.finishRemoving();
+    const k = theme.colors(s.look.theme());
+    c.theme = theme.uiTheme(k);
+    c.theme_chosen = c.theme;
+    c.wants_moves = true;
+    s.activity.pointer(c.input.mouse);
+    keys.handle(c, s);
+    // The focus shows, and stays, only while the keyboard moves it.
+    c.focus_ring = if (s.overlay.keyboard) .{ .color = k.accent, .width = 2 } else null;
+    if (!s.overlay.keyboard) c.focus = 0;
+
+    const root = ui.div(c).sizeFull();
+    defer root.end();
+    const stage_width = side_panel.stageWidth(c, s);
+    s.screen.placeVideo(stage_width);
+    stage.draw(c, s, k, stage_width);
+
+    const up = controlsUp(c, s, stage_width);
+    if (motion.reveal(c, "controls", up)) |shown| controls_bar.draw(c, s, k, stage_width, shown) else s.screen.blur(null);
+    s.player.setSubtitleFloor(if (up) controls_bar.topPercent(c, stage_width) else 100);
+    message.draw(c, s, k, stage_width);
+    side_panel.draw(c, s, k);
+    context_menu.draw(c, s);
+    s.notices.toaster.view(c);
+    s.script_fonts.prepare(c);
+
+    s.screen.hidePointer(!up and c.input.mouse.x < stage_width);
+    s.activity.drew(s.player, up);
+    if (s.overlay.closing) c.close_request = true;
+}
+
+fn controlsUp(c: *ui.Context, s: *const State, stage_width: f32) bool {
+    const p = s.player;
+    if (!p.open) return false;
+    const left: f32 = @floatCast(s.activity.left());
+    if (left > 0) c.frameIn(@max(0.05, left));
+    const over = controls_bar.contains(c, stage_width);
+    if (p.paused or s.activity.pinned or s.overlay.menuOpen() or s.overlay.seeking != null) return true;
+    return over or left > 0 or (s.overlay.keyboard and c.focus != 0);
+}
