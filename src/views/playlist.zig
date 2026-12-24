@@ -2,6 +2,7 @@ const core = @import("zeno-core");
 const nanoui = @import("nanoui");
 const zeno_ui = @import("zeno-ui");
 const State = @import("zeno-app").State;
+const sight = @import("sight.zig");
 
 const ui = nanoui.ui;
 const controls = zeno_ui.controls;
@@ -19,10 +20,13 @@ pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, box: ui.Div) void {
 
     var remove: ?usize = null;
     ui.key(c, "files");
+    const id = c.peekId(null);
+    const first = c.nodes.items.len;
     var rows = ui.list(c, .{ .count = count, .row_height = row_height, .padding = .{ .left = 8, .right = 8, .bottom = 12 }, .scroll_to = toPlaying(c, s) });
     while (rows.next()) |i| if (file(c, s, k, i)) {
         remove = i;
     };
+    sight.follow(c, id, first, row_height);
     rows.end();
     if (remove) |i| {
         s.queue.remove(i);
@@ -86,7 +90,7 @@ fn file(c: *ui.Context, s: *State, k: zeno_ui.Colors, i: usize) bool {
 
     const it = c.interact(row.index, .{ .focusable = true });
     ui.access.describe(c, row.index, .{ .label = name, .selected = current });
-    const removed = it.hovered and controls.iconButton(c, k, .{ .icon = .close, .label = "Remove from playlist", .size = 28, .icon_size = 14 });
+    const removed = it.hovered and controls.iconButton(c, k, .{ .icon = .close, .label = "Remove from playlist", .key = "Delete", .size = 28, .icon_size = 14 });
     if (it.clicked and !removed) s.queue.play(i);
-    return removed;
+    return removed or (it.focused and controls.takeKey(c, .delete));
 }

@@ -105,6 +105,7 @@ It runs in `/bin/sh`, with your rights. When it ends with an error, Zeno says so
 | `U`, `I`, `B`, `T`, `?` | Straight to the subtitle settings, the picture, the timer, the themes, or this list |
 | `O` | Open files |
 | `Q` | Quit |
+| `Delete` | Take the file `Tab` is on out of the playlist |
 | `Tab` | Move between controls. The arrows then move the slider it is on |
 | `Escape` | Close the menu, the playlist or the settings, or leave full screen |
 | Media keys | Play, pause, stop, next and previous file, from the desktop too (MPRIS) |

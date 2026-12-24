@@ -7,22 +7,27 @@ const Page = @import("Page.zig");
 const ui = nanoui.ui;
 const Command = app.Command;
 
-const Group = struct { title: []const u8, commands: []const Command };
+const Group = struct {
+    title: []const u8,
+    commands: []const Command,
+    /// A key that is no command's.
+    also: ?struct { label: []const u8, keys: []const []const u8 } = null,
+};
 
 const groups = [_]Group{
-    .{ .title = "Playback", .commands = &.{ .play, .back, .forward, .start, .finish, .next, .previous, .next_chapter, .previous_chapter } },
+    .{ .title = "Playback", .commands = &.{ .play, .back, .forward, .start, .finish, .next, .previous, .next_chapter, .previous_chapter }, .also = .{ .label = "Start, 10%, 20% … 90%", .keys = &.{ "0", "–", "9" } } },
     .{ .title = "Speed and repeat", .commands = &.{ .slower, .faster, .usual_speed, .frame_back, .frame_forward, .loop_begin, .loop_end, .loop_clear } },
     .{ .title = "Sound and subtitles", .commands = &.{ .volume_up, .volume_down, .mute, .next_audio, .next_subtitles, .subtitles_sooner, .subtitles_later, .subtitles_on_time } },
     .{ .title = "Window", .commands = &.{ .full_screen, .lock, .playlist, .settings, .subtitle_settings, .picture_settings, .timer, .themes, .shortcuts } },
-    .{ .title = "Files", .commands = &.{ .open_files, .save_picture, .quit } },
+    .{ .title = "Files", .commands = &.{ .open_files, .save_picture, .quit }, .also = .{ .label = "Take a file out of the playlist", .keys = &.{"Delete"} } },
 };
 
 pub fn draw(p: Page) void {
-    for (groups, 0..) |group, i| {
+    for (groups) |group| {
         var g = begin(p, group.title);
         defer g.end();
         for (group.commands) |command| row(p, &g, command.label(p.s), &.{ command.key(), command.otherKey() });
-        if (i == 0) row(p, &g, "Start, 10%, 20% … 90%", &.{ "0", "–", "9" });
+        if (group.also) |also| row(p, &g, also.label, also.keys);
     }
     var g = begin(p, "In this window");
     defer g.end();

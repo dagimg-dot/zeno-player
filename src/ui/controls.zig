@@ -18,7 +18,8 @@ pub fn press(c: *ui.Context, d: ui.Div, desc: ui.access.Describe) bool {
 /// Whether `key` was pressed; it then goes no further. nanoui offers some keys
 /// as shortcuts first, and the others only as keys.
 pub fn takeKey(c: *ui.Context, comptime key: @EnumLiteral()) bool {
-    if (c.shortcut(.{ .key = @field(ui.Shortcut, @tagName(key)) })) return true;
+    const name = if (key == .delete) "forward_delete" else @tagName(key);
+    if (c.shortcut(.{ .key = @field(ui.Shortcut, name) })) return true;
     if (c.input.key != key) return false;
     c.input.key = null;
     c.changed = true;

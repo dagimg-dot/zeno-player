@@ -138,6 +138,38 @@ test "a letter with Alt is not that letter" {
     try std.testing.expect(f.screen.without_window.closed);
 }
 
+test "the playlist follows the keyboard, and Delete takes a file out of it" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    f.state.queue.open(&.{ Fixture.clip, Fixture.long }, .replace);
+    try f.wait(Fixture.opened);
+    for (3..61) |i| try f.state.queue.playlist.append(&.{try std.fmt.allocPrint(arena.allocator(), "/v/Film {d}.mkv", .{i})});
+    f.state.overlay.playlist = true;
+    f.t.settle(0.5);
+
+    var seen: usize = 0;
+    var last: u64 = 0;
+    for (0..90) |_| {
+        f.t.key(.tab);
+        f.t.settle(0.1);
+        const on = f.t.ctx.rects.get(f.t.ctx.focus).?;
+        // Its rows are as wide as the panel lets them.
+        if (on.w < 300 or on.h != 40 or f.t.ctx.focus == last) continue;
+        last = f.t.ctx.focus;
+        seen += 1;
+        try std.testing.expect(on.y >= 56 and on.y + on.h <= 700);
+        if (seen == 60) break;
+    }
+    try expectEqual(60, seen);
+    f.t.key(.delete);
+    f.t.settle(0.2);
+    try expectEqual(59, f.state.queue.playlist.paths.items.len);
+    try std.testing.expectEqualStrings("/v/Film 59.mkv", f.state.queue.playlist.paths.items[58]);
+}
+
 test "Escape works again after the desktop stops a file whose menu was open" {
     var f: Fixture = undefined;
     try f.init(1180, 700);
