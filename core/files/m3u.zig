@@ -16,11 +16,18 @@ pub fn parse(a: std.mem.Allocator, text: []const u8, dir: []const u8) error{OutO
 
 pub fn write(out: *std.Io.Writer, paths: []const [:0]const u8) std.Io.Writer.Error!void {
     try out.writeAll("#EXTM3U\n");
-    for (paths) |p| {
-        // A name with a line break can't be written in this format.
-        if (std.mem.indexOfAny(u8, p, "\r\n") != null) continue;
-        try out.print("{s}\n", .{p});
-    }
+    for (paths) |p| if (holds(p)) try out.print("{s}\n", .{p});
+}
+
+/// A name with a line break can't be written in this format.
+pub fn holds(path: []const u8) bool {
+    return std.mem.indexOfAny(u8, path, "\r\n") == null;
+}
+
+/// Whether it lists the pieces of one video (HLS), not files to be played
+/// one by one.
+pub fn isStream(text: []const u8) bool {
+    return std.mem.indexOf(u8, text, "#EXT-X-TARGETDURATION") != null or std.mem.indexOf(u8, text, "#EXT-X-STREAM-INF") != null;
 }
 
 test "a written playlist reads back" {
