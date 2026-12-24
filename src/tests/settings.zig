@@ -312,6 +312,18 @@ test "a list of choices opens, and is gone through with the arrows" {
     f.settings.settle(0.5);
     try expectEqual(.playlist, f.state.timer.plan().when);
     try expect(!f.settings.hasText("After a while"));
+
+    // Left with Tab, it closes, and the slider come to has the arrows.
+    f.state.timer.setPlan(.{ .when = .time, .minutes = 30 });
+    f.settings.settle(0.3);
+    f.pressInSettings(.enter);
+    f.settings.settle(0.5);
+    try expect(f.settings.hasText("This file ends"));
+    tab(&f, 1);
+    f.settings.settle(0.5);
+    try expect(!f.settings.hasText("This file ends"));
+    f.pressInSettings(.down);
+    try expectEqual(25, f.state.timer.plan().minutes);
     f.state.timer.setPlan(.{ .when = .file });
     f.settings.settle(0.3);
 

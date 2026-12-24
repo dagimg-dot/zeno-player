@@ -30,6 +30,8 @@ pub fn draw(c: *ui.Context, k: theme.Colors, label: []const u8, options: []const
     icon.draw(c, .choose, 15, k.secondary);
     const pressed = controls.press(c, b, .{ .role = .menu_button, .label = label, .value = options[selected.*] });
     const anchor = b.interaction().rect;
+    // Tab went on to another control, whose keys the list would take.
+    if (c.focus != 0 and !b.interaction().focused) state.open = false;
     b.end();
     // With the keyboard on the button, Enter and Space press it: once the
     // list is open they pick from it.
