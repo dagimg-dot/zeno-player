@@ -54,6 +54,11 @@ test "in a narrow window the last file is above the controls" {
     for (3..31) |i| try f.state.queue.playlist.append(&.{try std.fmt.allocPrint(arena.allocator(), "/v/A film with quite a long name, part {d}.mkv", .{i})});
     f.state.overlay.playlist = true;
     f.t.settle(0.5);
+    f.state.notices.say("Speed 2x", .{});
+    f.t.settle(0.3);
+    const title = f.t.findText("Playlist").?;
+    try expect(f.t.findText("Speed 2x").?.y > title.y + title.h);
+
     for (0..40) |_| f.t.scroll(240, 200, -48);
     f.t.settle(0.5);
     try f.shoot("narrow-playlist");

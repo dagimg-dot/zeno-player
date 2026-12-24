@@ -40,11 +40,13 @@ pub fn window(s: *State, c: *ui.Context) void {
     if (bar != null and !locked) controls_bar.draw(c, s, k, video, bar.?) else s.screen.blur(null);
     if (way_out != null and locked) unlock.draw(c, s, k, video, way_out.?);
     s.player.setSubtitleFloor(if (up) controls_bar.topPercent(video) else 100);
-    message.draw(c, s, k, video);
+    // The playlist's title and buttons stay clear when it takes the whole window.
+    const clear = if (side_panel.covers(c, s)) side_panel.list(video) else video;
+    message.draw(c, s, k, clear);
     last_call.draw(c, s, k, video);
     side_panel.draw(c, s, k);
     context_menu.draw(c, s, k);
-    warnings.draw(c, s, k, if (side_panel.covers(c, s)) side_panel.list(video) else video);
+    warnings.draw(c, s, k, clear);
     s.script_fonts.prepare(c);
 
     s.screen.hidePointer(!up and s.activity.left() == 0 and c.input.mouse.x < video.w);
