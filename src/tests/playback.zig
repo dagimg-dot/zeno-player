@@ -263,3 +263,21 @@ test "N with Caps Lock on is still the next file, and the menu has everything" {
     try f.t.clickText("Repeat from here");
     try expect(f.player.loop.from != null);
 }
+
+test "a wheel turns the volume by steps, and a touchpad by as much as it slides" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    try openLong(&f);
+    f.state.playback.setVolume(50);
+    f.t.moveTo(500, 300);
+    f.t.settle(0.1);
+    f.t.scroll(500, 300, 48);
+    try expectEqual(55, f.player.volume);
+    f.t.scroll(500, 300, -96);
+    try expectEqual(45, f.player.volume);
+
+    // Short of half a line in all.
+    for (0..10) |_| f.t.scroll(500, 300, 2);
+    try std.testing.expectApproxEqAbs(47.1, f.player.volume, 0.1);
+}

@@ -11,7 +11,10 @@ const drop_zone = zeno_ui.drop_zone;
 const logo = zeno_ui.logo;
 const motion = zeno_ui.motion;
 
+/// Of the volume, for each line a wheel turns.
 const wheel_percent = 5;
+/// nanoui gives a line as this many points, and a touchpad's slide as it is.
+const wheel_line = 48;
 const logo_side = 84;
 /// Below this the start screen has room for its words only.
 const logo_height = 360;
@@ -58,12 +61,7 @@ fn pointer(c: *ui.Context, s: *State, stage: ui.Div) void {
     } else if (it.clicked) s.queue.togglePause();
     if (it.secondary_clicked) s.overlay.openContextMenu(c.input.mouse);
 
-    if (it.hovered and c.input.scroll.y != 0) {
-        const up: f64 = if (c.input.scroll.y > 0) 1 else -1;
-        // A wheel turns in lines, a trackpad slides in points.
-        const amount: f64 = if (c.input.precise) c.input.scroll.y * 0.2 else up * wheel_percent;
-        s.playback.setVolume(s.player.volume + amount);
-    }
+    if (it.hovered and c.input.scroll.y != 0) s.playback.setVolume(s.player.volume + c.input.scroll.y / wheel_line * wheel_percent);
 }
 
 fn noVideo(c: *ui.Context, k: zeno_ui.Colors, stage: ui.Div, trouble: Trouble) void {
