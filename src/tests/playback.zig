@@ -424,3 +424,31 @@ test "a volume changed twice while muted is heard" {
     try f.expectOption("volume", "42.000000");
     try f.expectOption("mute", "no");
 }
+
+test "a click that closes a menu does nothing else, and a double click is still full screen" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    try openLong(&f);
+    f.state.overlay.toggleTrackMenu(.subtitle);
+    f.t.settle(0.5);
+    f.t.click(300, 200);
+    f.t.settle(0.5);
+    try expect(!f.state.overlay.menuOpen());
+    f.t.click(300, 200);
+    try f.expectOption("pause", "yes");
+    f.t.click(300, 200);
+    try f.expectOption("pause", "no");
+
+    // Twice, the first of which closes the menu.
+    f.state.overlay.openContextMenu(.{ .x = 600, .y = 300 });
+    f.t.settle(0.5);
+    f.t.click(300, 200);
+    f.t.ctx.input.click_count = 2;
+    f.t.ctx.pointerDown();
+    f.t.frame();
+    f.t.ctx.pointerUp();
+    f.t.frame();
+    try expect(f.screen.isFullScreen());
+    try f.expectOption("pause", "no");
+}

@@ -48,17 +48,30 @@ pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, width: f32) void {
     if (takes_drops) drop_zone.hint(c, k, stage, "Play");
 }
 
+const Click = struct {
+    /// The button went down to close a menu, which is all it does.
+    spent: bool = false,
+    /// It paused or played.
+    toggled: bool = false,
+};
+
 fn pointer(c: *ui.Context, s: *State, stage: ui.Div) void {
     const it = stage.interaction();
+    const click = c.state(Click, "click");
+    // Menus are drawn after this, and close as they are.
+    if (c.input.pressed) click.spent = s.overlay.menuOpen();
     if (s.overlay.locked) {
         if (it.clicked or it.secondary_clicked) _ = app.Command.held(s);
         return;
     }
     if (it.double_clicked) {
-        // The first click of the two paused it.
-        s.queue.togglePause();
+        if (click.toggled) s.queue.togglePause();
+        click.toggled = false;
         s.screen.setFullScreen(!s.screen.isFullScreen());
-    } else if (it.clicked) s.queue.togglePause();
+    } else if (it.clicked) {
+        click.toggled = !click.spent;
+        if (click.toggled) s.queue.togglePause();
+    }
     if (it.secondary_clicked) s.overlay.openContextMenu(c.input.mouse);
 
     if (it.hovered and c.input.scroll.y != 0) s.playback.setVolume(s.player.volume + c.input.scroll.y / wheel_line * wheel_percent);
