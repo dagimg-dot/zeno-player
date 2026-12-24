@@ -34,11 +34,12 @@ mpv plays the files. The window is drawn natively in Zig, over the video.</p>
 | **Audio** | Switch between the tracks of a file. The language you pick is kept, as with subtitles. |
 | **Playback** | Speed from 0.2x to 4x at the same pitch, one frame at a time in both directions, a stretch that repeats, chapters, and saving the picture on screen. |
 | **Picture** | Shape, rotation, zoom, brightness, contrast and saturation. |
+| **Timer** | After a while, at the end of the file or of the playlist, Zeno pauses, closes, or puts the computer to sleep or shuts it down. The last minute fades the sound and can be put off or cancelled. |
 | **Themes** | 34 built in: Graphite Dark and Light, and 32 ported from vicinae. One for dark and one for light, following the desktop or fixed. Add your own (see [THEMES.md](THEMES.md)). |
 
 ## Install
 
-Zeno has no releases yet. Build it with Zig 0.17.0. It needs a Wayland desktop, and these libraries with their development files: mpv 0.39 or newer, EGL, GBM and fontconfig. The file picker and the media keys use libsystemd, elogind or basu when one is there.
+Zeno has no releases yet. Build it with Zig 0.17.0. It needs a Wayland desktop, and these libraries with their development files: mpv 0.39 or newer, EGL, GBM and fontconfig. The file picker, the media keys and the timer's sleep and shut down use libsystemd, elogind or basu when one is there.
 
 | | |
 |---|---|
@@ -56,12 +57,26 @@ That puts `zeno-player` in `~/.local/bin`, and its desktop entry and icon where 
 
 Settings are saved in `~/.config/zeno-player/settings.toml`, positions and the last playlist in `~/.local/state/zeno-player`, and pictures in your Pictures folder, under Zeno.
 
+### The timer
+
+The timer counts for this one time: Zeno never opens with one running. It is stopped when the computer slept in the meantime.
+
+To sleep or shut down, Zeno asks the system: logind on Linux. It never forces its way past an app that keeps the computer awake, and says which one it is. To do something else instead, write a command for either under Timer in the settings, or in `settings.toml`:
+
+```toml
+[timer]
+sleep_command = "systemctl hibernate"
+shut_down_command = "~/bin/good-night.sh"
+```
+
+It runs in `/bin/sh`, with your rights. When it ends with an error, Zeno says so.
+
 ### Other systems
 
 | | |
 |---|---|
 | **Linux** | Tested on an Apple Silicon Mac with niri. The compositor has to take video buffers from the graphics card (`linux-dmabuf`) and crop surfaces (`viewporter`), as most do. Where it can't, Zeno says so and plays the sound. With several graphics cards it draws with the desktop's own; `ZENO_RENDER_NODE=/dev/dri/renderD129` picks another. |
-| **Windows, macOS** | Zeno doesn't run there yet. All of its code compiles for both, and what is missing has a place of its own: the video output, the file picker, and where settings go. |
+| **Windows, macOS** | Zeno doesn't run there yet. All of its code compiles for both, and what is missing has a place of its own: the video output, the file picker, and where settings go. The timer's sleep and shut down are written for both, but were never run there. |
 
 ## Keyboard
 
