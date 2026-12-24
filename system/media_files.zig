@@ -118,6 +118,7 @@ const Finder = struct {
         };
         try f.listed.appendSlice(f.a, try core.m3u.parse(f.a, text, std.fs.path.dirname(path) orelse "."));
     }
+        if (core.m3u.isStream(text)) return f.listed.append(f.a, try f.a.dupe(u8, path));
 
     fn listFor(f: *Finder, kind: Kind) ?*std.ArrayList([]const u8) {
         return switch (kind) {
@@ -230,6 +231,13 @@ test "a saved playlist opens in its own order" {
 
 test "a file of no known kind plays when it is all there is" {
     var fx: Fixture = try .init(&.{"recording"});
+test "a list of one video's pieces plays as that video" {
+    var fx: Fixture = try .init(&.{});
+    defer fx.deinit();
+    try fx.tmp.dir.writeFile(testing.io, .{ .sub_path = "film.m3u8", .data = "#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10,\n0.ts\n#EXTINF:10,\n1.ts\n" });
+    try fx.expect(&.{"film.m3u8"}, (try fx.find(&.{"film.m3u8"})).media);
+}
+
     defer fx.deinit();
     try fx.expect(&.{"recording"}, (try fx.find(&.{"recording"})).media);
 }
