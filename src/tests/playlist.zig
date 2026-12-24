@@ -266,3 +266,16 @@ test "a playlist that was emptied stays empty, and one without what played goes 
     try expectEqual(0, f.state.queue.playlist.paths.items.len);
 }
 
+test "after a drive that was gone, what is opened next is tried to its end" {
+    var folder: Folder = .init();
+    defer folder.deinit();
+    const good = try folder.copy(Fixture.clip, "good.mkv");
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    f.state.queue.open(&.{ "/no/1.mkv", "/no/2.mkv", "/no/3.mkv", "/no/4.mkv" }, .replace);
+    try f.wait(stopped);
+    f.state.queue.open(&.{ "/no/1.mkv", good }, .replace);
+    try f.wait(Fixture.opened);
+    try std.testing.expectEqualStrings("good", f.state.queue.title());
+}

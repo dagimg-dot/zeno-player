@@ -51,6 +51,7 @@ fn openIn(q: *Queue, a: std.mem.Allocator, paths: []const []const u8, how: How) 
     }
 
     if (how == .replace) q.playlist.clear();
+    q.failures = 0;
     // Added files are chosen one by one: their folder stays out of it.
     const folder = if (how == .replace) q.folderOf(a, paths, found.media) else null;
     const first = q.playlist.paths.items.len + if (folder) |f| f.index else 0;
@@ -69,13 +70,13 @@ fn openIn(q: *Queue, a: std.mem.Allocator, paths: []const []const u8, how: How) 
     q.playWith(first, subtitles);
 }
 
-/// The folder of the one file opened; null when there are more, or when it
 fn isBesideOne(path: []const u8, media: []const []const u8) bool {
     const folder = std.fs.path.dirname(path) orelse "";
     for (media) |one| if (std.mem.eql(u8, folder, std.fs.path.dirname(one) orelse "")) return true;
     return false;
 }
 
+/// The folder of the one file opened; null when there are more, or when it
 /// came out of a folder or a playlist rather than being named itself.
 fn folderOf(q: *Queue, a: std.mem.Allocator, paths: []const []const u8, media: []const []const u8) ?system.media_files.Folder {
     if (media.len != 1) return null;
