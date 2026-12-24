@@ -80,6 +80,23 @@ test "all of the right-click menu can be reached in a low window" {
     try expect(!f.state.overlay.menuOpen());
 }
 
+test "a name that is cut in the playlist is told in full under the pointer" {
+    var f: Fixture = undefined;
+    try startFull(&f, 1180, 700);
+    defer f.deinit();
+    const long = "A film whose name goes on for much longer than the list is wide";
+    try f.state.queue.playlist.append(&.{"/v/" ++ long ++ ".mkv"});
+    f.state.overlay.playlist = true;
+    f.t.settle(0.5);
+    try f.t.hoverText("3");
+    f.t.advance(1.5);
+    try f.shoot("whole-name");
+    try std.testing.expectEqualStrings(long, f.t.tooltipText().?);
+    try f.t.hoverText("2");
+    f.t.advance(1.5);
+    try expectEqual(null, f.t.tooltipText());
+}
+
 fn expectScale(t: *const nanoui.ui.Tester) !void {
     for (t.ctx.nodes.items) |n| switch (n.content) {
         .text => |text| if (std.mem.indexOfScalar(f32, &.{ 12, 13, 16 }, text.style.size) == null) {

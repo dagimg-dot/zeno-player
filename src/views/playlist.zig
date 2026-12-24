@@ -9,6 +9,8 @@ const controls = zeno_ui.controls;
 const drop_zone = zeno_ui.drop_zone;
 
 const row_height = 40;
+/// Of a row under the pointer: its number, the button and what is between.
+const beside_name = 88;
 
 /// `foot` is what the controls take of its bottom.
 pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, box: ui.Div, foot: f32) void {
@@ -87,11 +89,15 @@ fn file(c: *ui.Context, s: *State, k: zeno_ui.Colors, i: usize) bool {
         else
             ui.text(c, c.print("{d}", .{i + 1}), .{ .size = zeno_ui.text_size.small, .tabular = true, .color = k.tertiary });
     }
-    ui.text(c, name, .{ .size = zeno_ui.text_size.body, .weight = if (current) .semibold else .regular, .color = ink, .truncate = .middle });
+    const look: ui.TextStyle = .{ .size = zeno_ui.text_size.body, .weight = if (current) .semibold else .regular, .color = ink, .truncate = .middle };
+    ui.text(c, name, look);
     ui.spacer(c);
 
     const it = c.interact(row.index, .{ .focusable = true });
     ui.access.describe(c, row.index, .{ .label = name, .selected = current });
+    if (it.hovered) if (it.rect) |r| if (c.text.width(name, look) > r.w - beside_name and s.script_fonts.covers(c, name)) {
+        _ = zeno_ui.tooltip.showWhole(row, k, name);
+    };
     const removed = it.hovered and controls.iconButton(c, k, .{ .icon = .close, .label = "Remove from playlist", .key = "Delete", .size = 28, .icon_size = 14 });
     if (it.clicked and !removed) s.queue.play(i);
     return removed or (it.focused and controls.takeKey(c, .delete));
