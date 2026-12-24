@@ -80,6 +80,21 @@ test "all of the right-click menu can be reached in a low window" {
     try expect(!f.state.overlay.menuOpen());
 }
 
+test "a low window has room for a few subtitles" {
+    var f: Fixture = undefined;
+    try startFull(&f, 360, 240);
+    defer f.deinit();
+    f.state.overlay.toggleTrackMenu(.subtitle);
+    f.t.settle(0.5);
+    try f.shoot("low-subtitles");
+    var seen: usize = 0;
+    for ([_][]const u8{ "Off", "English", "French" }) |name| {
+        const r = f.t.findText(name) orelse continue;
+        if (r.y > 0 and r.y + r.h < 240) seen += 1;
+    }
+    try expect(seen >= 3);
+}
+
 test "a warning keeps off the playlist and the title bar" {
     var f: Fixture = undefined;
     try startFull(&f, 1180, 700);
