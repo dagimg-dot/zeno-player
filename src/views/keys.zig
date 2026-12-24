@@ -25,10 +25,11 @@ pub fn handle(c: *nanoui.ui.Context, s: *State, typing: bool, keyboard: bool, es
         .escape => if (typing) {
             c.focus = 0;
         } else escape(s),
-        else => if (!typing) if (Command.forKey(@tagName(key), c.input.shift)) |command| run(s, command),
+        else => if (!typing and !c.input.alt) if (Command.forKey(@tagName(key), c.input.shift)) |command| run(s, command),
     };
 
-    if (typing) return;
+    // With Alt it is a shortcut of another kind.
+    if (typing or c.input.alt) return;
     for (c.input.chars, 0..) |char, i| {
         // Space presses the control the keyboard is on, when it is on one.
         if (char == ' ' and keyboard and c.focus != 0) continue;

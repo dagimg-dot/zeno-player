@@ -123,6 +123,21 @@ test "Tab moves between controls, and Space presses the one it is on" {
     try f.expectOption("pause", "no");
 }
 
+test "a letter with Alt is not that letter" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    f.state.queue.open(&.{Fixture.clip}, .replace);
+    try f.wait(Fixture.opened);
+    f.t.ctx.input.alt = true;
+    f.t.typeText("lqu");
+    f.t.ctx.input.alt = false;
+    f.t.settle(0.3);
+    try std.testing.expect(!f.state.overlay.playlist and !f.screen.without_window.closed and !f.state.settings_window.open);
+    f.t.typeText("q");
+    try std.testing.expect(f.screen.without_window.closed);
+}
+
 test "Escape works again after the desktop stops a file whose menu was open" {
     var f: Fixture = undefined;
     try f.init(1180, 700);
