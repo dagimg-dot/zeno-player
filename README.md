@@ -99,7 +99,7 @@ It runs in `/bin/sh`, with your rights. When it ends with an error, Zeno says so
 | `F` | Full screen |
 | `Shift L` | Lock or unlock the controls: while locked, no other key or click does anything. The pointer brings up a button at the bottom that unlocks them too |
 | `L` | Playlist |
-| `F5` | Settings, in a window of their own |
+| `Ctrl ,` | Settings, in a window of their own |
 | `Ctrl F` | In the settings: search them all, themes and shortcuts too. `Up`, `Down` and `Enter` open what was found |
 | `Alt Left`, `Alt Right` | In the settings: back to the last page, and forward again |
 | `U`, `I`, `B`, `T`, `?` | Straight to the subtitle settings, the picture, the timer, the themes, or this list |

@@ -29,7 +29,7 @@ test "each settings key opens its section, and again closes the window" {
     try expect(!w.open);
 
     // Where it was left.
-    f.t.key(.f5);
+    try expect(f.t.shortcut(.{ .key = ',', .ctrl = true }));
     try expect(w.open and w.section() == .shortcuts);
     f.settings.settle(0.3);
     try f.settings.clickText("Themes");
@@ -340,4 +340,20 @@ test "a list of choices opens, and is gone through with the arrows" {
     f.state.settings_window.back();
     f.settings.settle(0.5);
     try expect(!f.settings.hasText("After a while"));
+}
+
+test "Ctrl and a comma open and close the settings, from a field too" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    const w = &f.state.settings_window;
+    try expect(f.t.shortcut(.{ .key = ',', .ctrl = true }));
+    try expect(w.open);
+    f.settings.settle(0.3);
+    try expect(f.settings.shortcut(.{ .key = 'f', .ctrl = true }));
+    f.settings.typeText("size");
+    try expect(w.open and f.settings.ctx.focus_is_text);
+    try expect(f.settings.shortcut(.{ .key = ',', .ctrl = true }));
+    try expect(!w.open);
+    try expect(!f.t.shortcut(.{ .key = 'n', .ctrl = true }));
 }

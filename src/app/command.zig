@@ -79,7 +79,7 @@ pub const Command = enum {
             .full_screen => "F",
             .lock => "Shift L",
             .playlist => "L",
-            .settings => "F5",
+            .settings => "Ctrl ,",
             .subtitle_settings => "U",
             .picture_settings => "I",
             .timer => "B",
@@ -109,6 +109,15 @@ pub const Command = enum {
             if (shift == (plain != null) and std.ascii.eqlIgnoreCase(plain orelse command.key(), name)) return command;
         }
         return if (shift) forKey(name, false) else null;
+    }
+
+    /// The one for a character pressed with Ctrl.
+    pub fn forCtrl(char: u21) ?Command {
+        for (std.enums.values(Command)) |command| {
+            const with = std.mem.cutPrefix(u8, command.key(), "Ctrl ") orelse continue;
+            if (with[0] == char) return command;
+        }
+        return null;
     }
 
     pub fn label(command: Command, s: *const State) []const u8 {
@@ -263,7 +272,9 @@ test "a key is known by its character or name, and Shift only where it matters" 
     try expectEqual(.slower, Command.forKey("<", true));
     try expectEqual(.faster, Command.forKey(">", false));
     try expectEqual(.shortcuts, Command.forKey("?", true));
-    try expectEqual(.settings, Command.forKey("f5", false));
+    try expectEqual(.settings, Command.forCtrl(','));
+    try expectEqual(.subtitles_sooner, Command.forKey(",", false));
+    try expectEqual(null, Command.forCtrl('n'));
     try expectEqual(.subtitles_on_time, Command.forKey("/", false));
     try expectEqual(null, Command.forKey("7", false));
     try expectEqual(null, Command.forKey("escape", false));
