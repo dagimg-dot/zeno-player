@@ -27,26 +27,26 @@ pub fn window(s: *State, c: *ui.Context) void {
 
     const root = ui.div(c).sizeFull();
     defer root.end();
-    const stage_width = side_panel.stageWidth(c, s);
-    s.screen.placeVideo(stage_width);
-    stage.draw(c, s, k, stage_width);
+    const video = side_panel.stage(c, s);
+    s.screen.placeVideo(video);
+    stage.draw(c, s, k, video.w);
 
-    const up = controlsUp(c, s, stage_width);
+    const up = controlsUp(c, s, video);
     const locked = s.overlay.locked;
     const bar = motion.reveal(c, "controls", up and !locked);
     const way_out = motion.reveal(c, "unlock", up and locked);
     // A bar on its way out could still be pressed, so the lock takes it at once.
-    if (bar != null and !locked) controls_bar.draw(c, s, k, stage_width, bar.?) else s.screen.blur(null);
-    if (way_out != null and locked) unlock.draw(c, s, k, stage_width, way_out.?);
-    s.player.setSubtitleFloor(if (up) controls_bar.topPercent(c, stage_width) else 100);
-    message.draw(c, s, k, stage_width);
-    last_call.draw(c, s, k, stage_width);
+    if (bar != null and !locked) controls_bar.draw(c, s, k, video, bar.?) else s.screen.blur(null);
+    if (way_out != null and locked) unlock.draw(c, s, k, video, way_out.?);
+    s.player.setSubtitleFloor(if (up) controls_bar.topPercent(video) else 100);
+    message.draw(c, s, k, video);
+    last_call.draw(c, s, k, video);
     side_panel.draw(c, s, k);
     context_menu.draw(c, s);
     s.notices.toaster.view(c);
     s.script_fonts.prepare(c);
 
-    s.screen.hidePointer(!up and s.activity.left() == 0 and c.input.mouse.x < stage_width);
+    s.screen.hidePointer(!up and s.activity.left() == 0 and c.input.mouse.x < video.w);
     s.activity.drew(s.player, up);
     app.desktop.tell(s);
     if (s.overlay.closing) c.close_request = true;
@@ -61,12 +61,12 @@ fn escape(s: *State) void {
 
 /// Whether the controls show, or while they are locked the button that unlocks
 /// them: that one only when the pointer goes to where they would be.
-fn controlsUp(c: *ui.Context, s: *const State, stage_width: f32) bool {
+fn controlsUp(c: *ui.Context, s: *const State, video: ui.Rect) bool {
     const p = s.player;
     if (!p.open) return false;
     const left: f32 = @floatCast(s.activity.left());
     if (left > 0) c.frameIn(@max(0.05, left));
-    const over = controls_bar.contains(c, stage_width);
+    const over = controls_bar.contains(c, video);
     if (s.overlay.locked) return over and left > 0;
 
     // What is set in the other window is to be seen on the whole picture.

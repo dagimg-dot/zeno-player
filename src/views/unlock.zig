@@ -10,11 +10,11 @@ const height = 44;
 
 /// The one thing to press while the controls are locked, where they would be.
 /// `shown` is how far it has come in, 0 to 1.
-pub fn draw(c: *ui.Context, s: *app.State, k: zeno_ui.Colors, stage_width: f32, shown: f32) void {
+pub fn draw(c: *ui.Context, s: *app.State, k: zeno_ui.Colors, stage: ui.Rect, shown: f32) void {
     const command: app.Command = .lock;
-    const bar = controls_bar.place(.{ .w = stage_width, .h = c.size.h });
+    const bar = controls_bar.place(stage);
     ui.key(c, "unlock");
-    const b = ui.div(c).fixed().offset((stage_width - width) / 2, bar.y + bar.h - height).size(width, height).layer(10)
+    const b = ui.div(c).fixed().offset((stage.w - width) / 2, bar.y + bar.h - height).size(width, height).layer(10)
         .row().center().gap(10).rounded(14).bg(k.panel.alpha(0.96)).border(k.separator).hover(k.panel.mix(k.text, 0.08))
         .opacity(shown).control();
     defer b.end();

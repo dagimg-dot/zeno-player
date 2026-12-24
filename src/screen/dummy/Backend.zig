@@ -27,8 +27,13 @@ pub fn move(b: *Backend, window: *nanoui.Window) void {
     _ = .{ b, window };
 }
 
-pub fn placeVideo(b: *Backend, width: f32) void {
-    _ = .{ b, width };
+pub fn titleBar(b: *const Backend) f32 {
+    _ = b;
+    return 0;
+}
+
+pub fn placeVideo(b: *Backend, at: nanoui.ui.Rect) void {
+    _ = .{ b, at };
 }
 
 pub fn blur(b: *Backend, blurred: ?Blurred) void {

@@ -22,7 +22,9 @@ window: *nanoui.Window,
 renderer: *Renderer,
 surface: u32 = 0,
 viewport: u32 = 0,
-/// In points.
+subsurface: u32 = 0,
+/// In points, from the window's corner.
+top: i32 = 0,
 width: i32 = 0,
 height: i32 = 0,
 scale120: u32 = 0,
@@ -38,10 +40,10 @@ pub fn init(l: *Layer, io: std.Io, globals: *const Globals, window: *nanoui.Wind
 
     l.surface = try d.make(null);
     d.request(d.compositor, protocol.wl_compositor.create_surface, &.{.{ .new_id = l.surface }});
-    const subsurface = try d.make(null);
-    d.request(globals.subcompositor, protocol.wl_subcompositor.get_subsurface, &.{ .{ .new_id = subsurface }, .{ .object = l.surface }, .{ .object = window.wl_surface } });
-    d.request(subsurface, protocol.wl_subsurface.place_below, &.{.{ .object = window.wl_surface }});
-    d.request(subsurface, protocol.wl_subsurface.set_desync, &.{});
+    l.subsurface = try d.make(null);
+    d.request(globals.subcompositor, protocol.wl_subcompositor.get_subsurface, &.{ .{ .new_id = l.subsurface }, .{ .object = l.surface }, .{ .object = window.wl_surface } });
+    d.request(l.subsurface, protocol.wl_subsurface.place_below, &.{.{ .object = window.wl_surface }});
+    d.request(l.subsurface, protocol.wl_subsurface.set_desync, &.{});
     l.viewport = try d.make(null);
     d.request(d.viewporter, protocol.wp_viewporter.get_viewport, &.{ .{ .new_id = l.viewport }, .{ .object = l.surface } });
 
@@ -52,10 +54,17 @@ pub fn init(l: *Layer, io: std.Io, globals: *const Globals, window: *nanoui.Wind
     d.flush();
 }
 
-/// `width` points wide from the window's left, as high as the window is.
-pub fn place(l: *Layer, width: f32) void {
-    const w: i32 = @intFromFloat(width);
-    const h: i32 = @intFromFloat(l.window.height);
+/// `at` starts at the window's left.
+pub fn place(l: *Layer, at: nanoui.ui.Rect) void {
+    const top: i32 = @intFromFloat(at.y);
+    if (top != l.top) {
+        l.top = top;
+        // Takes effect with the window's next frame, which is being drawn.
+        l.display.request(l.subsurface, protocol.wl_subsurface.set_position, &.{ .{ .int = 0 }, .{ .int = top } });
+    }
+
+    const w: i32 = @intFromFloat(at.w);
+    const h: i32 = @intFromFloat(at.h);
     const scale = l.window.scale120;
     if (w <= 0 or h <= 0 or (w == l.width and h == l.height and scale == l.scale120)) return;
     l.width = w;
@@ -73,7 +82,7 @@ pub fn blur(l: *Layer, blurred: ?Blurred) void {
     const scale = @as(f32, @floatFromInt(l.window.scale120)) / 120;
     l.renderer.blur(.{
         .x = b.at.x * scale,
-        .y = b.at.y * scale,
+        .y = (b.at.y - @as(f32, @floatFromInt(l.top))) * scale,
         .w = b.at.w * scale,
         .h = b.at.h * scale,
         .radius = b.radius * scale,

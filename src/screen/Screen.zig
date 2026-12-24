@@ -23,6 +23,8 @@ backend: Backend = undefined,
 dialog: Dialog = .{},
 /// Set by `attach` when it finds that video can't be shown here.
 trouble: ?Trouble = null,
+/// What `titleBar` says without a window, for tests.
+title_bar: f32 = 0,
 
 /// `s` must stay where it is until `detach`.
 pub fn attach(s: *Screen, gpa: std.mem.Allocator, io: std.Io, window: *nanoui.Window, client: mpv.Client) !void {
@@ -92,8 +94,15 @@ pub fn close(s: *Screen) void {
     if (s.window) |window| window.close();
 }
 
-pub fn placeVideo(s: *Screen, width: f32) void {
-    if (s.window != null) s.backend.placeVideo(width);
+/// How much of the window's height its title bar takes, where the desktop
+/// leaves it to nanoui to draw one inside the window.
+pub fn titleBar(s: *const Screen) f32 {
+    return if (s.window != null) s.backend.titleBar() else s.title_bar;
+}
+
+/// In points from the window's corner.
+pub fn placeVideo(s: *Screen, at: nanoui.ui.Rect) void {
+    if (s.window != null) s.backend.placeVideo(at);
 }
 
 pub fn blur(s: *Screen, blurred: ?Blurred) void {
@@ -122,7 +131,7 @@ test "a screen without a window takes everything and does nothing" {
     s.closeDialog();
     s.setTitle("Film");
     s.setFullScreen(true);
-    s.placeVideo(100);
+    s.placeVideo(.{ .w = 100, .h = 100 });
     s.blur(null);
     s.hidePointer(true);
     s.keepAwake(true);

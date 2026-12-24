@@ -82,8 +82,13 @@ pub fn move(b: *Backend, window: *nanoui.Window) void {
     window.startMove();
 }
 
-pub fn placeVideo(b: *Backend, width: f32) void {
-    if (b.trouble == null) b.layer.place(width);
+pub fn titleBar(b: *const Backend) f32 {
+    // nanoui's, with the line under it.
+    return if (b.window.csd and !b.window.full_screen) 38 + 1 else 0;
+}
+
+pub fn placeVideo(b: *Backend, at: nanoui.ui.Rect) void {
+    if (b.trouble == null) b.layer.place(at);
 }
 
 pub fn blur(b: *Backend, blurred: ?Blurred) void {

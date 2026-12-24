@@ -39,6 +39,7 @@ pub const wl_subcompositor = struct {
 };
 
 pub const wl_subsurface = struct {
+    pub const set_position = 1;
     pub const place_below = 3;
     pub const set_desync = 5;
 };

@@ -12,16 +12,16 @@ const from_top = 64;
 
 /// The timer's last minute, over the video. Its buttons work while the
 /// controls are locked: nobody should have to unlock them against the clock.
-pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, stage_width: f32) void {
+pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, stage: ui.Rect) void {
     const running = s.timer.running;
     const due = running != null and running.?.isLastCall();
     const shown = zeno_ui.motion.reveal(c, "last call", due) orelse return;
     // On its way out it has nothing left to say.
     const timer = if (due) running.? else return;
 
-    const w = @min(width, @max(0, stage_width - 2 * margin));
+    const w = @min(width, @max(0, stage.w - 2 * margin));
     ui.key(c, "last call");
-    const card = ui.div(c).fixed().offset((stage_width - w) / 2, from_top).w(w).layer(12).column().p(16).gap(14).itemsCenter()
+    const card = ui.div(c).fixed().offset((stage.w - w) / 2, stage.y + from_top).w(w).layer(12).column().p(16).gap(14).itemsCenter()
         .rounded(16).bg(k.panel.alpha(0.96)).border(k.separator).opacity(shown);
     defer card.end();
     // The card keeps the pointer: a click beside its buttons isn't the video's.

@@ -23,25 +23,27 @@ const cover = 0.66;
 const widest = 860;
 const lifted = 32;
 
-pub fn place(size: ui.Size) ui.Rect {
-    const room = @max(0, size.w - 2 * margin);
+/// In the window, for a video at `stage`.
+pub fn place(stage: ui.Rect) ui.Rect {
+    const room = @max(0, stage.w - 2 * margin);
     const w = @min(room, widest);
     // Rises as room opens beside it, so resizing never makes it jump.
     const below = @min(margin + (room - w) / 2, lifted);
-    return .{ .x = (size.w - w) / 2, .y = size.h - height - below, .w = w, .h = height };
+    return .{ .x = stage.x + (stage.w - w) / 2, .y = stage.y + stage.h - height - below, .w = w, .h = height };
 }
 
-pub fn contains(c: *const ui.Context, stage_width: f32) bool {
-    return place(.{ .w = stage_width, .h = c.size.h }).contains(c.input.mouse);
+pub fn contains(c: *const ui.Context, stage: ui.Rect) bool {
+    return place(stage).contains(c.input.mouse);
 }
 
-pub fn topPercent(c: *const ui.Context, stage_width: f32) u8 {
-    return @intFromFloat(std.math.clamp(place(.{ .w = stage_width, .h = c.size.h }).y / c.size.h * 100, 0, 100));
+/// Of the video's height.
+pub fn topPercent(stage: ui.Rect) u8 {
+    return @intFromFloat(std.math.clamp((place(stage).y - stage.y) / @max(1, stage.h) * 100, 0, 100));
 }
 
 /// `shown` is how far the bar has come in, 0 to 1.
-pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, stage_width: f32, shown: f32) void {
-    const at = place(.{ .w = stage_width, .h = c.size.h });
+pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, stage: ui.Rect, shown: f32) void {
+    const at = place(stage);
     ui.key(c, "controls");
     const bar = ui.div(c).fixed().offset(at.x, at.y).size(at.w, at.h).layer(10).column().px(14).pt(10).pb(8).gap(4)
         .rounded(radius).bg(k.panel.alpha(cover)).border(k.separator).opacity(shown);
@@ -50,7 +52,7 @@ pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, stage_width: f32, show
     // The bar keeps the pointer: a click between its buttons isn't the video's.
     _ = bar.interaction();
     ui.access.describe(c, bar.index, .{ .role = .group, .label = "Playback" });
-    seek_bar.draw(c, s, k, stage_width);
+    seek_bar.draw(c, s, k, stage.w);
     buttons(c, s, k, at.w);
 }
 
@@ -146,7 +148,7 @@ fn trackButton(c: *ui.Context, s: *State, k: zeno_ui.Colors, kind: core.Track.Ki
 
 test "the bar is a card in the middle, and fills a narrow stage" {
     for ([_]ui.Size{ .{ .w = 1280, .h = 720 }, .{ .w = 2016, .h = 1260 } }) |size| {
-        const at = place(size);
+        const at = place(.{ .w = size.w, .h = size.h });
         try std.testing.expectEqual(widest, at.w);
         try std.testing.expectEqual(size.w - at.x - at.w, at.x);
         try std.testing.expectEqual(size.h - lifted, at.y + at.h);

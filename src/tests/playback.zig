@@ -351,3 +351,35 @@ test "a damaged file that claims an endless length plays as one of unknown lengt
     f.t.settle(0.5);
     try expect(f.player.open);
 }
+
+test "where Zeno's window has its own title bar, all that lies over the video starts below it" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    try openLong(&f);
+    f.state.queue.togglePause();
+    f.state.overlay.playlist = true;
+    const names = [_][]const u8{ "Speed 1.5x", "Playlist" };
+    var before: [names.len]f32 = undefined;
+    for ([_]f32{ 0, 39 }) |title_bar| {
+        f.screen.title_bar = title_bar;
+        f.state.notices.say("Speed 1.5x", .{});
+        f.t.settle(0.5);
+        for (names, &before) |name, *y| {
+            const now = top(&f, name) orelse return error.NotShown;
+            if (title_bar > 0) try expectEqual(y.* + title_bar, now);
+            y.* = now;
+        }
+        // The controls stay at the foot of the window, in reach of the pointer.
+        const bar = controls_bar.place(.{ .y = title_bar, .w = 840, .h = 700 - title_bar });
+        try expectEqual(700, bar.y + bar.h + 12);
+    }
+    try f.shoot("title-bar");
+}
+
+fn top(f: *Fixture, text: []const u8) ?f32 {
+    for (f.t.ctx.nodes.items) |n| {
+        if (n.content == .text and std.mem.eql(u8, n.content.text.str, text)) return n.rect.y;
+    }
+    return null;
+}

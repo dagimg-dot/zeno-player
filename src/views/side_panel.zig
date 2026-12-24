@@ -19,22 +19,26 @@ pub fn covers(c: *const ui.Context, s: *const State) bool {
 
 /// What the panel leaves for the video, as soon as it is asked to open or
 /// close, so the video changes size once and not at every step of the slide.
-pub fn stageWidth(c: *const ui.Context, s: *const State) f32 {
-    return if (!s.overlay.playlist or covers(c, s)) c.size.w else c.size.w - width(c);
+pub fn stage(c: *const ui.Context, s: *const State) ui.Rect {
+    const top = s.screen.titleBar();
+    const w = if (!s.overlay.playlist or covers(c, s)) c.size.w else c.size.w - width(c);
+    return .{ .y = top, .w = w, .h = @max(0, c.size.h - top) };
 }
 
 pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors) void {
     const open = zeno_ui.motion.reveal(c, "side-panel", s.overlay.playlist) orelse return;
     const w = width(c);
+    const top = s.screen.titleBar();
+    const h = @max(0, c.size.h - top);
     if (s.overlay.playlist and !covers(c, s)) {
         // The room it slides into, which the video has already left.
         ui.key(c, "side-room");
-        const room = ui.div(c).fixed().offset(c.size.w - w, 0).size(w, c.size.h).layer(4).bg(k.page);
+        const room = ui.div(c).fixed().offset(c.size.w - w, top).size(w, h).layer(4).bg(k.page);
         room.end();
     }
 
     ui.key(c, "side-panel");
-    const panel = ui.div(c).fixed().offset(c.size.w - w * open, 0).size(w, c.size.h).layer(5).row().bg(k.page).clip();
+    const panel = ui.div(c).fixed().offset(c.size.w - w * open, top).size(w, h).layer(5).row().bg(k.page).clip();
     defer panel.end();
     _ = panel.interaction();
     _ = c.leaf(.{ .width = .{ .px = 1 }, .height = .fill, .background = k.separator }, .none, null);
