@@ -9,7 +9,9 @@ pub fn parse(a: std.mem.Allocator, text: []const u8, dir: []const u8) error{OutO
         const line = std.mem.trim(u8, raw, " \t");
         if (line.len == 0 or line[0] == '#') continue;
         const whole = std.fs.path.isAbsolute(line) or uri.isLink(line);
-        try out.append(a, if (whole) try a.dupe(u8, line) else try std.fs.path.resolve(a, &.{ dir, line }));
+        try out.append(a, if (try uri.filePath(a, line)) |path|
+            path
+        else if (whole) try a.dupe(u8, line) else try std.fs.path.resolve(a, &.{ dir, line }));
     }
     return out.toOwnedSlice(a);
 }
@@ -38,6 +40,13 @@ test "a written playlist reads back" {
     try write(&w, &.{ "/v/a.mkv", "/v/b c.mkv", "/v/bad\nname.mkv" });
     const back = try parse(arena.allocator(), w.buffered(), "/elsewhere");
     try std.testing.expectEqualDeep(&[_][]const u8{ "/v/a.mkv", "/v/b c.mkv" }, back);
+}
+
+test "a link to a file in a playlist is that file" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const got = try parse(arena.allocator(), "file:///v/My%20Film.mkv\nhttps://example.com/a%20b.mkv\n", "/v");
+    try std.testing.expectEqualDeep(&[_][]const u8{ "/v/My Film.mkv", "https://example.com/a%20b.mkv" }, got);
 }
 
 test "relative entries are found beside the playlist" {

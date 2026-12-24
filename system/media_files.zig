@@ -23,6 +23,7 @@ pub fn find(io: std.Io, a: std.mem.Allocator, paths: []const []const u8) error{O
 
 /// So that it means the same file wherever Zeno is started from.
 pub fn absolute(io: std.Io, a: std.mem.Allocator, path: []const u8) error{OutOfMemory}![]const u8 {
+    if (try core.uri.filePath(a, path)) |file| return file;
     if (std.fs.path.isAbsolute(path) or core.uri.isLink(path)) return path;
     var buf: [std.fs.max_path_bytes]u8 = undefined;
     const n = std.process.currentPath(io, &buf) catch return path;
@@ -189,7 +190,7 @@ test "a folder gives its videos, folders inside it too, and nothing hidden" {
     try fx.expect(&.{"Show/.Trash-1000/files/E3.mkv"}, (try fx.find(&.{"Show/.Trash-1000"})).media);
 }
 
-test "a path is made absolute, a link is not touched" {
+test "a path is made absolute, a link to a file becomes its path, and any other is not touched" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
@@ -198,6 +199,7 @@ test "a path is made absolute, a link is not touched" {
     for ([_][]const u8{ "/v/a.mkv", "https://example.com/a.mkv" }) |same| try testing.expectEqualStrings(same, try absolute(testing.io, a, same));
 }
 
+    try testing.expectEqualStrings("/v/My Film.mkv", try absolute(testing.io, a, "file:///v/My%20Film.mkv"));
 test "a video is found among the others in its folder" {
     var fx: Fixture = try .init(&.{ "E10.mkv", "E2.mp4", "E1.mkv", "E1.srt", "theme.mp3", ".hidden.mkv", "Extras/E3.mkv", "cover.jpg" });
     defer fx.deinit();
