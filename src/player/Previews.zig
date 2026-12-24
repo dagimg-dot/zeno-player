@@ -80,21 +80,27 @@ pub fn setFile(p: *Previews, path: ?[]const u8) void {
 /// every frame the pointer rests, it does nothing: a new picture draws a
 /// frame, which would ask for another.
 pub fn request(p: *Previews, seconds: f64) void {
-    p.monitor.lock();
-    defer p.monitor.unlock();
-    if (p.path == null or p.asked == seconds) return;
-    p.asked = seconds;
-    p.wanted = seconds;
-    if (p.running) return p.monitor.signal();
+    {
+        p.monitor.lock();
+        defer p.monitor.unlock();
+        if (p.path == null or p.asked == seconds) return;
+        p.asked = seconds;
+        p.wanted = seconds;
+        if (p.running) return p.monitor.signal();
+        p.running = true;
+    }
 
-    // The last worker, if any, has quit for want of work.
+    // The last worker, if any, has quit for want of work. Its mpv may still
+    // call `wake` on its way out, so nobody waits for it with the lock held.
     if (p.thread) |thread| thread.join();
     p.thread = std.Thread.spawn(.{}, run, .{p}) catch |e| {
         std.log.warn("seek preview: {t}", .{e});
         p.thread = null;
+        p.monitor.lock();
+        defer p.monitor.unlock();
+        p.running = false;
         return;
     };
-    p.running = true;
 }
 
 /// The newest picture of the file, good until the next call.
@@ -177,4 +183,37 @@ fn publish(p: *Previews, pixels: mpv.Drawing.Pixels, file: u64) bool {
     }
     if (p.ready) |ready| ready.run();
     return true;
+}
+
+test "a picture asked for while the last worker still leaves doesn't wait for good" {
+    const gpa = std.heap.page_allocator;
+    const io = std.testing.io;
+    // Not the test's own: should it wait for good after all, its threads keep them.
+    const p = try gpa.create(Previews);
+    p.* = .init(gpa, io);
+    p.setFile("no such file");
+    p.thread = try std.Thread.spawn(.{}, struct {
+        fn leave(leaving: *Previews) void {
+            leaving.monitor.io.sleep(.fromMilliseconds(50), .awake) catch {};
+            leaving.wake();
+        }
+    }.leave, .{p});
+
+    const asked = try gpa.create(std.atomic.Value(bool));
+    asked.* = .init(false);
+    const asking = try std.Thread.spawn(.{}, struct {
+        fn ask(previews: *Previews, done: *std.atomic.Value(bool)) void {
+            previews.request(1);
+            done.store(true, .release);
+        }
+    }.ask, .{ p, asked });
+    for (0..500) |_| {
+        if (asked.load(.acquire)) break;
+        try io.sleep(.fromMilliseconds(10), .awake);
+    } else return error.WaitsForGood;
+
+    asking.join();
+    p.deinit();
+    gpa.destroy(p);
+    gpa.destroy(asked);
 }
