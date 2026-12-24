@@ -1,3 +1,4 @@
+pub const About = @import("About.zig");
 pub const Command = @import("command.zig").Command;
 pub const SettingsWindow = @import("SettingsWindow.zig");
 pub const State = @import("State.zig");

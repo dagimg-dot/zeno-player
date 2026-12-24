@@ -92,6 +92,11 @@ pub fn deinit(p: *Player) void {
 }
 
 /// `wake` is called on any thread when `drain` is to be called on the main one.
+/// Which mpv plays, copied into `buf`.
+pub fn mpvVersion(p: *const Player, buf: []u8) []const u8 {
+    return p.client.version(buf);
+}
+
 pub fn listen(p: *Player, listener: Listener, wake: core.Callback) void {
     p.listener = listener;
     p.client.listen(wake);

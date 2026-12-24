@@ -5,7 +5,10 @@ const Module = std.Build.Module;
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
-    const layers: Layers = .init(b, target, optimize);
+    const about = b.addOptions();
+    about.addOption([]const u8, "version", @import("build.zig.zon").version);
+    about.addOption([]const u8, "commit", commit(b));
+    const layers: Layers = .init(b, target, optimize, about.createModule());
 
     const exe = b.addExecutable(.{ .name = "zeno-player", .root_module = layers.main });
     b.installArtifact(exe);
@@ -35,7 +38,7 @@ pub fn build(b: *std.Build) void {
         .{ .cpu_arch = .x86_64, .os_tag = .windows },
         .{ .cpu_arch = .aarch64, .os_tag = .macos },
     }) |query| {
-        const other: Layers = .init(b, b.resolveTargetQuery(query), .Debug);
+        const other: Layers = .init(b, b.resolveTargetQuery(query), .Debug, about.createModule());
         // Those systems' libraries aren't here, and analysing the code needs none.
         for (other.main.getGraph().modules) |module| {
             module.link_objects.clearRetainingCapacity();
@@ -54,6 +57,17 @@ pub fn build(b: *std.Build) void {
     check.dependOn(cross);
 }
 
+/// The one this is built from, with a + when files have changed since, or ""
+/// when git can't tell, as in an archive of the code.
+fn commit(b: *std.Build) []const u8 {
+    // What git says depends on every file, so it is asked each time.
+    b.graph.poisonCache();
+    const root = b.root.toString(b.allocator) catch @panic("OOM");
+    // Only this folder's own: it may lie in another repository.
+    const said = b.runFallible(&.{ "git", "--git-dir=.git", "describe", "--always", "--dirty=+", "--exclude=*" }, .{ .stderr_behavior = .ignore, .cwd = .{ .path = root } });
+    return if (said == .success) std.mem.trim(u8, said.success, "\n") else "";
+}
+
 /// Each layer sees only those it is given here, so nothing can import upwards.
 const Layers = struct {
     core: *Module,
@@ -67,7 +81,7 @@ const Layers = struct {
     main: *Module,
     behaviour: *Module,
 
-    fn init(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) Layers {
+    fn init(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, about: *Module) Layers {
         const maker: Maker = .{ .b = b, .target = target, .optimize = optimize };
         const linux = target.result.os.tag == .linux;
         const nanoui = b.dependency("nanoui", .{ .target = target, .optimize = optimize, .wayland = true }).module("nanoui");
@@ -127,10 +141,7 @@ const Layers = struct {
             top.addImport("zeno-views", views);
         }
         behaviour.addImport("zeno-mpv", mpv);
-
-        const about = b.addOptions();
-        about.addOption([]const u8, "version", @import("build.zig.zon").version);
-        main.addImport("about", about.createModule());
+        main.addImport("about", about);
 
         return .{
             .core = core,

@@ -67,7 +67,7 @@ fn findOn(arena: std.mem.Allocator, s: *const State, section: Section, query: []
                 if (theme.dark == dark) try add(arena, &hits, query, theme.name, theme.id);
             }
         },
-        .subtitles, .picture, .timer => {},
+        .subtitles, .picture, .timer, .about => {},
     }
     std.mem.sort(Hit, hits.items[1..], {}, Hit.better);
     return hits.items;

@@ -3,6 +3,7 @@ const app = @import("zeno-app");
 const nanoui = @import("nanoui");
 const zeno_ui = @import("zeno-ui");
 const Page = @import("Page.zig");
+const about = @import("about.zig");
 const frame = @import("../frame.zig");
 const keys = @import("../keys.zig");
 const picture = @import("picture.zig");
@@ -83,6 +84,7 @@ pub fn window(s: *State, c: *ui.Context) void {
         .timer => timer.draw(page),
         .themes => themes.draw(page),
         .shortcuts => shortcuts.draw(page),
+        .about => about.draw(page),
     }
     sight.follow(c, content.id(), content.index + 1, 24);
     if (bring) if (spot.rect) |rect| sight.bring(c, content.id(), rect, 60);
@@ -101,7 +103,7 @@ fn header(p: Page, margin: f32) void {
     switch (w.section()) {
         .subtitles => subtitles.drawHeader(p),
         .picture => picture.drawHeader(p),
-        .timer, .themes, .shortcuts => {},
+        .timer, .themes, .shortcuts, .about => {},
     }
 }
 

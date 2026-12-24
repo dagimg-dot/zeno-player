@@ -53,7 +53,7 @@ cd zeno-player
 zig build install -Doptimize=ReleaseSafe --prefix ~/.local
 ```
 
-That puts `zeno-player` in `~/.local/bin`, and its desktop entry and icon where your launcher and file manager find them. To try it without installing, run `zig build run -- video.mkv`.
+That puts `zeno-player` in `~/.local/bin`, and its desktop entry and icon where your launcher and file manager find them. To try it without installing, run `zig build run -- video.mkv`. Which version is installed is on the About page of the settings, and what `zeno-player --version` prints.
 
 Settings are saved in `~/.config/zeno-player/settings.toml`, positions and the last playlist in `~/.local/state/zeno-player`, and pictures in your Pictures folder, under Zeno. If there is a mistake in `settings.toml`, Zeno says in which line, and keeps your file as `settings.toml.old` before it writes a new one.
 

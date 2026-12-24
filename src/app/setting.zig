@@ -9,6 +9,7 @@ pub const Section = enum {
     timer,
     themes,
     shortcuts,
+    about,
 
     pub fn label(section: Section) []const u8 {
         return switch (section) {
@@ -17,6 +18,7 @@ pub const Section = enum {
             .timer => "Timer",
             .themes => "Themes",
             .shortcuts => "Shortcuts",
+            .about => "About",
         };
     }
 
@@ -28,6 +30,7 @@ pub const Section = enum {
             .timer => "sleep stop later",
             .themes => "look colours colors",
             .shortcuts => "keys keyboard hotkeys",
+            .about => "version bug report help documentation github",
         };
     }
 };

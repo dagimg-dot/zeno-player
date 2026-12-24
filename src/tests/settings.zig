@@ -98,6 +98,9 @@ test "every section fits the settings window at any size, with no name cut short
     }
 }
 
+/// To the first control of a page: past the search and every section.
+const to_page = std.enums.values(app.Section).len + 2;
+
 /// Moves the keyboard to the next control.
 fn tab(f: *Fixture, times: usize) void {
     for (0..times) |_| {
@@ -116,8 +119,7 @@ test "sliders are moved with the arrows, which then leave the video alone" {
     f.settings.settle(0.3);
     const style = &f.state.memory.settings.subtitles;
     const size = style.size;
-    // The search, five sections, and the first row.
-    tab(&f, 7);
+    tab(&f, to_page);
     f.pressInSettings(.right);
     f.pressInSettings(.up);
     try expectEqual(size + 10, style.size);
@@ -303,8 +305,8 @@ test "a list of choices opens, and is gone through with the arrows" {
     try expect(!f.settings.hasText("After a while") and !f.settings.hasText("Time"));
     try expectEqual(100, f.state.memory.settings.volume);
 
-    // With the keyboard alone: the search, five sections, the button.
-    tab(&f, 7);
+    // With the keyboard alone.
+    tab(&f, to_page);
     f.pressInSettings(.enter);
     f.settings.settle(0.5);
     f.pressInSettings(.down);

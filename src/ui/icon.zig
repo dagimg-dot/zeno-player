@@ -7,11 +7,14 @@ pub const Name = enum {
     add,
     audio,
     back,
+    bug,
     check,
     choose,
     close,
+    documentation,
     forward,
     fullscreen,
+    github,
     lock,
     muted,
     next,
@@ -32,6 +35,7 @@ pub const Name = enum {
     volume_low,
     warning,
     windowed,
+    zeno,
 
     fn bytes(n: Name) []const u8 {
         return switch (n) {

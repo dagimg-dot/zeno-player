@@ -42,13 +42,18 @@ pub fn filePath(a: std.mem.Allocator, link: []const u8) error{OutOfMemory}!?[]u8
 /// The link to the file at `path`, any bytes in it encoded.
 pub fn writeFileLink(w: *std.Io.Writer, path: []const u8) std.Io.Writer.Error!void {
     try w.writeAll("file://");
-    try std.Uri.Component.percentEncode(w, path, isPlain);
+    try writeEncoded(w, path);
 }
 
 /// As a link has it, or the link to the file at `path`.
 pub fn writeLink(w: *std.Io.Writer, path: []const u8) std.Io.Writer.Error!void {
     if (!isLink(path)) return writeFileLink(w, path);
     try std.Uri.Component.percentEncode(w, path, std.ascii.isGraphical);
+}
+
+/// `text` as part of a link, any bytes with a meaning there encoded.
+pub fn writeEncoded(w: *std.Io.Writer, text: []const u8) std.Io.Writer.Error!void {
+    try std.Uri.Component.percentEncode(w, text, isPlain);
 }
 
 fn isPlain(ch: u8) bool {

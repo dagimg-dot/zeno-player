@@ -31,6 +31,9 @@ pub fn main(init: std.process.Init) !void {
     state.init(init.gpa, init.io, &player, &screen, try system.folders.standard(init.io, arena));
     defer state.deinit();
     state.activity.pinned = args.pin_controls;
+    state.about.version = about.version;
+    state.about.commit = about.commit;
+    state.about.browse = nanoui.shell.openUrl;
     state.settings_window.view = .init(&state, views.settings_window);
 
     const window = app.newWindow(.{

@@ -34,7 +34,7 @@ src/tests/    the whole app, drawn offscreen
 
 Everything the settings window can set is a `Setting` (`src/app/setting.zig`): its name, its page and other words for it, once for the rows and the search. A new row takes its name from there, or the search wouldn't find it. The player's keys work in that window too, after its own controls: one that wants a key takes it with `controls.takeKey`.
 
-`src/app` in the order of its parts, each knowing only those before it: `Notices` (messages, warnings), `Memory` (what is saved), `Look` (themes), `Activity` (when controls show and frames are drawn), `Tracks`, `Playback` (the open file), `Queue` (the playlist), `Timer` (what happens later), `Picker`, `Overlay` (what is open over the video), and `SettingsWindow`.
+`src/app` in the order of its parts, each knowing only those before it: `Notices` (messages, warnings), `Memory` (what is saved), `Look` (themes), `Activity` (when controls show and frames are drawn), `Tracks`, `Playback` (the open file), `Queue` (the playlist), `Timer` (what happens later), `Picker`, `Overlay` (what is open over the video), `SettingsWindow`, and `About` (which version this is, and its pages on the web).
 
 ## Rules
 

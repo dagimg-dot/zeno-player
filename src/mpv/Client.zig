@@ -340,6 +340,11 @@ pub fn tags(client: Client, a: std.mem.Allocator) error{OutOfMemory}!Tags {
     return found;
 }
 
+/// As mpv words it, copied into `buf`.
+pub fn version(client: Client, buf: []u8) []const u8 {
+    return client.text("mpv-version", buf);
+}
+
 /// The size the video is meant to be seen at, or zeros before there is one.
 pub fn displaySize(client: Client) [2]i64 {
     return .{ client.int("dwidth"), client.int("dheight") };

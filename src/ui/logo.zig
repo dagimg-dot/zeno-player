@@ -52,6 +52,10 @@ pub fn busy(c: *ui.Context, side: f32, seconds: f32) void {
     draw(c, side, .{ .open = wide * (1 - 0.45 * @sin(pi * x)), .turned = 120 * x });
 }
 
+pub fn atRest(c: *ui.Context, side: f32) void {
+    draw(c, side, .{});
+}
+
 fn still(c: *const ui.Context) bool {
     return c.reduced_motion or c.reduce_motion;
 }

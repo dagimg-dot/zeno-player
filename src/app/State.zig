@@ -3,6 +3,7 @@ const core = @import("zeno-core");
 const player_layer = @import("zeno-player");
 const screen_layer = @import("zeno-screen");
 const system = @import("zeno-system");
+const About = @import("About.zig");
 const Activity = @import("Activity.zig");
 const Look = @import("Look.zig");
 const Memory = @import("Memory.zig");
@@ -37,6 +38,7 @@ timer: Timer,
 picker: Picker,
 overlay: Overlay,
 settings_window: SettingsWindow,
+about: About,
 script_fonts: ScriptFonts,
 /// Null until `listen`, and where the desktop has no such thing.
 remote: ?*system.Remote,
@@ -77,6 +79,7 @@ pub fn init(s: *State, gpa: std.mem.Allocator, io: std.Io, player: *Player, scre
     s.picker = .{ .gpa = gpa, .notices = &s.notices, .tracks = &s.tracks, .queue = &s.queue };
     s.overlay = .{};
     s.settings_window = .{ .screen = screen, .notices = &s.notices, .player = player };
+    s.about = .init(&s.notices, player);
     s.script_fonts = .init(gpa);
     s.remote = null;
     s.frames = 0;

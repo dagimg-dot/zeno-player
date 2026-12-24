@@ -82,6 +82,16 @@ fn textButton(c: *ui.Context, k: theme.Colors, label: []const u8, height: f32, w
     return press(c, b, .{ .label = label });
 }
 
+/// As wide as there is room, for what opens elsewhere.
+pub fn linkButton(c: *ui.Context, k: theme.Colors, name: icon.Name, label: []const u8) bool {
+    ui.key(c, label);
+    const b = ui.div(c).row().wFull().h(36).gap(10).center().rounded(scale.round.control).bg(k.text.alpha(0.07)).hover(k.text.alpha(0.12)).control();
+    defer b.end();
+    icon.draw(c, name, 17, k.text);
+    ui.text(c, label, .{ .size = scale.text.body, .weight = .medium, .color = k.text });
+    return press(c, b, .{ .role = .link, .label = label });
+}
+
 pub const Way = enum { back, forward };
 
 /// Back and forward in one, as browsers have them.

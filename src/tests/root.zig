@@ -1,4 +1,5 @@
 test {
+    _ = @import("about.zig");
     _ = @import("icons.zig");
     _ = @import("keyboard.zig");
     _ = @import("layout.zig");
