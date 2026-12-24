@@ -23,7 +23,7 @@ core/         zeno-core: plain data and its rules. No OS calls, no nanoui, no mp
 system/       zeno-system: the machine. Settings, history, media files, the clock.
   folders/ picker/ fonts/ remote/ power/   what differs between systems, in linux/ and dummy/. remote/ is what desktops see and control (MPRIS), power/ sleeps and shuts down (windows/ and macos/ too)
 src/mpv/      zeno-mpv: the only code that knows mpv. Client.zig (one mpv), Drawing.zig (its picture)
-src/player/   zeno-player: the file playing, and the seek previews
+src/player/   zeno-player: the file playing, the seek previews, and the pictures in the playlist
 src/screen/   zeno-screen: the window, the video under it, a second window (Dialog.zig), in linux/ and dummy/
 src/ui/       zeno-ui: controls, sliders, icons, colours, motion. Knows nothing of the app.
 src/app/      zeno-app: what the app does. State.zig puts the parts together.
@@ -45,7 +45,7 @@ Everything the settings window can set is a `Setting` (`src/app/setting.zig`): i
   - Views call what `src/app` offers, and don't change its fields, other than what is open in `Overlay`.
 - **Commands.** Everything with a key is a `Command` (`src/app/command.zig`): its name, key, when it is available and what it does, once for the keyboard, the menu, the buttons and their tooltips. Tests keep the README's table and the list of shortcuts complete. What the desktop asks for comes through `src/app/desktop.zig`. The lock stops all of them in `Command.held`.
 - **Systems.** Code for one system lives in a `linux/` folder with a `dummy/` beside it, chosen in the folder's `root.zig`. Nothing else asks which system it is. `zig build check-cross` compiles all of it for Windows and macOS.
-- **Threads.** mpv's callbacks, the video, the previews and the fonts each have their own. Only the main thread touches the app: others wake it with `screen.onMain`.
+- **Threads.** mpv's callbacks, the video, the previews, the playlist's pictures and the fonts each have their own. Only the main thread touches the app: others wake it with `screen.onMain`.
 - **Frames.** mpv tells the time with every picture, but the window is drawn again only when what it shows changes (`Activity.shows`). The video never waits for the window.
 - **Views.** A view is a function of the state. Items in a list have a stable `ui.key`. Text must outlive the call: format it with `c.print`. All motion goes through `ui/motion.zig`, all colour through the theme, sizes of text and round corners from `ui/scale.zig`, and Lexend is the only typeface.
 - **Power.** The computer sleeps or shuts down only through `system.power`, and only `State.listen` connects it. Tests stand in for it (`src/tests/timer.zig`) or talk to a logind of their own on a private bus (`system/linux/TestBus.zig`). Never try the real one.

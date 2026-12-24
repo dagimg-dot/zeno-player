@@ -24,8 +24,8 @@ mpv plays the files. The window is drawn natively in Zig, over the video.</p>
 <img src="screenshots/dark.webp" alt="Zeno in Graphite Dark: a sunset over a mountain lake with a subtitle, and the controls over it. The pointer is on the seek bar, and a small picture above it shows the same lake at night, with the chapter's name, Stars, and the time" width="800">
 <br><sub>Graphite Dark. Hovering over the seek bar shows the picture at that moment and the chapter it is in.</sub>
 <br><br>
-<img src="screenshots/light.webp" alt="Zeno in Graphite Light: the lake by day with a subtitle, and beside the video the playlist, with the nine files of the folder" width="800">
-<br><sub>Graphite Light. Opening one video brings the rest of its folder into the playlist.</sub>
+<img src="screenshots/light.webp" alt="Zeno in Graphite Light: the lake by day with a subtitle, and beside the video the playlist, with a picture and the name of each of the nine files in the folder" width="800">
+<br><sub>Graphite Light. Opening one video brings the rest of its folder into the playlist, with a picture of each.</sub>
 
 </div>
 
@@ -33,7 +33,7 @@ mpv plays the files. The window is drawn natively in Zig, over the video.</p>
 
 | | |
 |---|---|
-| **Playlist** | Drop files and folders on the window and they play in order, with episode 2 before episode 10. Open one video and the rest of its folder comes along. The playlist sits in a panel on the right, and can be saved. |
+| **Playlist** | Drop files and folders on the window and they play in order, with episode 2 before episode 10. Open one video and the rest of its folder comes along. The playlist sits in a panel on the right, with a picture of each video, and can be saved. |
 | **Seek preview** | Hover over the seek bar to see the picture at that moment, and the name of the chapter it is in. |
 | **Resume** | A video goes on from where you left it, and the last playlist is offered again when Zeno opens. |
 | **Subtitles** | Pick from those in the file and beside it, drop in another, and see each at once. Size, position, colour, font, edge and timing can be changed. A sample on the video shows the look while nobody speaks. The language you pick is used in the next video too. |
