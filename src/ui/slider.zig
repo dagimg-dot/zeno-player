@@ -18,33 +18,39 @@ fn line(c: *ui.Context, x: f32, w: f32, box_height: f32, h: f32, color: ui.Color
 }
 
 /// Each place 0 to 1.
-pub const Marks = struct {
+pub const Options = struct {
+    /// Where the track is filled from.
+    origin: f32 = 0,
+    /// Tab stops on it, and the track leaves room for the ring that shows it.
+    focusable: bool = false,
     ticks: []const f32 = &.{},
     /// A stretch, or only its start.
     span: ?struct { from: f32, to: ?f32 } = null,
 };
 
 /// Draws the track in a box `width` wide and `height` tall, filled to `value`.
-pub fn draw(c: *ui.Context, k: theme.Colors, width: ui.Length, height: f32, value: f32, marks: Marks, desc: ui.access.Describe) Slider {
-    const box = ui.div(c).row().h(height).itemsCenter().control();
+pub fn draw(c: *ui.Context, k: theme.Colors, width: ui.Length, height: f32, value: f32, opts: Options, desc: ui.access.Describe) Slider {
+    const inset: f32 = if (opts.focusable) 7 else 0;
+    const box = ui.div(c).row().h(height).px(inset).itemsCenter().rounded(8).control();
     defer box.end();
     c.node(box.index).style.width = width;
-    const it = box.interaction();
+    const it = c.interact(box.index, .{ .focusable = opts.focusable });
     ui.access.describe(c, box.index, desc);
-    const lively = it.hovered or it.pressed;
+    const lively = it.hovered or it.pressed or it.focused;
     const thickness: f32 = if (lively) 6 else 4;
-    const w = if (it.rect) |r| r.w else 0;
+    const w = if (it.rect) |r| r.w - 2 * inset else 0;
     // How wide it is shows only in the next frame, which nothing else may ask for.
     if (it.rect == null) c.animationFrame();
     const filled = w * std.math.clamp(value, 0, 1);
     {
         const track = ui.div(c).row().wFull().h(thickness).roundedFull().bg(k.border).clip();
         defer track.end();
-        const fill = ui.div(c).w(filled).hFull().bg(k.accent);
+        const from = w * opts.origin;
+        const fill = ui.div(c).absolute().offset(@min(from, filled), 0).size(@abs(filled - from), thickness).bg(k.accent);
         fill.end();
     }
-    for (marks.ticks) |at| line(c, w * at, 2, height, thickness, k.panel);
-    if (marks.span) |span| {
+    for (opts.ticks) |at| line(c, w * at, 2, height, thickness, k.panel);
+    if (opts.span) |span| {
         const from = w * span.from;
         line(c, from, 3, height, 14, k.text);
         if (span.to) |to| {
@@ -59,6 +65,28 @@ pub fn draw(c: *ui.Context, k: theme.Colors, width: ui.Length, height: f32, valu
     }
     return .{
         .interaction = it,
-        .pointer = if (w > 0) std.math.clamp((c.input.mouse.x - it.rect.?.x) / w, 0, 1) else null,
+        .pointer = if (w > 0) std.math.clamp((c.input.mouse.x - it.rect.?.x - inset) / w, 0, 1) else null,
     };
+}
+
+test "the knob is where the track is filled to, with and without room for a ring" {
+    const Case = struct {
+        opts: Options,
+
+        fn view(case: *@This(), c: *ui.Context) void {
+            _ = draw(c, std.mem.zeroes(theme.Colors), .{ .px = 200 }, 24, 0.5, case.opts, .{});
+        }
+    };
+    for ([_]Options{ .{}, .{ .focusable = true } }) |opts| {
+        var case: Case = .{ .opts = opts };
+        var t: ui.Tester = undefined;
+        try t.init(std.testing.allocator, .init(&case, Case.view), .{ .width = 200, .height = 24 });
+        defer t.deinit();
+        t.moveTo(100, 12);
+        for (0..3) |_| t.frame();
+        const dot = for (t.ctx.nodes.items) |n| {
+            if (n.rect.w == knob) break n.rect;
+        } else return error.NoKnob;
+        try std.testing.expectApproxEqAbs(100, dot.x + dot.w / 2, 0.51);
+    }
 }

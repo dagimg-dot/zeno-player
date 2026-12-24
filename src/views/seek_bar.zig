@@ -35,7 +35,7 @@ pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, stage_width: f32) void
     if (bar.interaction.hovered or bar.interaction.pressed) preview(c, s, k, bar.interaction.rect.?, at, stage_width);
 }
 
-fn marks(c: *ui.Context, s: *const State) slider.Marks {
+fn marks(c: *ui.Context, s: *const State) slider.Options {
     const p = s.player;
     if (p.duration <= 0) return .{};
     var ticks: std.ArrayList(f32) = .empty;
