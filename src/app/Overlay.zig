@@ -9,6 +9,8 @@ context_menu: bool = false,
 context_at: nanoui.ui.Rect = .{ .x = 0, .y = 0, .w = 0, .h = 0 },
 /// Where the seek bar is held while dragged, 0 to 1.
 seeking: ?f32 = null,
+/// The bar is still held from the file before, and must not move this one.
+seek_spent: bool = false,
 find_playing: bool = false,
 keyboard: bool = false,
 closing: bool = false,
@@ -44,6 +46,7 @@ pub fn menuOpen(o: *const Overlay) bool {
 }
 
 pub fn fileOpened(o: *Overlay) void {
+    if (o.seeking != null) o.seek_spent = true;
     o.seeking = null;
     o.track_menu = null;
     o.find_playing = true;

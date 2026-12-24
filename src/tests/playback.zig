@@ -281,3 +281,45 @@ test "a wheel turns the volume by steps, and a touchpad by as much as it slides"
     for (0..10) |_| f.t.scroll(500, 300, 2);
     try std.testing.expectApproxEqAbs(47.1, f.player.volume, 0.1);
 }
+
+test "holding the seek bar at its end goes on to the next file, and no further" {
+    var folder: Folder = .init();
+    defer folder.deinit();
+    const links = try folder.links(&.{ "Show E1.mkv", "Show E2.mkv", "Show E3.mkv" });
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    f.state.queue.openLinks(links, .replace);
+    try f.wait(Fixture.playing);
+
+    const bar = controls_bar.place(.{ .w = 1180, .h = 700 });
+    const y = bar.y + 10 + 9;
+    f.t.moveTo(590, y);
+    f.t.settle(0.3);
+    f.t.down(590, y);
+    f.t.move(bar.x + bar.w - 14, y);
+    try f.wait(struct {
+        fn next(x: *Fixture) bool {
+            return x.state.queue.playlist.current == 1 and Fixture.playing(x);
+        }
+    }.next);
+    try runFor(&f, 1);
+    try expectEqual(1, f.state.queue.playlist.current);
+    try expect(f.player.time < 5);
+
+    // Let go, it is that file's.
+    f.t.up();
+    try expect(f.player.time < 5);
+    f.t.click(590, y);
+    try std.testing.expectApproxEqAbs(5, f.player.time, 0.5);
+}
+
+/// As the main loop would, with mpv in step with the clock.
+fn runFor(f: *Fixture, seconds: f64) !void {
+    const until = Fixture.now() + seconds;
+    while (Fixture.now() < until) {
+        f.player.drain();
+        f.t.frame();
+        try std.testing.io.sleep(.fromMilliseconds(10), .awake);
+    }
+}
