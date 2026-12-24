@@ -214,6 +214,25 @@ test "subtitles in a folder beside the video are found, however it is written" {
     try expectEqual(3, f.player.trackCount(.subtitle));
 }
 
+test "subtitles from elsewhere opened with several videos are not lost in silence" {
+    var folder: Folder = .init();
+    defer folder.deinit();
+    try folder.tmp.dir.createDirPath(std.testing.io, "Downloads");
+    const one = try folder.copy(Fixture.clip, "E1.mkv");
+    const two = try folder.copy(Fixture.clip, "E2.mkv");
+    const beside = try folder.copy(Fixture.subtitle, "E1.srt");
+    const elsewhere = try folder.copy(Fixture.subtitle, "Downloads/E1.srt");
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    f.state.queue.open(&.{ one, two, beside }, .replace);
+    try f.wait(Fixture.opened);
+    try expect(!f.t.hasText("Some subtitles weren't added"));
+    f.state.queue.open(&.{ one, two, elsewhere }, .replace);
+    try f.wait(Fixture.opened);
+    try expect(f.t.hasText("Some subtitles weren't added"));
+}
+
 test "a language Zeno has no name for is remembered too" {
     var tracks = [_]core.Track{
         .{ .id = 1, .kind = .subtitle, .lang = "eng" },

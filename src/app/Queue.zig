@@ -57,13 +57,25 @@ fn openIn(q: *Queue, a: std.mem.Allocator, paths: []const []const u8, how: How) 
     try q.playlist.append(if (folder) |f| f.files else found.media);
     if (how == .add and q.playback.player.open) return q.notices.screen.redraw();
 
-    if (found.media.len > 1) return q.play(first);
+    if (found.media.len > 1) {
+        q.play(first);
+        // Those beside a video it finds by itself.
+        for (found.subtitles) |path| if (!isBesideOne(path, found.media))
+            return q.notices.warn("Some subtitles weren't added", "To add one from another folder, open it with its video alone, or drop it while that plays.");
+        return;
+    }
     const subtitles = try a.alloc([:0]const u8, found.subtitles.len);
     for (found.subtitles, subtitles) |path, *copy| copy.* = try a.dupeSentinel(u8, path, 0);
     q.playWith(first, subtitles);
 }
 
 /// The folder of the one file opened; null when there are more, or when it
+fn isBesideOne(path: []const u8, media: []const []const u8) bool {
+    const folder = std.fs.path.dirname(path) orelse "";
+    for (media) |one| if (std.mem.eql(u8, folder, std.fs.path.dirname(one) orelse "")) return true;
+    return false;
+}
+
 /// came out of a folder or a playlist rather than being named itself.
 fn folderOf(q: *Queue, a: std.mem.Allocator, paths: []const []const u8, media: []const []const u8) ?system.media_files.Folder {
     if (media.len != 1) return null;
