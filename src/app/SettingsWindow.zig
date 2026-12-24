@@ -1,6 +1,7 @@
 const core = @import("zeno-core");
 const nanoui = @import("nanoui");
 const Notices = @import("Notices.zig");
+const Player = @import("zeno-player").Player;
 const Screen = @import("zeno-screen").Screen;
 const Section = @import("setting.zig").Section;
 
@@ -17,6 +18,7 @@ pub const min_height = 400;
 
 screen: *Screen,
 notices: *Notices,
+player: *Player,
 view: ?nanoui.ui.View = null,
 open: bool = false,
 visited: History = .init(.subtitles),
@@ -44,6 +46,7 @@ pub fn show(w: *SettingsWindow, wanted: Section) void {
     if (w.open) return w.go(wanted);
     w.visited = .init(wanted);
     w.open = true;
+    w.turned();
     w.screen.openDialog(.{
         .title = "Zeno settings",
         .width = width,
@@ -53,7 +56,7 @@ pub fn show(w: *SettingsWindow, wanted: Section) void {
         .view = w.view orelse return,
         .closed = .of(w, closed),
     }) catch |e| {
-        w.open = false;
+        w.forget();
         w.notices.warn("Couldn't open the settings", @errorName(e));
     };
 }
@@ -89,6 +92,7 @@ pub fn takeFound(w: *SettingsWindow) ?[]const u8 {
 
 fn arrived(w: *SettingsWindow) void {
     w.found = null;
+    w.turned();
     w.screen.redrawAll();
 }
 
@@ -102,8 +106,14 @@ fn closed(w: *SettingsWindow) void {
     w.screen.redraw();
 }
 
+/// A look is chosen by seeing it, also where nobody speaks.
+fn turned(w: *SettingsWindow) void {
+    w.player.sampleSubtitles(w.open and w.section() == .subtitles);
+}
+
 fn forget(w: *SettingsWindow) void {
     w.open = false;
+    w.turned();
     w.keyboard = false;
     w.found = null;
     w.query.clear();

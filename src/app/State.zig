@@ -76,7 +76,7 @@ pub fn init(s: *State, gpa: std.mem.Allocator, io: std.Io, player: *Player, scre
     s.timer.init();
     s.picker = .{ .gpa = gpa, .notices = &s.notices, .tracks = &s.tracks, .queue = &s.queue };
     s.overlay = .{};
-    s.settings_window = .{ .screen = screen, .notices = &s.notices };
+    s.settings_window = .{ .screen = screen, .notices = &s.notices, .player = player };
     s.script_fonts = .init(gpa);
     s.remote = null;
     s.frames = 0;

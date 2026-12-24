@@ -30,7 +30,7 @@ mpv plays the files. The window is drawn natively in Zig, over the video.</p>
 | **Playlist** | Drop files and folders on the window and they play in order, with episode 2 before episode 10. Open one video and the rest of its folder comes along. The playlist sits in a panel on the right, and can be saved. |
 | **Seek preview** | Hover over the seek bar to see the picture at that moment, and the name of the chapter it is in. |
 | **Resume** | A video goes on from where you left it, and the last playlist is offered again when Zeno opens. |
-| **Subtitles** | Pick from those in the file and beside it, drop in another, and see each at once. Size, position, colour, font, edge and timing can be changed. The language you pick is used in the next video too. |
+| **Subtitles** | Pick from those in the file and beside it, drop in another, and see each at once. Size, position, colour, font, edge and timing can be changed. A sample on the video shows the look while nobody speaks. The language you pick is used in the next video too. |
 | **Audio** | Switch between the tracks of a file. The language you pick is kept, as with subtitles. |
 | **Playback** | Speed from 0.2x to 4x at the same pitch, one frame at a time in both directions, a stretch that repeats, chapters, and saving the picture on screen. |
 | **Picture** | Shape, rotation, zoom, brightness, contrast and saturation. |

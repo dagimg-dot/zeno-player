@@ -73,6 +73,7 @@ const Property = enum(u64) {
     tracks,
     chapters,
     width,
+    subtitled,
 
     fn name(p: Property) [:0]const u8 {
         return switch (p) {
@@ -85,12 +86,14 @@ const Property = enum(u64) {
             .tracks => "track-list",
             .chapters => "chapter-list",
             .width => "width",
+            // Has a value only while one is shown.
+            .subtitled => "sub-start",
         };
     }
 
     fn format(p: Property) c.Format {
         return switch (p) {
-            .time, .duration, .volume => .double,
+            .time, .duration, .volume, .subtitled => .double,
             .paused, .muted, .ended => .flag,
             .tracks, .chapters => .node,
             .width => .int64,
@@ -135,6 +138,7 @@ fn changed(property: Property, e: *const c.PropertyEvent) ?Event {
         .tracks => .{ .tracks = .{ .node = @ptrCast(@alignCast(e.data)) } },
         .chapters => .{ .chapters = .{ .node = @ptrCast(@alignCast(e.data)) } },
         .width => .{ .width = read(i64, e.data) orelse return null },
+        .subtitled => .{ .subtitled = e.data != null },
     };
 }
 
@@ -272,6 +276,20 @@ pub fn setSubtitlePosition(client: Client, percent: u8) void {
     client.setTo("sub-pos", "{d}", .{percent});
 }
 
+/// Draws a line over the picture just as a subtitle of that look would be,
+/// `percent` down its height, or changes the one there.
+pub fn showSample(client: Client, style: core.SubtitleStyle, percent: u8) void {
+    var buf: subtitle_style.Buffers = undefined;
+    for (subtitle_style.sampleOptions(style, percent, &buf)) |o| client.set(o);
+    client.command(&.{ "osd-overlay", sample_id, "ass-events", "Sample subtitle", "0", subtitle_style.lines });
+}
+
+pub fn hideSample(client: Client) void {
+    client.command(&.{ "osd-overlay", sample_id, "none", "" });
+}
+
+const sample_id = "1";
+
 pub fn setSubtitleDelay(client: Client, seconds: f64) void {
     client.setTo("sub-delay", "{d:.1}", .{seconds});
 }
@@ -345,7 +363,7 @@ fn print(client: Client, before: []const [:0]const u8, comptime fmt: []const u8,
     client.command(words[0 .. before.len + 1 + after.len]);
 }
 
-const most_words = 5;
+const most_words = 6;
 
 fn command(client: Client, args: []const [:0]const u8) void {
     client.commandFor(0, args);

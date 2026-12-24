@@ -12,6 +12,8 @@ pub const Event = union(enum) {
     tracks: lists.Tracks,
     chapters: lists.Chapters,
     width: i64,
+    /// Whether a subtitle is on the picture, be it text or a picture itself.
+    subtitled: bool,
 
     loaded,
     /// The picture asked for by opening a file or by a seek is there.

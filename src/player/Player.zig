@@ -2,6 +2,7 @@ const std = @import("std");
 const core = @import("zeno-core");
 const mpv = @import("zeno-mpv");
 const system = @import("zeno-system");
+const SubtitleSample = @import("SubtitleSample.zig");
 
 /// The file playing, as mpv last told of it, and what can be done with it.
 /// For the main thread.
@@ -54,10 +55,10 @@ chapters: []const core.Chapter = &.{},
 tags_arena: std.heap.ArenaAllocator,
 tags: mpv.Client.Tags = .{},
 
-/// Where subtitles sit when nothing covers the picture there, and the lowest
-/// they may go now, in percent down its height.
-subtitle_position: u8 = 100,
+subtitle_style: core.SubtitleStyle = .default,
+/// The lowest they may go now, in percent down the picture's height.
 subtitle_floor: u8 = 100,
+subtitle_sample: SubtitleSample = .{},
 /// Tenths of a second later than the file says.
 subtitle_delay: i32 = 0,
 /// To be shown once the file is open, "" for the file's own choice.
@@ -116,7 +117,9 @@ pub fn drain(p: *Player) void {
             },
         }
     }
-    if (changed) if (p.listener) |l| l.changed(l.ctx);
+    if (!changed) return;
+    p.stirSample();
+    if (p.listener) |l| l.changed(l.ctx);
 }
 
 fn update(p: *Player, event: mpv.Event) void {
@@ -127,6 +130,10 @@ fn update(p: *Player, event: mpv.Event) void {
         .paused => |paused| p.paused = paused,
         .muted => |muted| p.muted = muted,
         .width => |width| p.scale(mpv.scaling.wayFor(width)),
+        .subtitled => |real| {
+            p.subtitle_sample.real = real;
+            if (!real) p.subtitle_sample.gone = p.time;
+        },
         .tracks => |list| {
             _ = p.tracks_arena.reset(.retain_capacity);
             p.tracks = list.read(p.tracks_arena.allocator()) catch &.{};
@@ -290,12 +297,30 @@ pub fn setSubtitleFloor(p: *Player, percent: u8) void {
 
 pub fn setSubtitleStyle(p: *Player, style: core.SubtitleStyle) void {
     p.client.setSubtitleStyle(style);
-    p.subtitle_position = style.position;
+    p.subtitle_style = style;
     p.placeSubtitles();
 }
 
 fn placeSubtitles(p: *Player) void {
-    p.client.setSubtitlePosition(@min(p.subtitle_position, p.subtitle_floor));
+    p.client.setSubtitlePosition(p.subtitlePlace());
+    if (p.subtitle_sample.shown) p.client.showSample(p.subtitle_style, p.subtitlePlace());
+}
+
+fn subtitlePlace(p: *const Player) u8 {
+    return @min(p.subtitle_style.position, p.subtitle_floor);
+}
+
+/// Whether a sample shows on the picture while no subtitle does.
+pub fn sampleSubtitles(p: *Player, wanted: bool) void {
+    p.subtitle_sample.wanted = wanted;
+    p.stirSample();
+}
+
+fn stirSample(p: *Player) void {
+    const due = p.subtitle_sample.due(p.time, p.paused);
+    if (due == p.subtitle_sample.shown) return;
+    p.subtitle_sample.shown = due;
+    if (due) p.client.showSample(p.subtitle_style, p.subtitlePlace()) else p.client.hideSample();
 }
 
 pub fn setSubtitleDelay(p: *Player, tenths: i32) void {
