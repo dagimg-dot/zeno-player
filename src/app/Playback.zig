@@ -164,13 +164,13 @@ pub fn nextChapter(p: *Playback) void {
 }
 
 pub fn previousChapter(p: *Playback) void {
-    p.goToChapter(core.Chapter.previous(p.player.chapters, p.player.time));
+    p.goToChapter(core.Chapter.previous(p.player.chapters, p.player.time), "No chapter before this");
 }
 
-fn goToChapter(p: *Playback, index: ?usize) void {
+fn goToChapter(p: *Playback, index: ?usize, none: []const u8) void {
     if (!p.player.open) return;
     const chapters = p.player.chapters;
-    const i = index orelse return p.notices.say("{s}", .{if (chapters.len == 0) "No chapters" else "Last chapter"});
+    const i = index orelse return p.notices.say("{s}", .{if (chapters.len == 0) "No chapters" else none});
     p.goTo(chapters[i].time);
     if (chapters[i].title.len > 0) p.notices.say("{s}", .{chapters[i].title}) else p.notices.say("Chapter {d}", .{i + 1});
 }

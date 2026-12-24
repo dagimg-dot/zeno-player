@@ -124,6 +124,18 @@ test "chapters are gone through, and named over the seek bar" {
     try f.shoot("chapters");
 }
 
+test "before the first chapter there is none to go back to, and it says so" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    try openLong(&f);
+    const own = f.player.chapters;
+    defer f.player.chapters = own;
+    f.player.chapters = &.{.{ .time = 60 }};
+    f.state.playback.previousChapter();
+    try std.testing.expectEqualStrings("No chapter before this", f.state.notices.message.slice());
+}
+
 test "a stretch repeats until it is told to stop, and only in its file" {
     var f: Fixture = undefined;
     try f.init(1180, 700);
