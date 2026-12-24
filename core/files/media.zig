@@ -48,13 +48,27 @@ pub fn title(path: []const u8) []const u8 {
 
 pub fn pictureName(a: std.mem.Allocator, path: []const u8, seconds: f64) error{OutOfMemory}![:0]u8 {
     const ms: u64 = @intFromFloat(@round(std.math.clamp(seconds, 0, 1e6) * 1000));
-    return std.fmt.allocPrintSentinel(a, "{s} {d}-{d:0>2}-{d:0>2}.{d:0>3}.png", .{ title(path), ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000 }, 0);
+    // Names end at 255 bytes, and the time has to go in.
+    var name = title(path);
+    var end = @min(name.len, 220);
+    while (end > 0 and end < name.len and name[end] & 0xC0 == 0x80) end -= 1;
+    name = name[0..end];
+    return std.fmt.allocPrintSentinel(a, "{s} {d}-{d:0>2}-{d:0>2}.{d:0>3}.png", .{ name, ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000 }, 0);
 }
 
 test "a picture is named by its video and time" {
     const name = try pictureName(std.testing.allocator, "/v/Show E1.mkv", 3725.0417);
     defer std.testing.allocator.free(name);
     try std.testing.expectEqualStrings("Show E1 1-02-05.042.png", name);
+}
+
+test "a picture of a video with the longest name still has a name that can be saved" {
+    const letters: [83][3]u8 = @splat("ፊ".*);
+    const name = try pictureName(std.testing.allocator, @ptrCast(&letters), 1e9);
+    defer std.testing.allocator.free(name);
+    try std.testing.expect(name.len < 250);
+    try std.testing.expect(std.unicode.utf8ValidateSlice(name));
+    try std.testing.expect(std.mem.endsWith(u8, name, "ፊ 277-46-40.000.png"));
 }
 
 pub const Relation = enum {
