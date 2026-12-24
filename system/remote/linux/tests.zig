@@ -363,6 +363,17 @@ test "the desktop can open files by their links, and quit" {
     try d.expectAsked(.quit);
     try d.expectRefused(".NotSupported", d.send(try d.message(app, "Raise")));
     try d.expectAsked(null);
+
+    // No file has so long a path, and an empty one would clear the playlist.
+    var long: [6000:0]u8 = @splat('a');
+    @memcpy(long[0..8], "file:///");
+    try d.expectRefused(".NotSupported", d.openLink(&long));
+    try d.expectAsked(null);
+
+    var facts = film;
+    facts.path = .init("https://example.com/film.mkv");
+    d.remote.tell(facts);
+    try d.expectSaid("https://example.com/film.mkv", "xesam:url", "s");
 }
 
 test "while Zeno is locked the desktop hears that nothing was done" {

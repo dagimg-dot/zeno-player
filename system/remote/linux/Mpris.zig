@@ -254,6 +254,7 @@ fn obey(m: *Mpris, call: *SdBus.Message) Refusal!void {
             const gpa = m.remote.gpa;
             const path = (core.uri.filePath(gpa, std.mem.span(link.?)) catch null) orelse return error.NotSupported;
             defer gpa.free(path);
+            if (path.len > Facts.Path.longest) return error.NotSupported;
             try m.ask(.{ .open = .init(path) });
         },
     }
@@ -345,7 +346,7 @@ fn appendFile(m: *Mpris, to: *SdBus.Message, facts: *const Facts) error{Bus}!voi
         // Every byte of a path may take three.
         var link: [3 * Facts.Path.longest + 16]u8 = undefined;
         var w: std.Io.Writer = .fixed(&link);
-        core.uri.writeFileLink(&w, facts.path.slice()) catch unreachable;
+        core.uri.writeLink(&w, facts.path.slice()) catch unreachable;
         w.writeByte(0) catch unreachable;
         try check(put(to, "{sv}", "xesam:url", "s", w.buffered().ptr));
     }

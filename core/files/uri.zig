@@ -45,6 +45,12 @@ pub fn writeFileLink(w: *std.Io.Writer, path: []const u8) std.Io.Writer.Error!vo
     try std.Uri.Component.percentEncode(w, path, isPlain);
 }
 
+/// As a link has it, or the link to the file at `path`.
+pub fn writeLink(w: *std.Io.Writer, path: []const u8) std.Io.Writer.Error!void {
+    if (!isLink(path)) return writeFileLink(w, path);
+    try std.Uri.Component.percentEncode(w, path, std.ascii.isGraphical);
+}
+
 fn isPlain(ch: u8) bool {
     return switch (ch) {
         'A'...'Z', 'a'...'z', '0'...'9', '-', '.', '_', '~', '/' => true,
@@ -62,6 +68,17 @@ test "a path becomes a link that leads back to it" {
     const back = (try filePath(a, w.buffered())).?;
     defer a.free(back);
     try std.testing.expectEqualStrings(path, back);
+}
+
+test "a link stays the link it is, in letters any program takes" {
+    var buf: [128]u8 = undefined;
+    var w: std.Io.Writer = .fixed(&buf);
+    try writeLink(&w, "https://example.com/a%20b.mkv?x=1#t");
+    try writeLink(&w, "/v/a b.mkv");
+    try std.testing.expectEqualStrings("https://example.com/a%20b.mkv?x=1#tfile:///v/a%20b.mkv", w.buffered());
+    w.end = 0;
+    try writeLink(&w, "https://example.com/\u{12A0} b");
+    try std.testing.expectEqualStrings("https://example.com/%E1%8A%A0%20b", w.buffered());
 }
 
 test "a list's comments and blank lines are skipped" {
