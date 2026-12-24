@@ -56,6 +56,8 @@ tracks_arena: std.heap.ArenaAllocator,
 tracks: []const core.Track = &.{},
 chapters_arena: std.heap.ArenaAllocator,
 chapters: []const core.Chapter = &.{},
+/// Counted up with every new list of tracks or chapters.
+lists_read: u32 = 0,
 tags_arena: std.heap.ArenaAllocator,
 tags: mpv.Client.Tags = .{},
 
@@ -141,10 +143,12 @@ fn update(p: *Player, event: mpv.Event) void {
             if (!real) p.subtitle_sample.gone = p.time;
         },
         .tracks => |list| {
+            p.lists_read +%= 1;
             _ = p.tracks_arena.reset(.retain_capacity);
             p.tracks = list.read(p.tracks_arena.allocator()) catch &.{};
         },
         .chapters => |list| {
+            p.lists_read +%= 1;
             _ = p.chapters_arena.reset(.retain_capacity);
             p.chapters = list.read(p.chapters_arena.allocator()) catch &.{};
         },

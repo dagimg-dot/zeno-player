@@ -1,5 +1,4 @@
 const std = @import("std");
-const core = @import("zeno-core");
 const nanoui = @import("nanoui");
 const system = @import("zeno-system");
 const Player = @import("zeno-player").Player;
@@ -29,8 +28,7 @@ const Seen = struct {
     ended: bool = false,
     volume: f64 = 0,
     duration: f64 = 0,
-    tracks: ?[*]const core.Track = null,
-    chapters: ?[*]const core.Chapter = null,
+    lists_read: u32 = 0,
 
     fn of(p: *const Player) Seen {
         return .{
@@ -42,8 +40,7 @@ const Seen = struct {
             .ended = p.ended,
             .volume = p.volume,
             .duration = p.duration,
-            .tracks = p.tracks.ptr,
-            .chapters = p.chapters.ptr,
+            .lists_read = p.lists_read,
         };
     }
 };

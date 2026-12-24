@@ -252,3 +252,27 @@ test "a language Zeno has no name for is remembered too" {
     defer arena.deinit();
     try expectEqual(2, (try f.state.tracks.rows(arena.allocator(), .subtitle))[0].id);
 }
+test "the menu's mark follows a choice made elsewhere, also while paused" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    f.state.queue.open(&.{Fixture.clip}, .replace);
+    try f.wait(Fixture.opened);
+    f.player.setPaused(true);
+    try f.wait(struct {
+        fn done(x: *Fixture) bool {
+            return x.player.paused;
+        }
+    }.done);
+    f.t.settle(0.5);
+    try expect(!f.state.activity.shows(&f.player));
+
+    f.player.selectTrack(.subtitle, 2);
+    for (0..1000) |_| {
+        f.player.drain();
+        if (selected(&f, .subtitle) == 2) break;
+        try std.testing.io.sleep(.fromMilliseconds(5), .awake);
+    }
+    // It asks for a frame, though nothing else moves.
+    try expect(f.state.activity.shows(&f.player));
+}
