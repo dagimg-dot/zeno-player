@@ -25,13 +25,17 @@ pub const Pixels = struct {
 pub const ProcAddress = c.GetProcAddress;
 
 /// Wants an OpenGL context that is current, here and for every call after.
-pub fn openGl(client: Client, address: ProcAddress) error{NoMpvRenderer}!Drawing {
+/// `render_node` is the open file of its card, where pictures decoded by the
+/// card then stay.
+pub fn openGl(client: Client, address: ProcAddress, render_node: c_int) error{NoMpvRenderer}!Drawing {
     const start: c.OpenGlInit = .{ .get_proc_address = address };
     const on: c_int = 1;
+    const display: c.DrmDisplay = .{ .render_node = render_node };
     return create(client, &.{
         .{ .kind = .api_type, .data = "opengl" },
         .{ .kind = .opengl_init, .data = &start },
         .{ .kind = .advanced_control, .data = &on },
+        .{ .kind = .drm_display, .data = &display },
         .{ .kind = .end },
     });
 }

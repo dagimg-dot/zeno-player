@@ -86,6 +86,7 @@ pub const RenderParam = extern struct {
         advanced_control = 10,
         block_for_target_time = 12,
         skip_rendering = 13,
+        drm_display = 16,
         software_size = 17,
         software_format = 18,
         software_stride = 19,
@@ -99,6 +100,15 @@ pub const GetProcAddress = *const fn (ctx: ?*anyopaque, name: [*:0]const u8) cal
 pub const OpenGlInit = extern struct {
     get_proc_address: GetProcAddress,
     ctx: ?*anyopaque = null,
+};
+
+/// Of these Zeno knows only the node, which VAAPI decodes on.
+pub const DrmDisplay = extern struct {
+    fd: c_int = -1,
+    crtc: c_int = -1,
+    connector: c_int = -1,
+    atomic_request: ?*anyopaque = null,
+    render_node: c_int,
 };
 
 pub const Framebuffer = extern struct {

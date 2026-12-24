@@ -170,7 +170,7 @@ fn onUpdate(r: *Renderer) void {
 fn run(r: *Renderer) void {
     var gpu = r.openGpu() catch |e| return r.report(e);
     defer gpu.deinit();
-    const drawing = mpv.Drawing.openGl(r.client, Gpu.procAddress) catch |e| return r.report(e);
+    const drawing = mpv.Drawing.openGl(r.client, Gpu.procAddress, gpu.fd) catch |e| return r.report(e);
     defer drawing.deinit();
     drawing.listen(.of(r, onUpdate));
     var shader: ?Blur = Blur.init(&gpu) catch |e| none: {
