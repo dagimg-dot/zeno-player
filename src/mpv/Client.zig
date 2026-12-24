@@ -1,0 +1,342 @@
+const std = @import("std");
+const c = @import("c.zig");
+const core = @import("zeno-core");
+const Event = @import("event.zig").Event;
+const adjustments = @import("options/adjustments.zig");
+const lists = @import("lists.zig");
+const option = @import("option.zig");
+const scaling = @import("options/scaling.zig");
+const setup = @import("options/setup.zig");
+const subtitle_style = @import("options/subtitle_style.zig");
+
+/// One mpv, spoken to in Zeno's words: nothing outside this module knows
+/// mpv's. Commands are sent without waiting for them, from any thread.
+const Client = @This();
+
+handle: *c.Handle,
+
+pub const InitError = error{ NoMpv, WrongMpv, BadMpvOption };
+
+pub const Playback = struct {
+    hwdec: [:0]const u8 = "auto-safe",
+    /// Plays into nothing, for tests.
+    silent: bool = false,
+    /// Where to look for subtitles besides the video's own folder.
+    subtitle_folders: [:0]const u8 = "",
+};
+
+pub fn initPlayback(o: Playback) InitError!Client {
+    const client: Client = try .init(&(setup.playback ++ [_]option.Option{
+        .{ "hwdec", o.hwdec },
+        .{ "sub-file-paths", o.subtitle_folders },
+        .{ "ao", if (o.silent) "null" else "" },
+    }));
+    _ = c.mpv_request_log_messages(client.handle, "warn");
+    for (std.enums.values(Property)) |p| _ = c.mpv_observe_property(client.handle, @backingInt(p), p.name(), p.format());
+    return client;
+}
+
+pub fn initPreviews() InitError!Client {
+    return .init(&setup.previews);
+}
+
+fn init(options: []const option.Option) InitError!Client {
+    if (c.mpv_client_api_version() >> 16 != c.api_major) return error.WrongMpv;
+    const h = c.mpv_create() orelse return error.NoMpv;
+    errdefer c.mpv_terminate_destroy(h);
+
+    // An mpv too old for one of these doesn't run it either.
+    for (setup.without) |name| _ = c.mpv_set_option_string(h, name, "no");
+    for (options) |o| if (c.mpv_set_option_string(h, o[0], o[1]) < 0) return error.BadMpvOption;
+    if (c.mpv_initialize(h) < 0) return error.NoMpv;
+    return .{ .handle = h };
+}
+
+pub fn deinit(client: Client) void {
+    c.mpv_set_wakeup_callback(client.handle, null, null);
+    c.mpv_terminate_destroy(client.handle);
+}
+
+/// `ready` is called on any thread when `next` has something to read. It
+/// must not call the client itself.
+pub fn listen(client: Client, ready: core.Callback) void {
+    c.mpv_set_wakeup_callback(client.handle, ready.call, ready.ctx);
+}
+
+const Property = enum(u64) {
+    time = 1,
+    duration,
+    paused,
+    muted,
+    volume,
+    ended,
+    tracks,
+    chapters,
+    width,
+
+    fn name(p: Property) [:0]const u8 {
+        return switch (p) {
+            .time => "time-pos",
+            .duration => "duration",
+            .paused => "pause",
+            .muted => "mute",
+            .volume => "volume",
+            .ended => "eof-reached",
+            .tracks => "track-list",
+            .chapters => "chapter-list",
+            .width => "width",
+        };
+    }
+
+    fn format(p: Property) c.Format {
+        return switch (p) {
+            .time, .duration, .volume => .double,
+            .paused, .muted, .ended => .flag,
+            .tracks, .chapters => .node,
+            .width => .int64,
+        };
+    }
+};
+
+const picture_reply = 1;
+
+pub fn next(client: Client) ?Event {
+    while (true) {
+        const e = c.mpv_wait_event(client.handle, 0);
+        switch (e.id) {
+            .none => return null,
+            .property_change => return changed(@fromBackingInt(e.reply), @ptrCast(@alignCast(e.data.?))) orelse continue,
+            .file_loaded => return .loaded,
+            .playback_restart => return .arrived,
+            .command_reply => if (e.reply == picture_reply) return .{ .picture_saved = e.@"error" >= 0 },
+            .end_file => {
+                const end: *const c.EndEvent = @ptrCast(@alignCast(e.data.?));
+                if (end.reason == .@"error") return .{ .failed = std.mem.span(c.mpv_error_string(end.@"error")) };
+            },
+            .log_message => {
+                const m: *const c.LogEvent = @ptrCast(@alignCast(e.data.?));
+                std.log.warn("mpv [{s}] {s}", .{ m.prefix, std.mem.trimEnd(u8, std.mem.span(m.text), "\n") });
+            },
+            else => {},
+        }
+    }
+}
+
+/// No data means the file that had the property is gone.
+fn changed(property: Property, e: *const c.PropertyEvent) ?Event {
+    return switch (property) {
+        .time => .{ .time = read(f64, e.data) orelse 0 },
+        .duration => .{ .duration = read(f64, e.data) orelse 0 },
+        .volume => .{ .volume = read(f64, e.data) orelse return null },
+        .paused => .{ .paused = (read(c_int, e.data) orelse 0) != 0 },
+        .muted => .{ .muted = (read(c_int, e.data) orelse 0) != 0 },
+        .ended => .{ .ended = (read(c_int, e.data) orelse 0) != 0 },
+        .tracks => .{ .tracks = .{ .node = @ptrCast(@alignCast(e.data)) } },
+        .chapters => .{ .chapters = .{ .node = @ptrCast(@alignCast(e.data)) } },
+        .width => .{ .width = read(i64, e.data) orelse return null },
+    };
+}
+
+fn read(comptime T: type, data: ?*anyopaque) ?T {
+    return @as(*const T, @ptrCast(@alignCast(data orelse return null))).*;
+}
+
+pub const Opening = struct {
+    /// Shown with the file, besides those mpv finds beside it.
+    subtitles: []const [:0]const u8 = &.{},
+    /// Takes only subtitles named just as the file is, not any that hold its name.
+    strict: bool = false,
+    start: f64 = 0,
+    /// A code, or "" for the file's own choice.
+    audio_language: []const u8 = "",
+    subtitles_off: bool = false,
+};
+
+pub fn open(client: Client, path: [:0]const u8, o: Opening) void {
+    client.command(&.{ "change-list", "sub-files", "clr", "" });
+    for (o.subtitles) |file| client.command(&.{ "change-list", "sub-files", "append", file });
+
+    // Tracks are chosen anew: mpv would go by the last file's numbers.
+    var buf: [160]u8 = undefined;
+    const for_file = std.fmt.bufPrintSentinel(&buf, "start={d:.1},sub-auto={s},sid={s},aid=auto,alang={s}", .{
+        o.start,
+        if (o.strict) "exact" else "fuzzy",
+        if (o.subtitles_off) "no" else "auto",
+        o.audio_language,
+    }, 0) catch "start=0";
+    client.command(&.{ "loadfile", path, "replace", "-1", for_file });
+    client.set(.{ "pause", "no" });
+}
+
+pub fn openAsIs(client: Client, path: [:0]const u8) void {
+    client.command(&.{ "loadfile", path });
+}
+
+pub fn stop(client: Client) void {
+    client.command(&.{"stop"});
+}
+
+pub fn togglePause(client: Client) void {
+    client.command(&.{ "cycle", "pause" });
+}
+
+pub fn toggleMute(client: Client) void {
+    client.command(&.{ "cycle", "mute" });
+}
+
+/// Keyframes come at once; the very frame takes a moment.
+pub const Precision = enum { frame, keyframe };
+
+pub fn seekTo(client: Client, seconds: f64, precision: Precision) void {
+    client.print(&.{"seek"}, "{d:.3}", .{seconds}, &.{switch (precision) {
+        .frame => "absolute+exact",
+        .keyframe => "absolute+keyframes",
+    }});
+}
+
+pub fn seekBy(client: Client, seconds: i32) void {
+    client.print(&.{"seek"}, "{d}", .{seconds}, &.{"relative"});
+}
+
+/// Drops what was read ahead and goes on from the same moment.
+pub fn readAgain(client: Client) void {
+    client.command(&.{ "seek", "0", "relative+exact" });
+}
+
+pub const Direction = enum { forward, back };
+
+pub fn step(client: Client, direction: Direction) void {
+    client.command(&.{switch (direction) {
+        .forward => "frame-step",
+        .back => "frame-back-step",
+    }});
+}
+
+pub fn savePicture(client: Client, path: [:0]const u8) void {
+    client.commandFor(picture_reply, &.{ "screenshot-to-file", path, "subtitles" });
+}
+
+pub fn setVolume(client: Client, percent: f64) void {
+    client.setTo("volume", "{d:.0}", .{percent});
+}
+
+/// The sound keeps its pitch.
+pub fn setSpeed(client: Client, speed: core.Speed) void {
+    client.setTo("speed", "{f}", .{speed});
+}
+
+pub fn setLoop(client: Client, loop: core.Loop) void {
+    if (loop.from) |from| client.setTo("ab-loop-a", "{d:.3}", .{from}) else client.set(.{ "ab-loop-a", "no" });
+    if (loop.to) |to| client.setTo("ab-loop-b", "{d:.3}", .{to}) else client.set(.{ "ab-loop-b", "no" });
+}
+
+pub fn setAdjustments(client: Client, a: core.Adjustments) void {
+    var buf: adjustments.Buffers = undefined;
+    for (adjustments.options(a, &buf)) |o| client.set(o);
+}
+
+pub fn setScaling(client: Client, way: scaling.Way) void {
+    for (scaling.options(way)) |o| client.set(o);
+}
+
+pub fn selectTrack(client: Client, kind: core.Track.Kind, id: ?i64) void {
+    const name = switch (kind) {
+        .audio => "aid",
+        .subtitle => "sid",
+    };
+    if (id) |n| client.setTo(name, "{d}", .{n}) else client.set(.{ name, "no" });
+}
+
+pub fn addSubtitle(client: Client, path: [:0]const u8) void {
+    client.command(&.{ "sub-add", path, "select" });
+}
+
+/// All but the position, which has its own.
+pub fn setSubtitleStyle(client: Client, style: core.SubtitleStyle) void {
+    var buf: subtitle_style.Buffers = undefined;
+    for (subtitle_style.options(style, &buf)) |o| client.set(o);
+}
+
+/// Percent down the picture's height.
+pub fn setSubtitlePosition(client: Client, percent: u8) void {
+    client.setTo("sub-pos", "{d}", .{percent});
+}
+
+pub fn setSubtitleDelay(client: Client, seconds: f64) void {
+    client.setTo("sub-delay", "{d:.1}", .{seconds});
+}
+
+/// Asked for now, when the news of them may still be on its way.
+pub fn tracks(client: Client, a: std.mem.Allocator) error{OutOfMemory}![]const core.Track {
+    var node: c.Node = undefined;
+    if (c.mpv_get_property(client.handle, Property.tracks.name(), .node, &node) < 0) return &.{};
+    defer c.mpv_free_node_contents(&node);
+    return (lists.Tracks{ .node = &node }).read(a);
+}
+
+/// The size the video is meant to be seen at, or zeros before there is one.
+pub fn displaySize(client: Client) [2]i64 {
+    return .{ client.int("dwidth"), client.int("dheight") };
+}
+
+/// A property by mpv's own name, 0 when it has none. For measuring and tests.
+pub fn int(client: Client, name: [:0]const u8) i64 {
+    var value: i64 = 0;
+    _ = c.mpv_get_property(client.handle, name, .int64, &value);
+    return value;
+}
+
+/// A property as mpv words it, copied into `buf`; "" when it has none. For
+/// measuring and tests.
+pub fn text(client: Client, name: [:0]const u8, buf: []u8) []const u8 {
+    const own = c.mpv_get_property_string(client.handle, name) orelse return "";
+    defer c.mpv_free(own);
+    const whole = std.mem.span(own);
+    const n = @min(whole.len, buf.len);
+    @memcpy(buf[0..n], whole[0..n]);
+    return buf[0..n];
+}
+
+fn set(client: Client, o: option.Option) void {
+    client.command(&.{ "set", o[0], o[1] });
+}
+
+fn setTo(client: Client, name: [:0]const u8, comptime fmt: []const u8, args: anytype) void {
+    client.print(&.{ "set", name }, fmt, args, &.{});
+}
+
+/// A command with one word formatted, between those `before` and `after` it.
+fn print(client: Client, before: []const [:0]const u8, comptime fmt: []const u8, args: anytype, after: []const [:0]const u8) void {
+    var buf: [40]u8 = undefined;
+    const word = std.fmt.bufPrintSentinel(&buf, fmt, args, 0) catch return;
+    var words: [most_words][:0]const u8 = undefined;
+    @memcpy(words[0..before.len], before);
+    words[before.len] = word;
+    const rest = words[before.len + 1 ..][0..after.len];
+    @memcpy(rest, after);
+    client.command(words[0 .. before.len + 1 + after.len]);
+}
+
+const most_words = 5;
+
+fn command(client: Client, args: []const [:0]const u8) void {
+    client.commandFor(0, args);
+}
+
+/// mpv copies `args`; the answer comes back as `reply`.
+fn commandFor(client: Client, reply: u64, args: []const [:0]const u8) void {
+    var list: [most_words:null]?[*:0]const u8 = @splat(null);
+    for (args, list[0..args.len]) |arg, *slot| slot.* = arg.ptr;
+    _ = c.mpv_command_async(client.handle, reply, &list);
+}
+
+test "a client starts, takes commands and tells of them" {
+    const client: Client = try .initPlayback(.{ .silent = true });
+    defer client.deinit();
+    client.setVolume(35);
+    for (0..400) |_| {
+        while (client.next()) |e| if (e == .volume and e.volume == 35) return;
+        try std.testing.io.sleep(.fromMilliseconds(5), .awake);
+    }
+    return error.NoNews;
+}

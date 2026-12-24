@@ -1,0 +1,21 @@
+const lists = @import("lists.zig");
+
+/// What mpv tells of. Whatever it points to lasts until the next is asked for.
+pub const Event = union(enum) {
+    time: f64,
+    duration: f64,
+    volume: f64,
+    paused: bool,
+    muted: bool,
+    /// The end was reached and the last picture is held.
+    ended: bool,
+    tracks: lists.Tracks,
+    chapters: lists.Chapters,
+    width: i64,
+
+    loaded,
+    /// The picture asked for by opening a file or by a seek is there.
+    arrived,
+    picture_saved: bool,
+    failed: []const u8,
+};
