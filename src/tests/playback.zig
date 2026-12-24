@@ -395,4 +395,20 @@ test "a volume changed twice while muted is heard" {
     f.state.playback.setVolume(42);
     try f.expectOption("volume", "42.000000");
     try f.expectOption("mute", "no");
+
+test "of a stream without a length, seeking forward still says where it goes" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    f.state.queue.open(&.{Fixture.long}, .replace);
+    try f.wait(Fixture.playing);
+    f.state.playback.goTo(60);
+    // As mpv tells of one that is live.
+    f.player.duration = 0;
+    f.t.key(.right);
+    try expect(f.player.time >= 65);
+    f.t.key(.end);
+    try expect(f.player.time >= 65);
+}
+
 }

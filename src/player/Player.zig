@@ -248,7 +248,8 @@ pub fn seekTo(p: *Player, seconds: f64, precision: Precision) void {
 pub fn seekBy(p: *Player, seconds: i32) void {
     p.client.seekBy(seconds);
     // Until mpv says so itself, so several quick ones add up on screen.
-    p.time = std.math.clamp(p.time + @as(f64, @floatFromInt(seconds)), 0, @max(0, p.duration));
+    const end = if (p.duration > 0) p.duration else std.math.inf(f64);
+    p.time = std.math.clamp(p.time + @as(f64, @floatFromInt(seconds)), 0, end);
 }
 
 pub fn step(p: *Player, direction: Direction) void {
