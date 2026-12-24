@@ -96,12 +96,12 @@ pub fn titleBar(b: *const Backend) f32 {
     return if (b.window.csd and !b.window.full_screen) 38 + 1 else 0;
 }
 
-pub fn placeVideo(b: *Backend, at: nanoui.ui.Rect) void {
-    if (b.trouble == null) b.layer.place(at);
+pub fn videoAt(b: *Backend, wanted: nanoui.ui.Rect, moving: bool) nanoui.ui.Rect {
+    return if (b.trouble == null) b.layer.videoAt(wanted, moving) else wanted;
 }
 
-pub fn blur(b: *Backend, blurred: ?Blurred) void {
-    if (b.trouble == null) b.layer.blur(blurred);
+pub fn showVideo(b: *Backend, at: nanoui.ui.Rect, blurred: ?Blurred) void {
+    if (b.trouble == null) b.layer.showVideo(at, blurred);
 }
 
 pub fn hidePointer(b: *Backend, hidden: bool) void {

@@ -20,6 +20,12 @@ fn startFull(f: *Fixture, width: f32, height: f32) !void {
     f.player.drain();
 }
 
+/// Where the part of the window is that a screen reader calls `label`.
+fn named(f: *Fixture, label: []const u8) ?nanoui.ui.Rect {
+    for (f.t.ctx.a11y_items.items) |item| if (std.mem.eql(u8, item.label, label)) return f.t.ctx.nodes.items[item.node_index].rect;
+    return null;
+}
+
 test "nothing sticks out of the bar at any width" {
     var f: Fixture = undefined;
     try startFull(&f, 320, 400);
@@ -179,5 +185,31 @@ test "text comes in three sizes everywhere" {
         f.state.settings_window.show(section);
         f.settings.settle(0.5);
         try expectScale(&f.settings);
+    }
+}
+
+test "the video makes room for the playlist step by step, with the panel at its edge" {
+    var f: Fixture = undefined;
+    try startFull(&f, 1280, 720);
+    defer f.deinit();
+    f.state.activity.pinned = true;
+    f.t.settle(0.5);
+    for ([_]bool{ true, false }) |open| {
+        f.state.overlay.playlist = open;
+        var steps: usize = 0;
+        var before: f32 = if (open) 1280 else 940;
+        for (0..60) |_| {
+            f.t.frame();
+            const video = named(&f, "Video").?;
+            const step = if (open) before - video.w else video.w - before;
+            try expect(step >= 0 and step < 60);
+            if (step > 0) steps += 1;
+            before = video.w;
+            const bar = named(&f, "Playback").?;
+            try std.testing.expectApproxEqAbs(video.w / 2, bar.x + bar.w / 2, 0.51);
+            if (f.t.findText("Playlist")) |title| try expect(title.x > video.w and title.x < video.w + 40);
+        }
+        try expectEqual(@as(f32, if (open) 940 else 1280), before);
+        try expect(steps > 12);
     }
 }

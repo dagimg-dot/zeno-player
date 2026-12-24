@@ -46,6 +46,11 @@ pub fn topPercent(stage: ui.Rect) u8 {
     return @intFromFloat(std.math.clamp((place(stage).y - stage.y) / @max(1, stage.h) * 100, 0, 100));
 }
 
+/// What a picture at `stage` has blurred, for the bar to be read over it.
+pub fn blurred(k: zeno_ui.Colors, stage: ui.Rect, shown: f32) Blurred {
+    return .{ .at = place(stage), .radius = radius, .strength = shown, .light = !k.dark };
+}
+
 /// `shown` is how far the bar has come in, 0 to 1.
 pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, stage: ui.Rect, shown: f32) void {
     const at = place(stage);
@@ -53,7 +58,6 @@ pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, stage: ui.Rect, shown:
     const bar = ui.div(c).fixed().offset(at.x, at.y).size(at.w, at.h).layer(10).column().px(inset).pt(10).pb(8).gap(4)
         .rounded(radius).bg(k.panel.alpha(cover)).border(k.separator).opacity(shown);
     defer bar.end();
-    s.screen.blur(.{ .at = at, .radius = radius, .strength = shown, .light = !k.dark });
     // The bar keeps the pointer: a click between its buttons isn't the video's.
     _ = bar.interaction();
     ui.access.describe(c, bar.index, .{ .role = .group, .label = "Playback" });

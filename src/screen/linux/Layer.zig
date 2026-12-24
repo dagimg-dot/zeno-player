@@ -1,6 +1,7 @@
 const std = @import("std");
 const nanoui = @import("nanoui");
 const system = @import("zeno-system");
+const Blur = @import("Blur.zig");
 const Blurred = @import("../Blurred.zig");
 const Globals = @import("Globals.zig");
 const Gpu = @import("Gpu.zig");
@@ -9,11 +10,15 @@ const Stats = @import("../Stats.zig");
 const Visibility = @import("Visibility.zig");
 const client = @import("client.zig");
 const protocol = @import("protocol.zig");
+const onMain = @import("../main_thread.zig").onMain;
 
 /// The video's own surface, under the window's: the compositor puts the UI
 /// over the picture, so the UI is drawn again only when it changes. For the
 /// main thread.
 const Layer = @This();
+
+/// Seconds without a picture until the window goes on alone.
+const patience = 0.25;
 
 io: std.Io,
 globals: *const Globals,
@@ -25,9 +30,22 @@ viewport: u32 = 0,
 subsurface: u32 = 0,
 /// In points, from the window's corner.
 top: i32 = 0,
-width: i32 = 0,
-height: i32 = 0,
-scale120: u32 = 0,
+/// What was last asked for, and what the last picture shown is like, in points.
+asked: [2]i32 = .{ 0, 0 },
+shown: [2]i32 = .{ 0, 0 },
+/// The window's width when that was asked for.
+across: f64 = 0,
+travel: enum {
+    still,
+    /// The compositor keeps each picture for the window's next frame, and
+    /// shows them as one.
+    together,
+    /// Pictures don't come, and the window doesn't wait for them.
+    apart,
+} = .still,
+/// The picture has got to where it is wanted.
+arrived: bool = false,
+last_came: f64 = 0,
 visibility: Visibility = .{},
 stats: ?Stats = null,
 shown_at: ?f64 = null,
@@ -54,33 +72,103 @@ pub fn init(l: *Layer, io: std.Io, globals: *const Globals, window: *nanoui.Wind
     d.flush();
 }
 
-/// `at` starts at the window's left.
-pub fn place(l: *Layer, at: nanoui.ui.Rect) void {
-    const top: i32 = @intFromFloat(at.y);
+/// See `Screen.videoAt`.
+pub fn videoAt(l: *Layer, wanted: nanoui.ui.Rect, moving: bool) nanoui.ui.Rect {
+    const goal = sizeOf(wanted);
+    // Then there is no telling where in the window an earlier picture goes.
+    const resized = l.shown[1] != goal[1] or l.across != l.window.width;
+    switch (l.travel) {
+        .still => if (!resized and (moving or l.shown[0] != goal[0])) l.leave(),
+        .together => if (resized) l.part(.still),
+        .apart => if (!moving) {
+            l.travel = .still;
+        },
+    }
+    if (l.travel != .together) return wanted;
+
+    const now = system.clock.now(l.io);
+    const slot = l.renderer.takeNewest();
+    if (slot) |new| {
+        l.last_came = now;
+        if (l.give(new, new.look.points)) l.shown = new.look.points;
+    }
+    if (now - l.last_came > patience) {
+        l.part(.apart);
+        return wanted;
+    }
+    l.arrived = !moving and l.shown[0] == goal[0];
+    if (slot != null or l.arrived) onMain(l, afterFrame).run();
+    return .{ .x = wanted.x, .y = wanted.y, .w = @floatFromInt(l.shown[0]), .h = wanted.h };
+}
+
+fn leave(l: *Layer) void {
+    l.travel = .together;
+    l.last_came = system.clock.now(l.io);
+    l.renderer.hurry(true);
+    l.display.request(l.subsurface, protocol.wl_subsurface.set_sync, &.{});
+    l.lookAgain();
+}
+
+/// Has a frame drawn should pictures stop: else nothing would notice.
+fn lookAgain(l: *Layer) void {
+    if (l.travel != .together) return;
+    if (system.clock.now(l.io) - l.last_came > patience) l.window.redraw();
+    nanoui.App.after(patience * std.time.ms_per_s, l, struct {
+        fn call(ctx: ?*anyopaque) callconv(.c) void {
+            lookAgain(@ptrCast(@alignCast(ctx.?)));
+        }
+    }.call);
+}
+
+fn afterFrame(l: *Layer) void {
+    if (l.travel != .together) return;
+    // The window's frame takes the picture along. Without a change in the
+    // window there was none, and nanoui waits for no answer to it.
+    if (l.window.callback == 0) l.display.request(l.window.wl_surface, protocol.wl_surface.commit, &.{});
+    if (l.arrived) l.part(.still);
+    l.display.flush();
+}
+
+fn part(l: *Layer, how: @FieldType(Layer, "travel")) void {
+    l.travel = how;
+    l.renderer.hurry(false);
+    l.display.request(l.subsurface, protocol.wl_subsurface.set_desync, &.{});
+    l.present();
+}
+
+/// See `Screen.showVideo`. `place` starts at the window's left.
+pub fn showVideo(l: *Layer, place: nanoui.ui.Rect, blurred: ?Blurred) void {
+    const top: i32 = @intFromFloat(place.y);
     if (top != l.top) {
         l.top = top;
         // Takes effect with the window's next frame, which is being drawn.
         l.display.request(l.subsurface, protocol.wl_subsurface.set_position, &.{ .{ .int = 0 }, .{ .int = top } });
     }
 
-    const w: i32 = @intFromFloat(at.w);
-    const h: i32 = @intFromFloat(at.h);
-    const scale = l.window.scale120;
-    if (w <= 0 or h <= 0 or (w == l.width and h == l.height and scale == l.scale120)) return;
-    l.width = w;
-    l.height = h;
-    l.scale120 = scale;
-    l.renderer.resize(pixels(w, scale), pixels(h, scale));
+    const size = sizeOf(place);
+    if (size[0] <= 0 or size[1] <= 0) return;
+    l.asked = size;
+    l.across = l.window.width;
+    l.renderer.ask(.{
+        .width = l.pixels(size[0]),
+        .height = l.pixels(size[1]),
+        .points = size,
+        .room = @max(l.pixels(size[0]), l.pixels(@intFromFloat(l.window.width))),
+        .blurred = if (blurred) |b| l.region(b) else null,
+    });
 }
 
-fn pixels(points: i32, scale120: u32) u32 {
-    return @intCast(@divTrunc(@as(i64, points) * scale120 + 60, 120));
+fn sizeOf(place: nanoui.ui.Rect) [2]i32 {
+    return .{ @intFromFloat(place.w), @intFromFloat(place.h) };
 }
 
-pub fn blur(l: *Layer, blurred: ?Blurred) void {
-    const b = blurred orelse return l.renderer.blur(null);
+fn pixels(l: *const Layer, points: i32) u32 {
+    return @intCast(@divTrunc(@as(i64, points) * l.window.scale120 + 60, 120));
+}
+
+fn region(l: *const Layer, b: Blurred) Blur.Region {
     const scale = @as(f32, @floatFromInt(l.window.scale120)) / 120;
-    l.renderer.blur(.{
+    return .{
         .x = b.at.x * scale,
         .y = (b.at.y - @as(f32, @floatFromInt(l.top))) * scale,
         .w = b.at.w * scale,
@@ -88,7 +176,7 @@ pub fn blur(l: *Layer, blurred: ?Blurred) void {
         .radius = b.radius * scale,
         .strength = b.strength,
         .light = b.light,
-    });
+    };
 }
 
 pub fn measure(l: *Layer) void {
@@ -97,24 +185,34 @@ pub fn measure(l: *Layer) void {
 }
 
 pub fn present(l: *Layer) void {
+    // Taken by the window's next frame.
+    if (l.travel == .together) return l.window.redraw();
+    // Drawn before the window changed, one is stretched to what it is now.
+    while (l.renderer.takeReady()) |slot| if (l.give(slot, l.asked)) {
+        l.shown = l.asked;
+    };
+    l.display.flush();
+}
+
+/// To the compositor, to show in `size` points.
+fn give(l: *Layer, slot: *Renderer.Slot, size: [2]i32) bool {
     const d = l.display;
     while (l.renderer.takeRetired()) |id| d.request(id, protocol.wl_buffer.destroy, &.{});
 
-    while (l.renderer.takeReady()) |slot| {
-        const b = &slot.buffer;
-        if (slot.wl_buffer == 0) slot.wl_buffer = l.import(b) catch |e| {
-            std.log.err("video: the picture can't be shown: {t}", .{e});
-            return;
-        };
-        d.request(l.surface, protocol.wl_surface.attach, &.{ .{ .object = slot.wl_buffer }, .{ .int = 0 }, .{ .int = 0 } });
-        d.request(l.surface, protocol.wl_surface.damage_buffer, &.{ .{ .int = 0 }, .{ .int = 0 }, .{ .int = @intCast(b.width) }, .{ .int = @intCast(b.height) } });
-        d.request(l.viewport, protocol.wp_viewport.set_destination, &.{ .{ .int = l.width }, .{ .int = l.height } });
-        if (l.stats != null) l.askWhenPresented();
-        if (l.visibility.gave(system.clock.now(l.io))) l.askForNext();
-        l.renderer.setSeen(l.visibility.seen);
-        d.request(l.surface, protocol.wl_surface.commit, &.{});
-    }
-    d.flush();
+    const b = &slot.buffer;
+    if (slot.wl_buffer == 0) slot.wl_buffer = l.import(b) catch |e| {
+        std.log.err("video: the picture can't be shown: {t}", .{e});
+        return false;
+    };
+    d.request(l.surface, protocol.wl_surface.attach, &.{ .{ .object = slot.wl_buffer }, .{ .int = 0 }, .{ .int = 0 } });
+    d.request(l.surface, protocol.wl_surface.damage_buffer, &.{ .{ .int = 0 }, .{ .int = 0 }, .{ .int = @intCast(b.width) }, .{ .int = @intCast(b.height) } });
+    d.request(l.viewport, protocol.wp_viewport.set_source, &.{ .{ .fixed = 0 }, .{ .fixed = 0 }, .{ .fixed = @floatFromInt(slot.look.width) }, .{ .fixed = @floatFromInt(slot.look.height) } });
+    d.request(l.viewport, protocol.wp_viewport.set_destination, &.{ .{ .int = size[0] }, .{ .int = size[1] } });
+    if (l.stats != null) l.askWhenPresented();
+    if (l.visibility.gave(system.clock.now(l.io))) l.askForNext();
+    l.renderer.setSeen(l.visibility.seen);
+    d.request(l.surface, protocol.wl_surface.commit, &.{});
+    return true;
 }
 
 fn askWhenPresented(l: *Layer) void {

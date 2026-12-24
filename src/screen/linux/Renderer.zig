@@ -13,10 +13,29 @@ const Stats = @import("../Stats.zig");
 const Renderer = @This();
 
 const slot_count = 4;
+/// Seconds. mpv has pictures drawn no more ahead of their time.
+const most_early = 0.1;
+
+/// What a picture is to be like.
+pub const Look = struct {
+    /// In pixels.
+    width: u32 = 0,
+    height: u32 = 0,
+    /// The same in points, for whoever places it: as many pixels may have
+    /// come to cover another part of the window.
+    points: [2]i32 = .{ 0, 0 },
+    /// Pixels a buffer is to have room for beside each other. Pictures only
+    /// as wide as they are would each need new ones while the width changes.
+    room: u32 = 0,
+    blurred: ?Blur.Region = null,
+};
 
 pub const Slot = struct {
-    state: enum { empty, free, drawing, ready, shown } = .empty,
+    /// A picture is `held` until its time comes.
+    state: enum { empty, free, drawing, held, ready, shown } = .empty,
+    /// From the left it holds a picture like `look`, and then nothing to show.
     buffer: Gpu.Buffer = undefined,
+    look: Look = .{},
     /// The compositor's name for the buffer; the main thread's to set.
     wl_buffer: u32 = 0,
     order: u64 = 0,
@@ -35,9 +54,11 @@ slots: [slot_count]Slot = @splat(.{}),
 /// The compositor's names for buffers that are gone.
 retired: [16]u32 = undefined,
 retired_len: usize = 0,
-width: u32 = 0,
-height: u32 = 0,
-blurred: ?Blur.Region = null,
+look: Look = .{},
+/// The window moves with the pictures: each is wanted as soon as it is asked
+/// for, even if that has the film's next one seen before its time.
+hurried: bool = false,
+held_until: f64 = 0,
 /// While nobody sees the window, only what `redraw` asks for is drawn.
 seen: bool = true,
 updated: bool = false,
@@ -75,23 +96,20 @@ pub fn stop(r: *Renderer) void {
     r.thread.join();
 }
 
-/// In pixels. For any change to the video's place: as many pixels may have
-/// come to cover another part of the window, and a paused picture is only
-/// put there by being drawn again.
-pub fn resize(r: *Renderer, width: u32, height: u32) void {
+/// Has the picture there is now drawn again too: a paused one would never
+/// change otherwise.
+pub fn ask(r: *Renderer, look: Look) void {
     r.monitor.lock();
     defer r.monitor.unlock();
-    r.width = width;
-    r.height = height;
+    if (std.meta.eql(r.look, look)) return;
+    r.look = look;
     r.askRedraw();
 }
 
-pub fn blur(r: *Renderer, region: ?Blur.Region) void {
+pub fn hurry(r: *Renderer, on: bool) void {
     r.monitor.lock();
     defer r.monitor.unlock();
-    if (std.meta.eql(r.blurred, region)) return;
-    r.blurred = region;
-    r.askRedraw();
+    r.hurried = on;
 }
 
 /// Stops drawing what nobody sees, or goes on with it. mpv plays on.
@@ -127,6 +145,20 @@ pub fn takeReady(r: *Renderer) ?*Slot {
     return oldest;
 }
 
+/// The last finished picture, as `takeReady`. Those before it are never shown.
+pub fn takeNewest(r: *Renderer) ?*Slot {
+    r.monitor.lock();
+    defer r.monitor.unlock();
+    var newest: ?*Slot = null;
+    for (&r.slots) |*s| if (s.state == .ready) {
+        s.state = .free;
+        if (newest == null or s.order > newest.?.order) newest = s;
+    };
+    if (newest) |s| s.state = .shown;
+    r.monitor.signal();
+    return newest;
+}
+
 pub fn release(r: *Renderer, wl_buffer: u32) void {
     r.monitor.lock();
     defer r.monitor.unlock();
@@ -155,8 +187,8 @@ pub fn measure(r: *Renderer) void {
 pub fn count(r: *Renderer, stats: *Stats) void {
     r.monitor.lock();
     defer r.monitor.unlock();
-    stats.width = r.width;
-    stats.height = r.height;
+    stats.width = r.look.width;
+    stats.height = r.look.height;
     stats.drawn = r.drawn - r.drawn_before;
     stats.starved = r.starved - r.starved_before;
 }
@@ -184,6 +216,8 @@ fn run(r: *Renderer) void {
 
     while (r.nextTurn()) |turn| {
         const due = turn.updated and drawing.due();
+        // mpv has the next one drawn only once the last one's time has come.
+        if (due or turn.ripe) r.handOver();
         if (!due and !turn.redraw) continue;
         if (!turn.seen and !turn.redraw) {
             drawing.skip();
@@ -192,10 +226,12 @@ fn run(r: *Renderer) void {
 
         const slot = r.acquire(&gpu) orelse continue;
         const b = &slot.buffer;
-        drawing.draw(.{ .id = b.fbo, .width = b.width, .height = b.height });
-        if (r.blurredNow()) |region| if (shader) |*s| s.draw(&gpu, b, region);
+        const early = if (due) drawing.early() else 0;
+        const drawn_at = system.clock.now(r.monitor.io);
+        drawing.draw(.{ .id = b.fbo, .width = slot.look.width, .height = slot.look.height });
+        if (slot.look.blurred) |region| if (shader) |*s| s.draw(&gpu, b, region);
         gpu.gl.glFlush();
-        r.finish(slot);
+        r.finish(slot, drawn_at + @min(early, most_early));
     }
 }
 
@@ -219,7 +255,13 @@ fn report(r: *Renderer, result: anyerror!void) void {
     r.monitor.signal();
 }
 
-const Turn = struct { updated: bool, redraw: bool, seen: bool };
+const Turn = struct {
+    updated: bool,
+    redraw: bool,
+    seen: bool,
+    /// The time of the picture held has come.
+    ripe: bool,
+};
 
 /// Waits for something to draw, and somewhere to; null to quit. mpv is heard
 /// even without a buffer: the main thread may wait for an answer from it, and
@@ -227,28 +269,53 @@ const Turn = struct { updated: bool, redraw: bool, seen: bool };
 fn nextTurn(r: *Renderer) ?Turn {
     r.monitor.lock();
     defer r.monitor.unlock();
-    while (!r.updated and !(r.redraw and r.hasRoom()) and !r.quit) r.monitor.wait();
-    if (r.quit) return null;
-
-    defer r.updated = false;
-    return .{ .updated = r.updated, .redraw = r.redraw, .seen = r.seen };
+    while (!r.quit) {
+        const held = r.heldSlot() != null;
+        const left = if (held) r.held_until - system.clock.now(r.monitor.io) else 0;
+        const turn: Turn = .{
+            .updated = r.updated,
+            // Drawn again before its time, the picture held would be seen early.
+            .redraw = r.redraw and (!held or r.hurried),
+            .seen = r.seen,
+            .ripe = held and left <= 0,
+        };
+        if (turn.updated or turn.ripe or turn.redraw and r.hasRoom()) {
+            r.updated = false;
+            return turn;
+        }
+        if (held) _ = r.monitor.waitFor(left) else r.monitor.wait();
+    }
+    return null;
 }
 
-fn blurredNow(r: *Renderer) ?Blur.Region {
-    r.monitor.lock();
-    defer r.monitor.unlock();
-    return r.blurred;
-}
-
-fn finish(r: *Renderer, slot: *Slot) void {
+/// `seen_at` is when it is to be seen.
+fn finish(r: *Renderer, slot: *Slot, seen_at: f64) void {
     {
         r.monitor.lock();
         defer r.monitor.unlock();
         r.drawn += 1;
         slot.order = r.drawn;
+        slot.state = .held;
+        r.held_until = seen_at;
+        if (!r.hurried and seen_at > system.clock.now(r.monitor.io)) return;
+    }
+    r.handOver();
+}
+
+/// Gives the picture held to the main thread.
+fn handOver(r: *Renderer) void {
+    {
+        r.monitor.lock();
+        defer r.monitor.unlock();
+        const slot = r.heldSlot() orelse return;
         slot.state = .ready;
     }
     r.ready.run();
+}
+
+fn heldSlot(r: *Renderer) ?*Slot {
+    for (&r.slots) |*s| if (s.state == .held) return s;
+    return null;
 }
 
 /// A free buffer of the wanted size. Null while there is no size yet, or when
@@ -257,7 +324,9 @@ fn acquire(r: *Renderer, gpu: *Gpu) ?*Slot {
     r.monitor.lock();
     defer r.monitor.unlock();
     r.redraw = false;
-    if (r.width == 0 or r.height == 0) return null;
+    // The same picture, about to be drawn as it is wanted now.
+    if (r.heldSlot()) |old| old.state = .free;
+    if (r.look.width == 0 or r.look.height == 0) return null;
 
     const slot = r.fitting() orelse made: {
         const s = r.spare() orelse {
@@ -267,14 +336,15 @@ fn acquire(r: *Renderer, gpu: *Gpu) ?*Slot {
             return null;
         };
         r.retire(gpu, s);
-        s.buffer = gpu.createBuffer(r.width, r.height) catch |e| {
-            std.log.err("video: no {d}x{d} buffer: {t}", .{ r.width, r.height, e });
+        s.buffer = gpu.createBuffer(r.look.room, r.look.height) catch |e| {
+            std.log.err("video: no {d}x{d} buffer: {t}", .{ r.look.room, r.look.height, e });
             return null;
         };
         break :made s;
     };
     r.starving = false;
     slot.state = .drawing;
+    slot.look = r.look;
     return slot;
 }
 
@@ -285,7 +355,7 @@ fn hasRoom(r: *const Renderer) bool {
 
 fn fitting(r: *Renderer) ?*Slot {
     for (&r.slots) |*s|
-        if (s.state == .free and s.buffer.width == r.width and s.buffer.height == r.height) return s;
+        if (s.state == .free and s.buffer.width == r.look.room and s.buffer.height == r.look.height) return s;
     return null;
 }
 
@@ -310,10 +380,58 @@ fn retire(r: *Renderer, gpu: *Gpu, s: *Slot) void {
     s.* = .{};
 }
 
+const Test = struct {
+    fn call(_: ?*anyopaque) callconv(.c) void {}
+
+    fn renderer() Renderer {
+        return .{ .client = undefined, .ready = .{ .ctx = null, .call = call }, .nodes = undefined, .offered = &.{}, .monitor = .{ .io = std.testing.io } };
+    }
+
+    fn drawn(r: *Renderer, slot: usize, early: f64) void {
+        r.slots[slot].state = .drawing;
+        r.finish(&r.slots[slot], system.clock.now(std.testing.io) + early);
+    }
+};
+
 test "a paused picture is drawn again when the same pixels cover another part of the window" {
-    var r: Renderer = .{ .client = undefined, .ready = undefined, .nodes = undefined, .offered = &.{}, .monitor = .{ .io = std.testing.io } };
-    r.resize(2560, 1440);
+    var r = Test.renderer();
+    r.ask(.{ .width = 2560, .height = 1440, .room = 2560, .points = .{ 2560, 1440 } });
     r.redraw = false;
-    r.resize(2560, 1440);
+    r.ask(.{ .width = 2560, .height = 1440, .room = 2560, .points = .{ 1280, 720 } });
     try std.testing.expect(r.redraw);
+    r.redraw = false;
+    r.ask(r.look);
+    try std.testing.expect(!r.redraw);
+}
+
+test "a picture is given on when its time comes, and what else is asked for waits for that" {
+    const expect = std.testing.expect;
+    var r = Test.renderer();
+    const began = system.clock.now(std.testing.io);
+    Test.drawn(&r, 0, 0.03);
+    r.askRedraw();
+    try expect(r.takeReady() == null);
+
+    const turn = r.nextTurn().?;
+    try expect(turn.ripe and !turn.redraw);
+    try expect(system.clock.now(std.testing.io) - began >= 0.03);
+    r.handOver();
+    try expect(r.takeReady() == &r.slots[0]);
+    try expect(r.nextTurn().?.redraw);
+}
+
+test "while the window moves with the pictures, none waits for its time" {
+    const expect = std.testing.expect;
+    var r = Test.renderer();
+    Test.drawn(&r, 0, 10);
+    try expect(r.takeNewest() == null);
+    r.hurry(true);
+    r.askRedraw();
+    try expect(r.nextTurn().?.redraw);
+
+    r.slots[0].state = .free;
+    Test.drawn(&r, 1, 10);
+    Test.drawn(&r, 2, 10);
+    try expect(r.takeNewest() == &r.slots[2]);
+    try expect(r.slots[1].state == .free);
 }

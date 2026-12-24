@@ -36,12 +36,13 @@ pub fn titleBar(b: *const Backend) f32 {
     return 0;
 }
 
-pub fn placeVideo(b: *Backend, at: nanoui.ui.Rect) void {
-    _ = .{ b, at };
+pub fn videoAt(b: *Backend, wanted: nanoui.ui.Rect, moving: bool) nanoui.ui.Rect {
+    _ = .{ b, moving };
+    return wanted;
 }
 
-pub fn blur(b: *Backend, blurred: ?Blurred) void {
-    _ = .{ b, blurred };
+pub fn showVideo(b: *Backend, at: nanoui.ui.Rect, blurred: ?Blurred) void {
+    _ = .{ b, at, blurred };
 }
 
 pub fn hidePointer(b: *Backend, hidden: bool) void {

@@ -20,12 +20,25 @@ pub fn covers(c: *const ui.Context, s: *const State) bool {
     return s.overlay.playlist and width(c) == c.size.w;
 }
 
-/// What the panel leaves for the video, as soon as it is asked to open or
-/// close, so the video changes size once and not at every step of the slide.
-pub fn stage(c: *const ui.Context, s: *const State) ui.Rect {
+pub const Slide = struct {
+    /// How far the panel is in, 0 to 1.
+    in: f32,
+    moving: bool,
+};
+
+/// To be asked in every frame.
+pub fn slide(c: *ui.Context, s: *const State) Slide {
+    const target: f32 = if (s.overlay.playlist) 1 else 0;
+    const in = zeno_ui.motion.value(c, "side-panel", target, zeno_ui.motion.slide);
+    return .{ .in = in, .moving = in != target };
+}
+
+/// What the panel leaves for the video. It slides over it when it is to cover
+/// it all.
+pub fn stage(c: *const ui.Context, s: *const State, in: f32) ui.Rect {
     const top = s.screen.titleBar();
-    const w = if (!s.overlay.playlist or covers(c, s)) c.size.w else c.size.w - width(c);
-    return .{ .y = top, .w = w, .h = @max(0, c.size.h - top) };
+    const taken = if (width(c) == c.size.w) 0 else @round(wide * in);
+    return .{ .y = top, .w = c.size.w - taken, .h = @max(0, c.size.h - top) };
 }
 
 /// What it has under its title and buttons, when it covers `under`.
@@ -34,20 +47,14 @@ pub fn list(under: ui.Rect) ui.Rect {
     return .{ .x = under.x, .y = under.y + y, .w = under.w, .h = under.h - y };
 }
 
-pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors) void {
-    const open = zeno_ui.motion.reveal(c, "side-panel", s.overlay.playlist) orelse return;
+/// Beside `video`, or over it.
+pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, video: ui.Rect, in: f32) void {
     const w = width(c);
-    const top = s.screen.titleBar();
-    const h = @max(0, c.size.h - top);
-    if (s.overlay.playlist and !covers(c, s)) {
-        // The room it slides into, which the video has already left.
-        ui.key(c, "side-room");
-        const room = ui.div(c).fixed().offset(c.size.w - w, top).size(w, h).layer(4).bg(k.page);
-        room.end();
-    }
+    const x = if (w == c.size.w) w * (1 - in) else video.w;
+    if (x >= c.size.w) return;
 
     ui.key(c, "side-panel");
-    const panel = ui.div(c).fixed().offset(c.size.w - w * open, top).size(w, h).layer(5).row().bg(k.page).clip();
+    const panel = ui.div(c).fixed().offset(x, video.y).size(w, video.h).layer(5).row().bg(k.page).clip();
     defer panel.end();
     _ = panel.interaction();
     _ = c.leaf(.{ .width = .{ .px = edge }, .height = .fill, .background = k.separator }, .none, null);
@@ -55,7 +62,6 @@ pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors) void {
     ui.key(c, "playlist");
     const content = ui.div(c).column().grow().w(0).hFull();
     defer content.end();
-    const under = stage(c, s);
-    const foot = if (covers(c, s) and s.player.open) under.y + under.h - controls_bar.place(under).y else 0;
+    const foot = if (covers(c, s) and s.player.open) video.y + video.h - controls_bar.place(video).y else 0;
     playlist.draw(c, s, k, content, w - edge, foot);
 }

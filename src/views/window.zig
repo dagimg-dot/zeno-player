@@ -28,8 +28,9 @@ pub fn window(s: *State, c: *ui.Context) void {
 
     const root = ui.div(c).sizeFull();
     defer root.end();
-    const video = side_panel.stage(c, s);
-    s.screen.placeVideo(video);
+    const slide = side_panel.slide(c, s);
+    const wanted = side_panel.stage(c, s, slide.in);
+    const video = s.screen.videoAt(wanted, slide.moving);
     stage.draw(c, s, k, video.w);
 
     const up = controlsUp(c, s, video);
@@ -37,14 +38,16 @@ pub fn window(s: *State, c: *ui.Context) void {
     const bar = motion.reveal(c, "controls", up and !locked);
     const way_out = motion.reveal(c, "unlock", up and locked);
     // A bar on its way out could still be pressed, so the lock takes it at once.
-    if (bar != null and !locked) controls_bar.draw(c, s, k, video, bar.?) else s.screen.blur(null);
+    const usable = if (locked) null else bar;
+    if (usable) |shown| controls_bar.draw(c, s, k, video, shown);
+    s.screen.showVideo(wanted, if (usable) |shown| controls_bar.blurred(k, wanted, shown) else null);
     if (way_out != null and locked) unlock.draw(c, s, k, video, way_out.?);
     s.player.setSubtitleFloor(if (up) controls_bar.topPercent(video) else 100);
     // The playlist's title and buttons stay clear when it takes the whole window.
     const clear = if (side_panel.covers(c, s)) side_panel.list(video) else video;
     message.draw(c, s, k, clear);
     last_call.draw(c, s, k, video);
-    side_panel.draw(c, s, k);
+    side_panel.draw(c, s, k, video, slide.in);
     context_menu.draw(c, s, k);
     warnings.draw(c, s, k, clear);
     s.script_fonts.prepare(c);

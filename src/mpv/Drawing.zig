@@ -102,10 +102,14 @@ fn next(d: Drawing) ?c.FrameInfo {
     return if (info.flags.present) info else null;
 }
 
+/// The picture due, or the last one again. mpv has it drawn ahead of its time
+/// (see `early`), and doesn't wait for that here.
 pub fn draw(d: Drawing, into: Framebuffer) void {
     const target: c.Framebuffer = .{ .fbo = @intCast(into.id), .width = @intCast(into.width), .height = @intCast(into.height) };
+    const wait: c_int = 0;
     _ = d.render(&.{
         .{ .kind = .opengl_fbo, .data = &target },
+        .{ .kind = .block_for_target_time, .data = &wait },
         .{ .kind = .end },
     });
 }

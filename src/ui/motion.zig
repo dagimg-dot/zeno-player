@@ -7,6 +7,8 @@ pub const Transition = ui.motion.Transition;
 
 /// Critically damped: settled in about a third of a second, with no bounce.
 pub const panel: Transition = .{ .spring = .{ .stiffness = 400, .damping = 40 } };
+/// The same for what takes the whole picture along: a little slower.
+pub const slide: Transition = .{ .spring = .{ .stiffness = 256, .damping = 32 } };
 pub const quick: Transition = .{ .tween = .{ .duration = 0.15, .ease = .ease_out } };
 
 /// The value this frame of the moving thing `key`, a name unique in the

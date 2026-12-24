@@ -41,6 +41,7 @@ pub const wl_subcompositor = struct {
 pub const wl_subsurface = struct {
     pub const set_position = 1;
     pub const place_below = 3;
+    pub const set_sync = 4;
     pub const set_desync = 5;
 };
 
@@ -49,6 +50,7 @@ pub const wp_viewporter = struct {
 };
 
 pub const wp_viewport = struct {
+    pub const set_source = 1;
     pub const set_destination = 2;
 };
 

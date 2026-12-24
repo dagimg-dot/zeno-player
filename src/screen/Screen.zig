@@ -110,13 +110,17 @@ pub fn titleBar(s: *const Screen) f32 {
     return if (s.window != null) s.backend.titleBar() else s.without_window.title_bar;
 }
 
-/// In points from the window's corner.
-pub fn placeVideo(s: *Screen, at: nanoui.ui.Rect) void {
-    if (s.window != null) s.backend.placeVideo(at);
+/// Where the video is in the frame being drawn, in points from the window's
+/// corner. That is where it is `wanted`, unless it is `moving` or has yet to
+/// get there: then it is where the last finished picture has it, and what the
+/// frame puts beside it reaches the screen together with that picture.
+pub fn videoAt(s: *Screen, wanted: nanoui.ui.Rect, moving: bool) nanoui.ui.Rect {
+    return if (s.window != null) s.backend.videoAt(wanted, moving) else wanted;
 }
 
-pub fn blur(s: *Screen, blurred: ?Blurred) void {
-    if (s.window != null) s.backend.blur(blurred);
+/// What the pictures to come are like. Asked in every frame.
+pub fn showVideo(s: *Screen, at: nanoui.ui.Rect, blurred: ?Blurred) void {
+    if (s.window != null) s.backend.showVideo(at, blurred);
 }
 
 pub fn hidePointer(s: *Screen, hidden: bool) void {
@@ -141,8 +145,9 @@ test "a screen without a window takes everything" {
     s.closeDialog();
     s.setTitle("Film");
     s.setFullScreen(true);
-    s.placeVideo(.{ .w = 100, .h = 100 });
-    s.blur(null);
+    const wanted: nanoui.ui.Rect = .{ .w = 100, .h = 100 };
+    try std.testing.expectEqual(wanted, s.videoAt(wanted, true));
+    s.showVideo(wanted, null);
     s.hidePointer(true);
     s.keepAwake(true);
     s.measure();
