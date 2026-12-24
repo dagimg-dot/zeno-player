@@ -50,6 +50,7 @@ pub fn window(s: *State, c: *ui.Context) void {
 
     s.screen.hidePointer(!up and s.activity.left() == 0 and c.input.mouse.x < stage_width);
     s.activity.drew(s.player, up);
+    app.desktop.tell(s);
     if (s.overlay.closing) c.close_request = true;
 }
 

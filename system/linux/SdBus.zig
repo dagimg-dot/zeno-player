@@ -2,7 +2,7 @@ const std = @import("std");
 
 /// D-Bus through sd-bus. It is looked for while Zeno runs, not when it is
 /// built: systems without systemd have the same library under another name,
-/// or none, and then only the file picker is missing.
+/// or none, and then only the file picker and the media keys are missing.
 const Library = @This();
 
 const names = [_][:0]const u8{ "libsystemd.so.0", "libelogind.so.0", "libbasu.so.0" };
@@ -23,12 +23,22 @@ sd_bus_open_user: *const fn (bus: *?*Bus) callconv(.c) c_int,
 sd_bus_flush_close_unref: *const fn (bus: ?*Bus) callconv(.c) ?*Bus,
 sd_bus_get_unique_name: *const fn (bus: *Bus, name: *?[*:0]const u8) callconv(.c) c_int,
 sd_bus_match_signal: *const fn (bus: *Bus, slot: ?*?*Slot, sender: [*:0]const u8, path: [*:0]const u8, interface: [*:0]const u8, member: [*:0]const u8, handler: Handler, ctx: ?*anyopaque) callconv(.c) c_int,
+sd_bus_request_name: *const fn (bus: *Bus, name: [*:0]const u8, flags: u64) callconv(.c) c_int,
+sd_bus_add_object: *const fn (bus: *Bus, slot: ?*?*Slot, path: [*:0]const u8, handler: Handler, ctx: ?*anyopaque) callconv(.c) c_int,
+sd_bus_get_fd: *const fn (bus: *Bus) callconv(.c) c_int,
+sd_bus_get_events: *const fn (bus: *Bus) callconv(.c) c_int,
+sd_bus_get_timeout: *const fn (bus: *Bus, until_usec: *u64) callconv(.c) c_int,
+sd_bus_send: *const fn (bus: ?*Bus, m: *Message, cookie: ?*u64) callconv(.c) c_int,
 sd_bus_process: *const fn (bus: *Bus, m: ?*?*Message) callconv(.c) c_int,
 sd_bus_wait: *const fn (bus: *Bus, timeout_usec: u64) callconv(.c) c_int,
 sd_bus_call: *const fn (bus: *Bus, m: *Message, timeout_usec: u64, err: ?*Error, reply: ?*?*Message) callconv(.c) c_int,
 sd_bus_error_free: *const fn (err: *Error) callconv(.c) void,
 
 sd_bus_message_new_method_call: *const fn (bus: *Bus, m: *?*Message, destination: [*:0]const u8, path: [*:0]const u8, interface: [*:0]const u8, member: [*:0]const u8) callconv(.c) c_int,
+sd_bus_message_new_method_return: *const fn (call: *Message, m: *?*Message) callconv(.c) c_int,
+sd_bus_message_new_signal: *const fn (bus: *Bus, m: *?*Message, path: [*:0]const u8, interface: [*:0]const u8, member: [*:0]const u8) callconv(.c) c_int,
+sd_bus_message_get_interface: *const fn (m: *Message) callconv(.c) ?[*:0]const u8,
+sd_bus_message_get_member: *const fn (m: *Message) callconv(.c) ?[*:0]const u8,
 sd_bus_message_unref: *const fn (m: ?*Message) callconv(.c) ?*Message,
 sd_bus_message_append: *const fn (m: *Message, types: [*:0]const u8, ...) callconv(.c) c_int,
 sd_bus_message_open_container: *const fn (m: *Message, kind: u8, contents: [*:0]const u8) callconv(.c) c_int,

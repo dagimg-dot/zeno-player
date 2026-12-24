@@ -180,6 +180,10 @@ pub fn togglePause(client: Client) void {
     client.command(&.{ "cycle", "pause" });
 }
 
+pub fn setPaused(client: Client, paused: bool) void {
+    client.command(&.{ "set", "pause", if (paused) "yes" else "no" });
+}
+
 pub fn toggleMute(client: Client) void {
     client.command(&.{ "cycle", "mute" });
 }

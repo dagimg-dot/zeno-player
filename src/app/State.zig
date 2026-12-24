@@ -12,6 +12,7 @@ const Picker = @import("Picker.zig");
 const Playback = @import("Playback.zig");
 const Queue = @import("Queue.zig");
 const Tracks = @import("Tracks.zig");
+const desktop = @import("desktop.zig");
 
 const Player = player_layer.Player;
 const Screen = screen_layer.Screen;
@@ -33,6 +34,8 @@ queue: Queue,
 picker: Picker,
 overlay: Overlay,
 script_fonts: ScriptFonts,
+/// Null until `listen`, and where the desktop has no such thing.
+remote: ?*system.Remote,
 frames: u64,
 
 /// `s` must stay where it is until `deinit`. Without `folders` nothing is
@@ -68,6 +71,7 @@ pub fn init(s: *State, gpa: std.mem.Allocator, io: std.Io, player: *Player, scre
     s.picker = .{ .gpa = gpa, .notices = &s.notices, .tracks = &s.tracks, .queue = &s.queue };
     s.overlay = .{};
     s.script_fonts = .init(gpa);
+    s.remote = null;
     s.frames = 0;
 
     player.setVolume(@floatFromInt(s.memory.settings.volume));
@@ -75,6 +79,7 @@ pub fn init(s: *State, gpa: std.mem.Allocator, io: std.Io, player: *Player, scre
 }
 
 pub fn deinit(s: *State) void {
+    if (s.remote) |remote| remote.end();
     s.script_fonts.deinit();
     s.queue.deinit();
     s.playback.deinit();
@@ -87,6 +92,10 @@ pub fn listen(s: *State) void {
     s.playback.previews.ready = screen_layer.onMain(s.screen, Screen.redraw);
     s.script_fonts.ready = screen_layer.onMain(s.screen, Screen.redraw);
     s.script_fonts.start();
+    s.remote = system.Remote.start(s.queue.gpa, s.queue.io, screen_layer.onMain(s, desktop.obey)) catch |e| none: {
+        std.log.warn("media keys: {t}", .{e});
+        break :none null;
+    };
 }
 
 pub fn listener(s: *State) Player.Listener {
@@ -98,6 +107,7 @@ fn onChanged(ctx: *anyopaque) void {
     if (s.player.duration > 0) s.queue.failures = 0;
     s.screen.keepAwake(s.player.open and !s.player.paused);
     s.playback.rememberSometimes();
+    desktop.tell(s);
     // mpv tells the time for every picture; the window follows only what shows.
     if (s.activity.shows(s.player)) s.screen.redraw();
 }

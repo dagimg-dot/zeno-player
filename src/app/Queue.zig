@@ -23,6 +23,7 @@ playlist: core.Playlist,
 /// To be taken out before the next frame.
 removing: ?usize = null,
 failures: u8 = 0,
+files_opened: u32 = 0,
 
 pub fn deinit(q: *Queue) void {
     q.playlist.deinit();
@@ -91,6 +92,7 @@ pub fn play(q: *Queue, i: usize) void {
 
 fn playWith(q: *Queue, i: usize, subtitles: []const [:0]const u8) void {
     q.playlist.current = i;
+    q.files_opened +%= 1;
     q.playback.open(q.playlist.paths.items[i], subtitles);
     q.memory.saveSession(&q.playlist);
     q.opened.run();
@@ -112,6 +114,10 @@ pub fn togglePause(q: *Queue) void {
     if (q.playback.player.open) return q.playback.player.togglePause();
     // The last playlist may say where to go on.
     if (q.playlist.current) |i| q.play(i) else q.next();
+}
+
+pub fn setPaused(q: *Queue, paused: bool) void {
+    if (q.playback.player.open) q.playback.player.setPaused(paused) else if (!paused) q.togglePause();
 }
 
 pub fn failed(q: *Queue, why: []const u8) void {

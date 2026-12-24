@@ -73,6 +73,14 @@ fn load(p: *Playback, path: [:0]const u8, subtitles: []const [:0]const u8, start
     });
 }
 
+/// Leaves the file where it is, to be gone on with from the start screen.
+pub fn stop(p: *Playback) void {
+    if (!p.player.open) return;
+    p.remember();
+    p.player.stop();
+    p.notices.screen.redraw();
+}
+
 /// A turn is for one file: the next need not have been filmed on its side.
 fn setUpright(p: *Playback) void {
     if (p.adjustments.turn == .none) return;

@@ -196,6 +196,11 @@ pub fn togglePause(p: *Player) void {
     p.client.togglePause();
 }
 
+pub fn setPaused(p: *Player, paused: bool) void {
+    if (p.ended and !paused) p.client.seekTo(0, .frame);
+    p.client.setPaused(paused);
+}
+
 pub fn seekTo(p: *Player, seconds: f64, precision: Precision) void {
     p.client.seekTo(seconds, precision);
 }

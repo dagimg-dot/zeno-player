@@ -38,7 +38,7 @@ mpv plays the files. The window is drawn natively in Zig, over the video.</p>
 
 ## Install
 
-Zeno has no releases yet. Build it with Zig 0.17.0. It needs a Wayland desktop, and these libraries with their development files: mpv 0.39 or newer, EGL, GBM and fontconfig. The file picker uses libsystemd, elogind or basu when one is there.
+Zeno has no releases yet. Build it with Zig 0.17.0. It needs a Wayland desktop, and these libraries with their development files: mpv 0.39 or newer, EGL, GBM and fontconfig. The file picker and the media keys use libsystemd, elogind or basu when one is there.
 
 | | |
 |---|---|
@@ -89,6 +89,7 @@ Settings are saved in `~/.config/zeno-player/settings.toml`, positions and the l
 | `Q` | Quit |
 | `Tab` | Move between controls |
 | `Escape` | Close the menu or the panel, or leave full screen |
+| Media keys | Play, pause, stop, next and previous file, from the desktop too (MPRIS) |
 
 A click on the video plays or pauses, a double click goes full screen, the wheel changes the volume, and a right click opens the menu.
 
