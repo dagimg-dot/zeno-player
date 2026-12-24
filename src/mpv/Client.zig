@@ -98,7 +98,14 @@ const Property = enum(u64) {
     }
 };
 
-const picture_reply = 1;
+/// What a command's answer is known by.
+const Reply = packed struct(u64) {
+    to: enum(u8) { nothing, opening, picture, _ } = .nothing,
+    file: File = 0,
+};
+
+/// Counted up with each file opened, to tell its news from the last one's.
+pub const File = u56;
 
 pub fn next(client: Client) ?Event {
     while (true) {
@@ -108,7 +115,14 @@ pub fn next(client: Client) ?Event {
             .property_change => return changed(@fromBackingInt(e.reply), @ptrCast(@alignCast(e.data.?))) orelse continue,
             .file_loaded => return .loaded,
             .playback_restart => return .arrived,
-            .command_reply => if (e.reply == picture_reply) return .{ .picture_saved = e.@"error" >= 0 },
+            .command_reply => {
+                const reply: Reply = @bitCast(e.reply);
+                switch (reply.to) {
+                    .opening => return .{ .opening = reply.file },
+                    .picture => return .{ .picture_saved = e.@"error" >= 0 },
+                    else => {},
+                }
+            },
             .end_file => {
                 const end: *const c.EndEvent = @ptrCast(@alignCast(e.data.?));
                 if (end.reason == .@"error") return .{ .failed = std.mem.span(c.mpv_error_string(end.@"error")) };
@@ -156,7 +170,7 @@ pub const Opening = struct {
     subtitles_off: bool = false,
 };
 
-pub fn open(client: Client, path: [:0]const u8, o: Opening) void {
+pub fn open(client: Client, file: File, path: [:0]const u8, o: Opening) void {
     client.setList("sub-files", o.subtitles);
     client.setList("sub-file-paths", o.subtitle_folders);
 
@@ -168,7 +182,7 @@ pub fn open(client: Client, path: [:0]const u8, o: Opening) void {
         if (o.subtitles_off) "no" else "auto",
         o.audio_language,
     }, 0) catch "start=0";
-    client.command(&.{ "loadfile", path, "replace", "-1", for_file });
+    client.commandFor(.{ .to = .opening, .file = file }, &.{ "loadfile", path, "replace", "-1", for_file });
     client.set(.{ "pause", "no" });
 }
 
@@ -226,7 +240,7 @@ pub fn step(client: Client, direction: Direction) void {
 }
 
 pub fn savePicture(client: Client, path: [:0]const u8) void {
-    client.commandFor(picture_reply, &.{ "screenshot-to-file", path, "subtitles" });
+    client.commandFor(.{ .to = .picture }, &.{ "screenshot-to-file", path, "subtitles" });
 }
 
 pub fn setVolume(client: Client, percent: f64) void {
@@ -370,14 +384,14 @@ fn print(client: Client, before: []const [:0]const u8, comptime fmt: []const u8,
 const most_words = 6;
 
 fn command(client: Client, args: []const [:0]const u8) void {
-    client.commandFor(0, args);
+    client.commandFor(.{}, args);
 }
 
 /// mpv copies `args`; the answer comes back as `reply`.
-fn commandFor(client: Client, reply: u64, args: []const [:0]const u8) void {
+fn commandFor(client: Client, reply: Reply, args: []const [:0]const u8) void {
     var list: [most_words:null]?[*:0]const u8 = @splat(null);
     for (args, list[0..args.len]) |arg, *slot| slot.* = arg.ptr;
-    _ = c.mpv_command_async(client.handle, reply, &list);
+    _ = c.mpv_command_async(client.handle, @bitCast(reply), &list);
 }
 
 test "a client starts, takes commands and tells of them" {

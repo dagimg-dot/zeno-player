@@ -279,3 +279,28 @@ test "after a drive that was gone, what is opened next is tried to its end" {
     try f.wait(Fixture.opened);
     try std.testing.expectEqualStrings("good", f.state.queue.title());
 }
+
+test "Next pressed just as a file ends, or fails, doesn't pass over the one after it" {
+    var folder: Folder = .init();
+    defer folder.deinit();
+    const links = try folder.links(&.{ "a.mkv", "b.mkv", "c.mkv" });
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    f.state.queue.openLinks(links, .replace);
+    try f.wait(Fixture.opened);
+    f.player.seekTo(9.8, .frame);
+    // The end is reached, and not yet heard of.
+    try f.expectOption("eof-reached", "yes");
+    f.state.queue.next();
+    try f.wait(Fixture.opened);
+    try expectEqual(1, f.state.queue.playlist.current.?);
+
+    try f.state.queue.playlist.append(&.{"/no/such/film.mkv"});
+    f.state.queue.play(3);
+    try f.expectOption("idle-active", "yes");
+    f.state.queue.play(0);
+    try f.wait(Fixture.opened);
+    try expectEqual(0, f.state.queue.playlist.current.?);
+    try expect(!f.t.containsText("Couldn't play"));
+}

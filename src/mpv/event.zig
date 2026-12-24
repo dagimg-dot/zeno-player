@@ -1,3 +1,4 @@
+const File = @import("Client.zig").File;
 const lists = @import("lists.zig");
 
 /// What mpv tells of. Whatever it points to lasts until the next is asked for.
@@ -15,6 +16,9 @@ pub const Event = union(enum) {
     /// Whether a subtitle is on the picture, be it text or a picture itself.
     subtitled: bool,
 
+    /// What is told from here on is of this file, though the last one's end
+    /// may still be said to be reached.
+    opening: File,
     loaded,
     /// The picture asked for by opening a file or by a seek is there.
     arrived,

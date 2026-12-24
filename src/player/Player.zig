@@ -30,6 +30,10 @@ pub const Options = struct {
 };
 
 client: mpv.Client,
+/// The last one asked for, and the one mpv has got to: until they are the
+/// same its news is of a file that is gone.
+file: mpv.Client.File = 0,
+file_reached: mpv.Client.File = 0,
 listener: ?Listener = null,
 
 time: f64 = 0,
@@ -94,12 +98,13 @@ pub fn drain(p: *Player) void {
     var changed = false;
     while (p.client.next()) |event| {
         switch (event) {
-            .loaded => {
+            .opening => |file| p.file_reached = file,
+            .loaded => if (p.isOnFile()) {
                 p.preferLanguage();
                 p.tags = p.client.tags(p.tags_arena.allocator()) catch .{};
                 changed = true;
             },
-            .arrived => {
+            .arrived => if (p.isOnFile()) {
                 p.loading = false;
                 changed = true;
             },
@@ -115,7 +120,15 @@ pub fn drain(p: *Player) void {
     if (p.listener) |l| l.changed(l.ctx);
 }
 
+fn isOnFile(p: *const Player) bool {
+    return p.file_reached == p.file;
+}
+
 fn update(p: *Player, event: mpv.Event) void {
+    if (!p.isOnFile()) switch (event) {
+        .time, .duration, .ended, .failed => return,
+        else => {},
+    };
     switch (event) {
         .time => |seconds| p.time = seconds,
         .duration => |seconds| p.duration = plausible(seconds),
@@ -135,17 +148,18 @@ fn update(p: *Player, event: mpv.Event) void {
             _ = p.chapters_arena.reset(.retain_capacity);
             p.chapters = list.read(p.chapters_arena.allocator()) catch &.{};
         },
-        .ended => |ended| {
+        // One that still opens can't have ended: the last one had.
+        .ended => |ended| if (!(ended and p.loading)) {
             const before = p.ended;
             // Set first: the listener may open the next file.
             p.ended = ended;
             if (ended and !before) p.finish(.ended);
         },
-        .failed => |why| {
+        .failed => |why| if (p.open) {
             p.open = false;
             p.finish(.{ .failed = why });
         },
-        .loaded, .arrived, .picture_saved => unreachable,
+        .opening, .loaded, .arrived, .picture_saved => unreachable,
     }
 }
 
@@ -196,7 +210,8 @@ pub fn load(p: *Player, path: [:0]const u8, options: LoadOptions) void {
     p.loop = .{};
     p.client.setLoop(p.loop);
 
-    p.client.open(path, .{
+    p.file += 1;
+    p.client.open(p.file, path, .{
         .subtitles = options.subtitles,
         .subtitle_folders = options.subtitle_folders,
         .strict = options.strict,

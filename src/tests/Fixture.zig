@@ -134,12 +134,13 @@ pub fn now() f64 {
 }
 
 pub fn opened(f: *Fixture) bool {
-    return f.player.duration > 0 and f.player.tracks.len > 0;
+    return playing(f) and f.player.tracks.len > 0;
 }
 
 /// For files without the tracks `opened` looks for.
 pub fn playing(f: *Fixture) bool {
-    return f.player.duration > 0 and f.player.open;
+    // While it loads mpv may know its length, and still refuse to seek.
+    return f.player.duration > 0 and f.player.open and !f.player.loading;
 }
 
 /// Writes what is drawn to `$ZENO_SHOTS/name.png`, when that is set.
