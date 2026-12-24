@@ -10,6 +10,7 @@ pub const track_list = @import("tracks/track_list.zig");
 pub const uri = @import("files/uri.zig");
 
 pub const Adjustments = @import("playback/Adjustments.zig");
+pub const Callback = @import("Callback.zig");
 pub const Chapter = @import("playback/Chapter.zig");
 pub const Loop = @import("playback/Loop.zig");
 pub const Playlist = @import("playlist/Playlist.zig");
