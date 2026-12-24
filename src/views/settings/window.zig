@@ -25,7 +25,7 @@ const least_margin = 20;
 const Found = struct {
     name: u64 = 0,
     since: f64 = 0,
-    /// Drawn so often since: where it is shows in the second.
+    /// Drawn so often since.
     frames: u8 = 0,
 
     const lit = 1.6;
@@ -60,6 +60,9 @@ pub fn window(s: *State, c: *ui.Context) void {
     if (w.takeFound()) |name| found.* = .{ .name = Spot.hash(name), .since = c.time };
     var spot: Spot = .{ .name = found.name, .glow = found.glow(c.time) };
     if (spot.glow > 0) c.animationFrame() else found.name = 0;
+    // Where it is shows in the second. Now: what the page keeps may move this.
+    found.frames +|= 1;
+    const bring = spot.name != 0 and found.frames == 2;
 
     const room = c.size.w - sidebar.width - 1;
     const margin = @max(least_margin, (room - widest) / 2);
@@ -79,9 +82,7 @@ pub fn window(s: *State, c: *ui.Context) void {
         .themes => themes.draw(page),
         .shortcuts => shortcuts.draw(page),
     }
-    if (found.name == 0) return;
-    found.frames +|= 1;
-    if (found.frames == 2) if (spot.rect) |rect| sight.bring(c, content.id(), rect, 60);
+    if (bring) if (spot.rect) |rect| sight.bring(c, content.id(), rect, 60);
 }
 
 fn header(p: Page, margin: f32) void {
