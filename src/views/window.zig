@@ -55,6 +55,10 @@ fn escape(s: *State) void {
     if (app.Command.held(s)) return;
     // A menu closes itself.
     if (s.overlay.menuOpen()) return;
+    if (s.overlay.keyboard) {
+        s.overlay.keyboard = false;
+        return;
+    }
     if (s.overlay.playlist) s.overlay.playlist = false else if (s.screen.isFullScreen()) s.screen.setFullScreen(false);
 }
 

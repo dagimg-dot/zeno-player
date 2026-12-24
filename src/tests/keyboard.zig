@@ -98,6 +98,12 @@ test "Tab moves between controls, and Space presses the one it is on" {
     f.t.key(.tab);
     try std.testing.expect(f.state.overlay.keyboard);
     try std.testing.expect(f.t.ctx.focus != 0);
+    // Escape first puts the keyboard's mark away, and only then does more.
+    f.state.overlay.playlist = true;
+    f.t.key(.escape);
+    try std.testing.expect(!f.state.overlay.keyboard and f.state.overlay.playlist);
+    f.t.key(.escape);
+    try std.testing.expect(!f.state.overlay.playlist);
 
     f.state.settings_window.show(.timer);
     f.settings.settle(0.3);
