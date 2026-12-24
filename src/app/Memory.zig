@@ -42,7 +42,11 @@ fn tellBroken(m: *const Memory, problem: core.settings.Problem) void {
 /// the rest stays as the file has it.
 pub fn saveSettings(m: *Memory) void {
     const at = m.folders orelse return;
-    m.saveChanges(at) catch |e| m.notices.warn("Couldn't save your settings", @errorName(e));
+    m.saveChanges(at) catch |e| {
+        m.notices.warn("Couldn't save your settings", @errorName(e));
+        // On the way out nobody sees that.
+        std.log.warn("the settings couldn't be saved: {t}", .{e});
+    };
 }
 
 fn saveChanges(m: *Memory, at: system.Folders) !void {

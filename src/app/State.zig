@@ -151,6 +151,8 @@ fn fileOpened(s: *State) void {
 
 /// Saves what would be lost with the app.
 pub fn close(s: *State) void {
+    // The window is gone by now, and what follows may have news for it.
+    s.screen.detach();
     s.playback.remember();
     if (s.queue.playlist.paths.items.len > 0) s.memory.saveSession(&s.queue.playlist);
     s.memory.saveSettings();
