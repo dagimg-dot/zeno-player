@@ -26,4 +26,5 @@ pub const Track = @import("tracks/Track.zig");
 
 test {
     @import("std").testing.refAllDecls(@This());
+    _ = @import("toml.zig");
 }

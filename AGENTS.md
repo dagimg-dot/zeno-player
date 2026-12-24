@@ -63,6 +63,7 @@ Everything the settings window can set is a `Setting` (`src/app/setting.zig`): i
 ## Verification
 
 - `zig build check` and `zig build test`, and `zig build test -Doptimize=ReleaseSafe` for anything with threads or pointers.
+- A file with tests that its module's `root.zig` doesn't offer is named in a `test` block, or they may be left out.
 - `-Dtest-filter="some words"` runs only the tests with those words in their name.
 - A change to how something looks: `ZENO_SHOTS=folder zig build test-behaviour` writes pictures of the window. Look at them.
 - A change to the video: `zeno-player --bench 8 --fullscreen FILE` prints frames shown and dropped, the longest gap and the CPU used. Compare with the build before.

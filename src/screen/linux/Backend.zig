@@ -118,6 +118,8 @@ pub fn stats(b: *Backend) Stats {
 
 test {
     _ = @import("Blur.zig");
+    _ = @import("Drops.zig");
     _ = @import("RenderNodes.zig");
+    _ = @import("Renderer.zig");
     _ = @import("Visibility.zig");
 }

@@ -10,4 +10,5 @@ pub const settings_search = @import("settings_search.zig");
 test {
     @import("std").testing.refAllDecls(@This());
     _ = @import("Message.zig");
+    _ = @import("Notices.zig");
 }

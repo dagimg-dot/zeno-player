@@ -15,4 +15,5 @@ pub const Monitor = @import("Monitor.zig");
 
 test {
     @import("std").testing.refAllDecls(@This());
+    _ = @import("replace.zig");
 }
