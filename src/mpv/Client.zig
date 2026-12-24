@@ -125,7 +125,8 @@ pub fn next(client: Client) ?Event {
 /// No data means the file that had the property is gone.
 fn changed(property: Property, e: *const c.PropertyEvent) ?Event {
     return switch (property) {
-        .time => .{ .time = read(f64, e.data) orelse 0 },
+        // While a file opens there is none, and it isn't zero.
+        .time => .{ .time = read(f64, e.data) orelse return null },
         .duration => .{ .duration = read(f64, e.data) orelse 0 },
         .volume => .{ .volume = read(f64, e.data) orelse return null },
         .paused => .{ .paused = (read(c_int, e.data) orelse 0) != 0 },

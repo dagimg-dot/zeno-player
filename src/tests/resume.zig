@@ -97,3 +97,17 @@ test "with nothing remembered there is nothing to continue" {
     f.t.settle(0.5);
     try expect(!f.t.hasText("Continue"));
 }
+
+test "a file that goes on from its middle is never said to be at its start" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    f.player.load(Fixture.long, .{ .start = 70 });
+    const until = Fixture.now() + 15;
+    while (Fixture.now() < until and (f.player.loading or f.player.time < 70.2)) {
+        f.player.drain();
+        try expect(f.player.time > 69);
+        try std.testing.io.sleep(.fromMilliseconds(1), .awake);
+    }
+    try expect(f.player.time >= 70.2);
+}
