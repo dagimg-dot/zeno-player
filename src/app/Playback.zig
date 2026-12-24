@@ -160,7 +160,7 @@ pub fn toggleMute(p: *Playback) void {
 }
 
 pub fn nextChapter(p: *Playback) void {
-    p.goToChapter(core.Chapter.next(p.player.chapters, p.player.time));
+    p.goToChapter(core.Chapter.next(p.player.chapters, p.player.time), "Last chapter");
 }
 
 pub fn previousChapter(p: *Playback) void {
