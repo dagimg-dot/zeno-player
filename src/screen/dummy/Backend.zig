@@ -1,0 +1,44 @@
+const std = @import("std");
+const mpv = @import("zeno-mpv");
+const nanoui = @import("nanoui");
+const Blurred = @import("../Blurred.zig");
+const Stats = @import("../Stats.zig");
+const Trouble = @import("../Trouble.zig").Trouble;
+
+const Backend = @This();
+
+trouble: ?Trouble,
+
+pub fn init(b: *Backend, gpa: std.mem.Allocator, io: std.Io, window: *nanoui.Window, client: mpv.Client) error{}!void {
+    _ = .{ gpa, io, window, client };
+    b.trouble = .system;
+}
+
+pub fn deinit(b: *Backend) void {
+    _ = b;
+}
+
+pub fn placeVideo(b: *Backend, width: f32) void {
+    _ = .{ b, width };
+}
+
+pub fn blur(b: *Backend, blurred: ?Blurred) void {
+    _ = .{ b, blurred };
+}
+
+pub fn hidePointer(b: *Backend, hidden: bool) void {
+    _ = .{ b, hidden };
+}
+
+pub fn keepAwake(b: *Backend, on: bool) void {
+    _ = .{ b, on };
+}
+
+pub fn measure(b: *Backend) void {
+    _ = b;
+}
+
+pub fn stats(b: *Backend) Stats {
+    _ = b;
+    return .{};
+}

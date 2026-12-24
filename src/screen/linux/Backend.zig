@@ -1,0 +1,102 @@
+const std = @import("std");
+const mpv = @import("zeno-mpv");
+const nanoui = @import("nanoui");
+const system = @import("zeno-system");
+const Blurred = @import("../Blurred.zig");
+const Drops = @import("Drops.zig");
+const Globals = @import("Globals.zig");
+const KeepAwake = @import("KeepAwake.zig");
+const Layer = @import("Layer.zig");
+const Pointer = @import("Pointer.zig");
+const RenderNodes = @import("RenderNodes.zig");
+const Renderer = @import("Renderer.zig");
+const Stats = @import("../Stats.zig");
+const Trouble = @import("../Trouble.zig").Trouble;
+const onMain = @import("../main_thread.zig").onMain;
+
+const Backend = @This();
+
+globals: Globals,
+/// Set when there is no video: then `layer` and `renderer` are not to be used.
+trouble: ?Trouble,
+layer: Layer,
+renderer: Renderer,
+pointer: Pointer,
+drops: Drops,
+keep_awake: KeepAwake,
+
+pub fn init(b: *Backend, gpa: std.mem.Allocator, io: std.Io, window: *nanoui.Window, client: mpv.Client) !void {
+    try b.globals.init(window.app);
+    b.trouble = b.startVideo(io, window, client);
+    errdefer if (b.trouble == null) b.renderer.stop();
+
+    b.pointer = .{ .window = window };
+    b.keep_awake = .{ .window = window, .globals = &b.globals };
+    try b.drops.init(gpa, window);
+}
+
+pub fn deinit(b: *Backend) void {
+    b.drops.deinit();
+    if (b.trouble == null) b.renderer.stop();
+}
+
+fn startVideo(b: *Backend, io: std.Io, window: *nanoui.Window, client: mpv.Client) ?Trouble {
+    b.layer.init(io, &b.globals, window, &b.renderer) catch |e| {
+        std.log.err("video: {t}", .{e});
+        return .desktop;
+    };
+    b.renderer = .{
+        .monitor = .{ .io = io },
+        .client = client,
+        .ready = onMain(&b.layer, Layer.present),
+        .nodes = b.renderNodes(io),
+        .offered = b.globals.offeredModifiers(),
+    };
+    b.renderer.start() catch |e| {
+        std.log.err("video: {t}", .{e});
+        return .graphics;
+    };
+    return null;
+}
+
+fn renderNodes(b: *const Backend, io: std.Io) RenderNodes {
+    if (system.env.get("ZENO_RENDER_NODE")) |path| return .only(path);
+    var root = std.Io.Dir.openDirAbsolute(io, "/", .{}) catch return .{};
+    defer root.close(io);
+    return .find(io, root, b.globals.main_device);
+}
+
+pub fn placeVideo(b: *Backend, width: f32) void {
+    if (b.trouble == null) b.layer.place(width);
+}
+
+pub fn blur(b: *Backend, blurred: ?Blurred) void {
+    if (b.trouble == null) b.layer.blur(blurred);
+}
+
+pub fn hidePointer(b: *Backend, hidden: bool) void {
+    b.pointer.hide(hidden);
+}
+
+pub fn keepAwake(b: *Backend, on: bool) void {
+    b.keep_awake.set(on);
+}
+
+pub fn measure(b: *Backend) void {
+    if (b.trouble != null) return;
+    b.layer.measure();
+    b.renderer.measure();
+}
+
+pub fn stats(b: *Backend) Stats {
+    if (b.trouble != null) return .{};
+    var out = b.layer.stats orelse Stats{};
+    b.renderer.count(&out);
+    return out;
+}
+
+test {
+    _ = @import("Blur.zig");
+    _ = @import("RenderNodes.zig");
+    _ = @import("Visibility.zig");
+}
