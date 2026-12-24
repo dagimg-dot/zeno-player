@@ -5,7 +5,7 @@ const State = @import("zeno-app").State;
 const ui = nanoui.ui;
 const controls = zeno_ui.controls;
 
-const width = 300;
+const width = 340;
 const margin = 12;
 /// Clear of the message in the corner above.
 const from_top = 64;
@@ -28,7 +28,7 @@ pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, stage: ui.Rect) void {
     _ = card.interaction();
     const words = c.print("{f}", .{timer});
     ui.access.describe(c, card.index, .{ .role = .group, .label = words });
-    ui.text(c, words, .{ .size = zeno_ui.text_size.title, .weight = .medium, .tabular = true, .color = k.text });
+    ui.text(c, words, .{ .size = zeno_ui.text_size.title, .weight = .medium, .tabular = true, .color = k.text, .truncate = .ellipsis });
 
     const row = ui.div(c).row().gap(8);
     defer row.end();
