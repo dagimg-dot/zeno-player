@@ -32,7 +32,7 @@ test "locked, no key, click or wheel changes anything" {
     const at = f.state.queue.playlist.current;
     const volume = f.state.memory.settings.volume;
     for (std.enums.values(app.Command)) |command| if (command != .lock) command.run(&f.state);
-    f.t.typeText(" nxlm5<");
+    f.t.typeText(" nxlm5<?");
     f.t.key(.down);
     f.t.key(.right);
     f.t.key(.escape);

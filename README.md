@@ -84,6 +84,7 @@ Settings are saved in `~/.config/zeno-player/settings.toml`, positions and the l
 | `F` | Full screen |
 | `Shift L` | Lock or unlock the controls: while locked, no other key or click does anything. The pointer brings up a button at the bottom that unlocks them too |
 | `L`, `U`, `I`, `T` | Playlist, subtitle settings, picture, themes |
+| `?` | All of these, in the window |
 | `O` | Open files |
 | `Q` | Quit |
 | `Tab` | Move between controls |

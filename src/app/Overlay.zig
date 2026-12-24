@@ -3,7 +3,7 @@ const nanoui = @import("nanoui");
 
 const Overlay = @This();
 
-pub const Panel = enum { playlist, subtitles, picture, themes };
+pub const Panel = enum { playlist, subtitles, picture, themes, shortcuts };
 
 panel: ?Panel = null,
 /// Still shown while it slides away.

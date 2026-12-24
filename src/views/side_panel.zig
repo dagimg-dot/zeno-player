@@ -3,6 +3,7 @@ const zeno_ui = @import("zeno-ui");
 const State = @import("zeno-app").State;
 const picture_settings = @import("picture_settings.zig");
 const playlist = @import("playlist.zig");
+const shortcuts = @import("shortcuts.zig");
 const subtitle_settings = @import("subtitle_settings.zig");
 const theme_gallery = @import("theme_gallery.zig");
 
@@ -50,5 +51,6 @@ pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors) void {
         .subtitles => subtitle_settings.draw(c, s, k),
         .picture => picture_settings.draw(c, s, k),
         .themes => theme_gallery.draw(c, s, k),
+        .shortcuts => shortcuts.draw(c, s, k),
     }
 }

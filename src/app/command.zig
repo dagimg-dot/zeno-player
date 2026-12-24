@@ -41,6 +41,7 @@ pub const Command = enum {
     subtitle_settings,
     picture_settings,
     themes,
+    shortcuts,
     open_files,
     add_subtitles,
     quit,
@@ -79,6 +80,7 @@ pub const Command = enum {
             .subtitle_settings => "U",
             .picture_settings => "I",
             .themes => "T",
+            .shortcuts => "?",
             .open_files => "O",
             .add_subtitles => "",
             .quit => "Q",
@@ -139,6 +141,7 @@ pub const Command = enum {
             .subtitle_settings => "Subtitle settings",
             .picture_settings => "Picture",
             .themes => "Themes",
+            .shortcuts => "Keyboard shortcuts",
             .open_files => "Open files…",
             .add_subtitles => "Add subtitle file…",
             .quit => "Quit",
@@ -207,6 +210,7 @@ pub const Command = enum {
             .subtitle_settings => s.overlay.togglePanel(.subtitles),
             .picture_settings => s.overlay.togglePanel(.picture),
             .themes => s.overlay.togglePanel(.themes),
+            .shortcuts => s.overlay.togglePanel(.shortcuts),
             .open_files => s.picker.show(.open_files),
             .add_subtitles => s.picker.show(.add_subtitles),
             .quit => s.overlay.closing = true,
@@ -249,6 +253,7 @@ test "a key is known by its character or name, and Shift only where it matters" 
     try expectEqual(.play, Command.forKey("Space", false));
     try expectEqual(.slower, Command.forKey("<", true));
     try expectEqual(.faster, Command.forKey(">", false));
+    try expectEqual(.shortcuts, Command.forKey("?", true));
     try expectEqual(.subtitles_on_time, Command.forKey("/", false));
     try expectEqual(null, Command.forKey("7", false));
     try expectEqual(null, Command.forKey("escape", false));
