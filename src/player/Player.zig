@@ -1,0 +1,292 @@
+const std = @import("std");
+const core = @import("zeno-core");
+const mpv = @import("zeno-mpv");
+const system = @import("zeno-system");
+
+/// The file playing, as mpv last told of it, and what can be done with it.
+/// For the main thread.
+const Player = @This();
+
+pub const Finish = union(enum) {
+    ended,
+    failed: []const u8,
+};
+
+pub const Listener = struct {
+    ctx: *anyopaque,
+    changed: *const fn (ctx: *anyopaque) void,
+    finished: *const fn (ctx: *anyopaque, how: Finish) void,
+    picture_saved: *const fn (ctx: *anyopaque, saved: bool) void,
+};
+
+pub const Direction = mpv.Client.Direction;
+pub const Precision = mpv.Client.Precision;
+
+pub const Options = struct {
+    hwdec: [:0]const u8 = "auto-safe",
+    /// Plays into nothing, for tests.
+    silent: bool = false,
+};
+
+client: mpv.Client,
+listener: ?Listener = null,
+
+time: f64 = 0,
+duration: f64 = 0,
+paused: bool = false,
+muted: bool = false,
+/// Percent.
+volume: f64 = 100,
+speed: core.Speed = .usual,
+loop: core.Loop = .{},
+/// The end was reached and the last picture is held.
+ended: bool = false,
+open: bool = false,
+/// The file is open but nothing of it has been shown or heard yet.
+loading: bool = false,
+
+tracks_arena: std.heap.ArenaAllocator,
+tracks: []const core.Track = &.{},
+chapters_arena: std.heap.ArenaAllocator,
+chapters: []const core.Chapter = &.{},
+
+/// Where subtitles sit when nothing covers the picture there, and the lowest
+/// they may go now, in percent down its height.
+subtitle_position: u8 = 100,
+subtitle_floor: u8 = 100,
+/// Tenths of a second later than the file says.
+subtitle_delay: i32 = 0,
+/// To be shown once the file is open, "" for the file's own choice.
+subtitle_language: core.settings.Language = .{},
+scaled: mpv.scaling.Way = .careful,
+
+const subtitle_folders = folders: {
+    var list: [:0]const u8 = "";
+    for (system.subtitles.folders, 0..) |folder, i| list = list ++ (if (i > 0) ":" else "") ++ folder;
+    break :folders list;
+};
+
+pub fn init(gpa: std.mem.Allocator, options: Options) mpv.Client.InitError!Player {
+    return .{
+        .client = try .initPlayback(.{
+            .hwdec = options.hwdec,
+            .silent = options.silent,
+            .subtitle_folders = subtitle_folders,
+        }),
+        .tracks_arena = .init(gpa),
+        .chapters_arena = .init(gpa),
+    };
+}
+
+pub fn deinit(p: *Player) void {
+    p.client.deinit();
+    p.tracks_arena.deinit();
+    p.chapters_arena.deinit();
+}
+
+/// `wake` is called on any thread when `drain` is to be called on the main one.
+pub fn listen(p: *Player, listener: Listener, wake: core.Callback) void {
+    p.listener = listener;
+    p.client.listen(wake);
+}
+
+pub fn drain(p: *Player) void {
+    var changed = false;
+    while (p.client.next()) |event| {
+        switch (event) {
+            .loaded => p.preferLanguage(),
+            .arrived => {
+                p.loading = false;
+                changed = true;
+            },
+            .picture_saved => |saved| if (p.listener) |l| l.picture_saved(l.ctx, saved),
+            else => {
+                p.update(event);
+                changed = true;
+            },
+        }
+    }
+    if (changed) if (p.listener) |l| l.changed(l.ctx);
+}
+
+fn update(p: *Player, event: mpv.Event) void {
+    switch (event) {
+        .time => |seconds| p.time = seconds,
+        .duration => |seconds| p.duration = seconds,
+        .volume => |percent| p.volume = percent,
+        .paused => |paused| p.paused = paused,
+        .muted => |muted| p.muted = muted,
+        .width => |width| p.scale(mpv.scaling.wayFor(width)),
+        .tracks => |list| {
+            _ = p.tracks_arena.reset(.retain_capacity);
+            p.tracks = list.read(p.tracks_arena.allocator()) catch &.{};
+        },
+        .chapters => |list| {
+            _ = p.chapters_arena.reset(.retain_capacity);
+            p.chapters = list.read(p.chapters_arena.allocator()) catch &.{};
+        },
+        .ended => |ended| {
+            const before = p.ended;
+            // Set first: the listener may open the next file.
+            p.ended = ended;
+            if (ended and !before) p.finish(.ended);
+        },
+        .failed => |why| {
+            p.open = false;
+            p.finish(.{ .failed = why });
+        },
+        .loaded, .arrived, .picture_saved => unreachable,
+    }
+}
+
+fn finish(p: *Player, how: Finish) void {
+    if (p.listener) |l| l.finished(l.ctx, how);
+}
+
+/// mpv's own choice of language won't do: it takes any file beside the video
+/// first, whatever its language.
+fn preferLanguage(p: *Player) void {
+    const code = p.subtitle_language.slice();
+    if (code.len == 0) return;
+    var arena: std.heap.ArenaAllocator = .init(p.tracks_arena.child_allocator);
+    defer arena.deinit();
+
+    const tracks = p.client.tracks(arena.allocator()) catch return;
+    if (core.track_list.inLanguage(tracks, .subtitle, code)) |id| p.selectTrack(.subtitle, id);
+}
+
+pub const LoadOptions = struct {
+    subtitles: []const [:0]const u8 = &.{},
+    strict: bool = false,
+    start: f64 = 0,
+    /// Codes, or "" for the file's own choice.
+    subtitle_language: []const u8 = "",
+    audio_language: []const u8 = "",
+    subtitles_off: bool = false,
+};
+
+pub fn load(p: *Player, path: [:0]const u8, options: LoadOptions) void {
+    p.open = true;
+    p.loading = true;
+    p.time = options.start;
+    p.duration = 0;
+    p.ended = false;
+    p.subtitle_language = .init(if (options.subtitles_off) "" else options.subtitle_language);
+    p.setSubtitleDelay(0);
+    p.loop = .{};
+    p.client.setLoop(p.loop);
+
+    p.client.open(path, .{
+        .subtitles = options.subtitles,
+        .strict = options.strict,
+        .start = options.start,
+        .audio_language = options.audio_language,
+        .subtitles_off = options.subtitles_off,
+    });
+}
+
+pub fn stop(p: *Player) void {
+    p.open = false;
+    p.client.stop();
+}
+
+pub fn togglePause(p: *Player) void {
+    // At the end there is nothing left to resume: start again.
+    if (p.ended) p.client.seekTo(0, .frame);
+    p.client.togglePause();
+}
+
+pub fn seekTo(p: *Player, seconds: f64, precision: Precision) void {
+    p.client.seekTo(seconds, precision);
+}
+
+pub fn seekBy(p: *Player, seconds: i32) void {
+    p.client.seekBy(seconds);
+    // Until mpv says so itself, so several quick ones add up on screen.
+    p.time = std.math.clamp(p.time + @as(f64, @floatFromInt(seconds)), 0, @max(0, p.duration));
+}
+
+pub fn step(p: *Player, direction: Direction) void {
+    p.client.step(direction);
+}
+
+pub fn savePicture(p: *Player, path: [:0]const u8) void {
+    p.client.savePicture(path);
+}
+
+pub fn setSpeed(p: *Player, speed: core.Speed) void {
+    p.speed = speed;
+    p.client.setSpeed(speed);
+}
+
+pub fn setAdjustments(p: *Player, adjustments: core.Adjustments) void {
+    p.client.setAdjustments(adjustments);
+}
+
+pub fn setLoop(p: *Player, loop: core.Loop) void {
+    if (std.meta.eql(p.loop, loop)) return;
+    // mpv reads ahead, and what it read of a repeat ends where the repeat
+    // does: the sound would stop there for good.
+    if (p.loop.active() and !loop.active()) p.client.readAgain();
+    p.loop = loop;
+    p.client.setLoop(loop);
+}
+
+/// In percent. Unmutes too: a change is meant to be heard.
+pub fn setVolume(p: *Player, percent: f64) void {
+    p.volume = std.math.clamp(percent, 0, 100);
+    p.client.setVolume(p.volume);
+    if (p.muted) p.toggleMute();
+}
+
+pub fn toggleMute(p: *Player) void {
+    p.client.toggleMute();
+}
+
+pub fn scale(p: *Player, way: mpv.scaling.Way) void {
+    if (p.scaled == way) return;
+    p.scaled = way;
+    p.client.setScaling(way);
+}
+
+pub fn selectTrack(p: *Player, kind: core.Track.Kind, id: ?i64) void {
+    p.client.selectTrack(kind, id);
+}
+
+pub fn addSubtitle(p: *Player, path: [:0]const u8) void {
+    p.client.addSubtitle(path);
+}
+
+/// Keeps subtitles above `percent` of the picture's height, as when the
+/// controls cover its bottom.
+pub fn setSubtitleFloor(p: *Player, percent: u8) void {
+    if (p.subtitle_floor == percent) return;
+    p.subtitle_floor = percent;
+    p.placeSubtitles();
+}
+
+pub fn setSubtitleStyle(p: *Player, style: core.SubtitleStyle) void {
+    p.client.setSubtitleStyle(style);
+    p.subtitle_position = style.position;
+    p.placeSubtitles();
+}
+
+fn placeSubtitles(p: *Player) void {
+    p.client.setSubtitlePosition(@min(p.subtitle_position, p.subtitle_floor));
+}
+
+pub fn setSubtitleDelay(p: *Player, tenths: i32) void {
+    if (p.subtitle_delay == tenths) return;
+    p.subtitle_delay = tenths;
+    p.client.setSubtitleDelay(p.subtitleDelay());
+}
+
+pub fn subtitleDelay(p: *const Player) f64 {
+    return @as(f64, @floatFromInt(p.subtitle_delay)) / 10;
+}
+
+pub fn trackCount(p: *const Player, kind: core.Track.Kind) usize {
+    var n: usize = 0;
+    for (p.tracks) |t| n += @intFromBool(t.kind == kind);
+    return n;
+}
