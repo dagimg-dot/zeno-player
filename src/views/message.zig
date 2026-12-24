@@ -16,7 +16,7 @@ pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, stage: ui.Rect) void {
 
     ui.key(c, "message");
     const box = ui.div(c).fixed().offset(margin, stage.y + margin).maxW(@max(0, stage.w - 2 * margin)).h(36).layer(8).row().itemsCenter()
-        .px(14).rounded(10).bg(k.panel.alpha(0.96)).border(k.separator).opacity(shown);
+        .px(14).rounded(zeno_ui.round.card).bg(k.panel.alpha(0.96)).border(k.separator).opacity(shown);
     defer box.end();
-    ui.text(c, message.slice(), .{ .size = 14, .weight = .medium, .color = k.text, .tabular = true, .truncate = .ellipsis });
+    ui.text(c, message.slice(), .{ .size = zeno_ui.text_size.title, .weight = .medium, .color = k.text, .tabular = true, .truncate = .ellipsis });
 }

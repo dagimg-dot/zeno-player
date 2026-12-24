@@ -67,7 +67,7 @@ fn preview(c: *ui.Context, s: *State, k: zeno_ui.Colors, bar: ui.Rect, at: f32, 
 
     ui.key(c, "seek-preview");
     const box = ui.div(c).fixed().offset(x, bar.y - h - 14).size(w, h).layer(15).column().itemsCenter().p(pad)
-        .rounded(10).bg(k.panel).border(k.border).shadowMd();
+        .rounded(zeno_ui.round.card).bg(k.panel).border(k.border).shadowMd();
     defer box.end();
     ui.access.hide(c, box.index);
     // An image rather than a texture: a texture has the whole window drawn
@@ -76,13 +76,13 @@ fn preview(c: *ui.Context, s: *State, k: zeno_ui.Colors, bar: ui.Rect, at: f32, 
         .key = c.print("preview-{d}", .{p.serial}),
         .source = .{ .pixels = .{ .width = p.pixels.width, .height = p.pixels.height, .bgra = p.pixels.bytes, .stride = p.pixels.stride() } },
         .box = size,
-        .radius = 7,
+        .radius = zeno_ui.round.control,
     });
     const words = ui.div(c).column().wFull().px(6).h(label_height).center();
     defer words.end();
-    if (chapter.len > 0) ui.text(c, chapter, .{ .size = 12.5, .color = k.secondary, .truncate = .ellipsis });
+    if (chapter.len > 0) ui.text(c, chapter, .{ .size = zeno_ui.text_size.body, .color = k.secondary, .truncate = .ellipsis });
     var buf: [16]u8 = undefined;
-    ui.text(c, c.print("{s}", .{core.timecode.write(&buf, seconds, s.player.duration)}), .{ .size = 12.5, .weight = .medium, .tabular = true, .color = k.text });
+    ui.text(c, c.print("{s}", .{core.timecode.write(&buf, seconds, s.player.duration)}), .{ .size = zeno_ui.text_size.body, .weight = .medium, .tabular = true, .color = k.text });
 }
 
 fn fit(width: u32, height: u32) ui.Size {

@@ -96,7 +96,7 @@ fn header(p: Page, margin: f32) void {
         .back => w.back(),
         .forward => w.forward(),
     };
-    ui.text(p.c, w.section().label(), .{ .size = 15, .weight = .semibold, .color = p.k.text });
+    ui.text(p.c, w.section().label(), .{ .size = zeno_ui.text_size.title, .weight = .semibold, .color = p.k.text });
     ui.spacer(p.c);
     switch (w.section()) {
         .subtitles => subtitles.drawHeader(p),

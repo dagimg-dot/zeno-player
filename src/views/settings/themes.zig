@@ -69,25 +69,25 @@ fn card(p: Page, t: *const Theme, chosen: bool) void {
     const c = p.c;
     const k = p.k;
     ui.key(c, t.id);
-    const box = ui.div(c).column().grow().w(0).p(5).gap(6).rounded(12).control();
+    const box = ui.div(c).column().grow().w(0).p(5).gap(6).rounded(zeno_ui.round.card).control();
     defer box.end();
     p.spot.show(box, k, t.name);
     _ = if (chosen) box.border(k.accent).borderW(2) else box.border(k.separator).hover(k.hover);
     preview(c, t);
     const label = ui.div(c).row().wFull().px(4).pb(2);
     defer label.end();
-    ui.text(c, t.name, .{ .size = 12.5, .weight = if (chosen) .semibold else .regular, .color = k.text, .truncate = .ellipsis });
+    ui.text(c, t.name, .{ .size = zeno_ui.text_size.small, .weight = if (chosen) .semibold else .regular, .color = k.text, .truncate = .ellipsis });
     if (zeno_ui.controls.press(c, box, .{ .role = .radio_button, .label = t.name, .selected = chosen }) and !chosen) p.s.look.choose(t);
 }
 
 fn preview(c: *ui.Context, t: *const Theme) void {
     const col = theme.color;
-    const box = ui.div(c).row().wFull().h(74).rounded(8).clip().bg(col(t.color(.background))).border(col(t.color(.hairline)));
+    const box = ui.div(c).row().wFull().h(74).rounded(zeno_ui.round.control).clip().bg(col(t.color(.background))).border(col(t.color(.hairline)));
     defer box.end();
     {
         const stage = ui.div(c).column().grow().w(0).hFull().justifyEnd().p(5);
         defer stage.end();
-        const bar = ui.div(c).column().wFull().h(22).rounded(5).px(5).justifyCenter().gap(4).bg(col(t.color(.panel))).border(col(t.color(.hairline)));
+        const bar = ui.div(c).column().wFull().h(22).rounded(zeno_ui.round.small).px(5).justifyCenter().gap(4).bg(col(t.color(.panel))).border(col(t.color(.hairline)));
         defer bar.end();
         const seek = ui.div(c).row().wFull().h(3).roundedFull().bg(col(t.color(.border)));
         line(c, 26, 3, col(t.color(.accent)));
@@ -98,7 +98,7 @@ fn preview(c: *ui.Context, t: *const Theme) void {
     defer list.end();
     line(c, 22, 4, col(t.color(.foreground)));
     {
-        const playing = ui.div(c).row().wFull().h(10).rounded(3).px(3).itemsCenter().bg(col(t.color(.selection_bg)));
+        const playing = ui.div(c).row().wFull().h(10).rounded(zeno_ui.round.small).px(3).itemsCenter().bg(col(t.color(.selection_bg)));
         defer playing.end();
         line(c, 20, 3, col(t.color(.selection_fg)));
     }

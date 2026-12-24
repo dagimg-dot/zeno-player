@@ -43,7 +43,7 @@ pub fn draw(c: *ui.Context, s: *State, k: Colors) void {
     if (hits.len == 0) {
         const nothing = ui.div(c).row().wFull().h(44).center();
         defer nothing.end();
-        return ui.text(c, "Nothing found", .{ .size = 13, .color = k.secondary });
+        return ui.text(c, "Nothing found", .{ .size = zeno_ui.text_size.body, .color = k.secondary });
     }
     const picked = c.state(Picked, "picked");
     if (field.changed) {
@@ -89,10 +89,10 @@ fn sections(c: *ui.Context, s: *State, k: Colors) void {
 fn begin(c: *ui.Context, k: Colors, section: Section, name: ?[]const u8, on: bool) ui.Div {
     const label = name orelse section.label();
     ui.key(c, c.print("{t}-{s}", .{ section, label }));
-    const row = ui.div(c).row().wFull().h(if (name == null) 34 else 30).pl(if (name == null) 9 else 37).pr(9).gap(11).itemsCenter().rounded(8).control();
+    const row = ui.div(c).row().wFull().h(if (name == null) 34 else 30).pl(if (name == null) 9 else 37).pr(9).gap(11).itemsCenter().rounded(zeno_ui.round.control).control();
     _ = if (on) row.bg(k.text.alpha(0.1)) else row.hover(k.text.alpha(0.05));
     if (name == null) zeno_ui.icon.draw(c, iconOf(section), 17, if (on) k.text else k.secondary);
-    ui.text(c, label, .{ .size = 13, .color = if (on or name == null) k.text else k.secondary, .truncate = .ellipsis });
+    ui.text(c, label, .{ .size = zeno_ui.text_size.body, .color = if (on or name == null) k.text else k.secondary, .truncate = .ellipsis });
     return row;
 }
 

@@ -37,7 +37,7 @@ pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, box: ui.Div) void {
 fn header(c: *ui.Context, s: *State, k: zeno_ui.Colors, count: usize) void {
     const row = ui.div(c).row().wFull().h(56).pl(18).pr(10).gap(2).itemsCenter();
     defer row.end();
-    ui.text(c, "Playlist", .{ .size = 16, .weight = .semibold, .color = k.text });
+    ui.text(c, "Playlist", .{ .size = zeno_ui.text_size.title, .weight = .semibold, .color = k.text });
     ui.spacer(c);
     if (button(c, k, .add, "Add files", false)) s.picker.show(.add_files);
     if (button(c, k, .save, "Save playlist", count == 0)) s.picker.show(.save_playlist);
@@ -65,7 +65,7 @@ fn toPlaying(c: *ui.Context, s: *State) ?f32 {
 fn empty(c: *ui.Context, k: zeno_ui.Colors) void {
     const box = ui.div(c).column().wFull().grow().center().px(30);
     defer box.end();
-    ui.text(c, "Drop videos or folders here to add them.", .{ .size = 13, .color = k.secondary, .wrap = true });
+    ui.text(c, "Drop videos or folders here to add them.", .{ .size = zeno_ui.text_size.body, .color = k.secondary, .wrap = true });
 }
 
 /// True when the file is to be taken out.
@@ -73,7 +73,7 @@ fn file(c: *ui.Context, s: *State, k: zeno_ui.Colors, i: usize) bool {
     const path = s.queue.playlist.paths.items[i];
     const current = s.queue.playlist.current == i;
     const name = core.media.title(path);
-    const row = ui.div(c).row().wFull().h(row_height).pl(6).pr(4).gap(8).itemsCenter().rounded(9).control();
+    const row = ui.div(c).row().wFull().h(row_height).pl(6).pr(4).gap(8).itemsCenter().rounded(zeno_ui.round.control).control();
     defer row.end();
     _ = if (current) row.bg(k.selected) else row.hover(k.hover);
     const ink = if (current) k.selected_text else k.text;
@@ -83,9 +83,9 @@ fn file(c: *ui.Context, s: *State, k: zeno_ui.Colors, i: usize) bool {
         if (current)
             zeno_ui.icon.draw(c, if (s.player.paused) .pause else .play, 15, ink)
         else
-            ui.text(c, c.print("{d}", .{i + 1}), .{ .size = 12, .tabular = true, .color = k.tertiary });
+            ui.text(c, c.print("{d}", .{i + 1}), .{ .size = zeno_ui.text_size.small, .tabular = true, .color = k.tertiary });
     }
-    ui.text(c, name, .{ .size = 13, .weight = if (current) .semibold else .regular, .color = ink, .truncate = .middle });
+    ui.text(c, name, .{ .size = zeno_ui.text_size.body, .weight = if (current) .semibold else .regular, .color = ink, .truncate = .middle });
     ui.spacer(c);
 
     const it = c.interact(row.index, .{ .focusable = true });

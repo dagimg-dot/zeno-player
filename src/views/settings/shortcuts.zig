@@ -47,7 +47,7 @@ fn row(p: Page, g: *zeno_ui.fields.Group, label: []const u8, keys: []const []con
     const caps = ui.div(p.c).row().gap(4).itemsCenter();
     defer caps.end();
     for (keys) |key| {
-        if (std.mem.eql(u8, key, "–")) ui.text(p.c, key, .{ .size = 12, .color = p.k.secondary }) else if (key.len > 0) zeno_ui.tooltip.keycap(p.c, p.k, key);
+        if (std.mem.eql(u8, key, "–")) ui.text(p.c, key, .{ .size = zeno_ui.text_size.small, .color = p.k.secondary }) else if (key.len > 0) zeno_ui.tooltip.keycap(p.c, p.k, key);
     }
 }
 

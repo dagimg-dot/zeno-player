@@ -1,4 +1,5 @@
 const nanoui = @import("nanoui");
+const scale = @import("scale.zig");
 const theme = @import("theme.zig");
 
 const ui = nanoui.ui;
@@ -19,7 +20,7 @@ pub fn hint(c: *ui.Context, k: theme.Colors, box: ui.Div, what: []const u8) void
     const inset = 12;
     ui.key(c, "drop-hint");
     const cover = ui.div(c).fixed().offset(r.x + inset, r.y + inset).size(r.w - 2 * inset, r.h - 2 * inset).layer(12)
-        .center().rounded(14).bg(k.page.alpha(0.85)).border(k.accent).borderW(2);
+        .center().rounded(scale.round.card).bg(k.page.alpha(0.85)).border(k.accent).borderW(2);
     defer cover.end();
-    ui.text(c, what, .{ .size = 18, .weight = .semibold, .color = k.text });
+    ui.text(c, what, .{ .size = scale.text.title, .weight = .semibold, .color = k.text });
 }

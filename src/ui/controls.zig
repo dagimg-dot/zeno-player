@@ -1,6 +1,7 @@
 const std = @import("std");
 const nanoui = @import("nanoui");
 const icon = @import("icon.zig");
+const scale = @import("scale.zig");
 const theme = @import("theme.zig");
 const tooltip = @import("tooltip.zig");
 
@@ -39,7 +40,7 @@ pub const IconButton = struct {
 
 pub fn iconButton(c: *ui.Context, k: theme.Colors, opts: IconButton) bool {
     ui.key(c, opts.label);
-    var b = ui.div(c).size(opts.size, opts.size).center().rounded(opts.size * 0.28).control();
+    var b = ui.div(c).size(opts.size, opts.size).center().rounded(scale.round.control).control();
     b = tooltip.show(c, b, k, opts.label, opts.key);
     defer b.end();
     const ink = if (opts.disabled) k.tertiary.alpha(0.5) else if (opts.active) k.accent else k.text;
@@ -63,9 +64,9 @@ pub fn smallButton(c: *ui.Context, k: theme.Colors, label: []const u8) bool {
 
 fn textButton(c: *ui.Context, k: theme.Colors, label: []const u8, height: f32, weight: ui.Weight) bool {
     ui.key(c, label);
-    const b = ui.div(c).row().h(height).px(height / 2 - 1).itemsCenter().rounded(9).border(k.border).hover(k.hover).control();
+    const b = ui.div(c).row().h(height).px(height / 2 - 1).itemsCenter().rounded(scale.round.control).border(k.border).hover(k.hover).control();
     defer b.end();
-    ui.text(c, label, .{ .size = 13, .weight = weight, .color = k.text });
+    ui.text(c, label, .{ .size = scale.text.body, .weight = weight, .color = k.text });
     return press(c, b, .{ .label = label });
 }
 
@@ -94,7 +95,7 @@ pub fn backForward(c: *ui.Context, k: theme.Colors, can: std.EnumArray(Way, bool
 
 /// A switch, only drawn: the row that holds it is what is pressed.
 pub fn switchLook(c: *ui.Context, k: theme.Colors, on: bool) void {
-    const track = ui.div(c).row().size(36, 20).rounded(10).p(3).itemsCenter().bg(if (on) k.accent else k.border);
+    const track = ui.div(c).row().size(36, 20).roundedFull().p(3).itemsCenter().bg(if (on) k.accent else k.border);
     defer track.end();
     if (on) _ = track.justifyEnd();
     const knob = ui.div(c).size(14, 14).roundedFull().bg(if (on) k.accent_text else if (k.dark) k.text.mix(k.page, 0.15) else k.page).shadowSm();
@@ -103,20 +104,20 @@ pub fn switchLook(c: *ui.Context, k: theme.Colors, on: bool) void {
 
 pub fn segmented(c: *ui.Context, k: theme.Colors, key: []const u8, options: []const []const u8, selected: *usize) bool {
     ui.key(c, key);
-    const bar = ui.div(c).row().wFull().p(3).gap(2).rounded(9).bg(k.stripe).border(k.separator);
+    const bar = ui.div(c).row().wFull().p(3).gap(2).rounded(scale.round.control).bg(k.stripe).border(k.separator);
     defer bar.end();
     var changed = false;
     for (options, 0..) |label, i| {
         ui.key(c, label);
         const on = selected.* == i;
-        const seg = ui.div(c).row().grow().w(0).h(28).itemsCenter().justifyCenter().rounded(7).control();
+        const seg = ui.div(c).row().grow().w(0).h(28).itemsCenter().justifyCenter().rounded(scale.round.control - 3).control();
         defer seg.end();
         _ = if (!on) seg.hover(k.hover) else if (k.dark) seg.bg(k.text.alpha(0.14)) else seg.bg(k.page).border(k.text.alpha(0.25)).shadowSm();
         if (press(c, seg, .{ .role = .radio_button, .label = label, .selected = on }) and !on) {
             selected.* = i;
             changed = true;
         }
-        ui.text(c, label, .{ .size = 12.5, .weight = if (on) .semibold else .regular, .color = if (on) k.text else k.secondary });
+        ui.text(c, label, .{ .size = scale.text.body, .weight = if (on) .semibold else .regular, .color = if (on) k.text else k.secondary });
     }
     return changed;
 }

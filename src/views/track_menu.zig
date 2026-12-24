@@ -73,7 +73,7 @@ const Look = struct {
 
 fn row(c: *ui.Context, k: zeno_ui.Colors, look: Look) bool {
     ui.key(c, look.key);
-    var r = ui.div(c).row().wFull().h(row_height).px(8).gap(8).itemsCenter().rounded(8).hover(k.hover).control();
+    var r = ui.div(c).row().wFull().h(row_height).px(8).gap(8).itemsCenter().rounded(zeno_ui.round.control).hover(k.hover).control();
     if (look.whole.len > 0) r = zeno_ui.tooltip.showWhole(r, k, look.whole);
     defer r.end();
     const on = look.selected orelse false;
@@ -82,9 +82,9 @@ fn row(c: *ui.Context, k: zeno_ui.Colors, look: Look) bool {
         defer mark.end();
         if (on) zeno_ui.icon.draw(c, .check, 15, k.accent);
     }
-    ui.text(c, look.label, .{ .size = 13, .weight = if (on) .semibold else .regular, .color = k.text, .truncate = if (look.short) .none else .ellipsis });
+    ui.text(c, look.label, .{ .size = zeno_ui.text_size.body, .weight = if (on) .semibold else .regular, .color = k.text, .truncate = if (look.short) .none else .ellipsis });
     ui.spacer(c);
-    if (look.detail.len > 0) ui.text(c, look.detail, .{ .size = 12, .color = k.secondary, .truncate = .ellipsis });
+    if (look.detail.len > 0) ui.text(c, look.detail, .{ .size = zeno_ui.text_size.small, .color = k.secondary, .truncate = .ellipsis });
     return zeno_ui.controls.press(c, r, .{
         .role = if (look.selected == null) .button else .radio_button,
         .label = look.label,

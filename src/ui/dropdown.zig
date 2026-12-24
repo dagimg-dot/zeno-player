@@ -2,6 +2,7 @@ const std = @import("std");
 const nanoui = @import("nanoui");
 const controls = @import("controls.zig");
 const icon = @import("icon.zig");
+const scale = @import("scale.zig");
 const theme = @import("theme.zig");
 
 const ui = nanoui.ui;
@@ -24,8 +25,8 @@ pub fn draw(c: *ui.Context, k: theme.Colors, label: []const u8, options: []const
     state.frame = c.frame;
 
     ui.key(c, "button");
-    const b = ui.div(c).row().size(width, 30).pl(13).pr(7).gap(6).itemsCenter().rounded(8).bg(k.stripe).border(k.separator).hover(k.hover).control();
-    ui.text(c, options[selected.*], .{ .size = 12.5, .color = k.text, .truncate = .ellipsis });
+    const b = ui.div(c).row().size(width, 30).pl(13).pr(7).gap(6).itemsCenter().rounded(scale.round.control).bg(k.stripe).border(k.separator).hover(k.hover).control();
+    ui.text(c, options[selected.*], .{ .size = scale.text.body, .color = k.text, .truncate = .ellipsis });
     ui.spacer(c);
     icon.draw(c, .choose, 15, k.secondary);
     const pressed = controls.press(c, b, .{ .role = .menu_button, .label = label, .value = options[selected.*] });
@@ -48,11 +49,11 @@ pub fn draw(c: *ui.Context, k: theme.Colors, label: []const u8, options: []const
     }
     for (options, 0..) |name, i| {
         ui.key(c, name);
-        const row = ui.div(c).row().wFull().h(30).px(8).gap(8).itemsCenter().rounded(7).control();
+        const row = ui.div(c).row().wFull().h(30).px(8).gap(8).itemsCenter().rounded(scale.round.control).control();
         defer row.end();
         if (row.hovered() and !c.keyboard_modality) state.at = i;
         if (state.at == i) _ = row.bg(k.hover);
-        ui.text(c, name, .{ .size = 12.5, .color = k.text, .truncate = .ellipsis });
+        ui.text(c, name, .{ .size = scale.text.body, .color = k.text, .truncate = .ellipsis });
         ui.spacer(c);
         if (selected.* == i) icon.draw(c, .check, 14, k.accent);
         ui.access.describe(c, row.index, .{ .role = .radio_button, .label = name, .selected = selected.* == i });

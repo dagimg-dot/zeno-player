@@ -1,5 +1,6 @@
 const std = @import("std");
 const nanoui = @import("nanoui");
+const scale = @import("scale.zig");
 const theme = @import("theme.zig");
 
 const ui = nanoui.ui;
@@ -31,7 +32,7 @@ pub const Options = struct {
 /// Draws the track in a box `width` wide and `height` tall, filled to `value`.
 pub fn draw(c: *ui.Context, k: theme.Colors, width: ui.Length, height: f32, value: f32, opts: Options, desc: ui.access.Describe) Slider {
     const inset: f32 = if (opts.focusable) 7 else 0;
-    const box = ui.div(c).row().h(height).px(inset).itemsCenter().rounded(8).control();
+    const box = ui.div(c).row().h(height).px(inset).itemsCenter().rounded(scale.round.control).control();
     defer box.end();
     c.node(box.index).style.width = width;
     const it = c.interact(box.index, .{ .focusable = opts.focusable });

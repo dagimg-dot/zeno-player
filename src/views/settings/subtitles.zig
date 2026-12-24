@@ -67,7 +67,7 @@ fn delay(p: Page, g: *Group) void {
     {
         const value = ui.div(p.c).row().w(56).justifyCenter();
         defer value.end();
-        ui.text(p.c, p.c.print("{d:.1} s", .{p.s.player.subtitleDelay()}), .{ .size = 12.5, .color = p.k.secondary, .tabular = true });
+        ui.text(p.c, p.c.print("{d:.1} s", .{p.s.player.subtitleDelay()}), .{ .size = zeno_ui.text_size.small, .color = p.k.secondary, .tabular = true });
     }
     command_button.draw(p.c, p.s, p.k, .subtitles_later, .{ .icon = .add, .size = 28, .icon_size = 15 });
 }

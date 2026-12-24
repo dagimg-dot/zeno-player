@@ -1,4 +1,5 @@
 const nanoui = @import("nanoui");
+const scale = @import("scale.zig");
 const theme = @import("theme.zig");
 
 const ui = nanoui.ui;
@@ -13,7 +14,7 @@ pub fn show(c: *ui.Context, d: ui.Div, k: theme.Colors, label: []const u8, key: 
         .background = k.panel.mix(k.text, 0.04),
         .border = k.border,
         .padding = .xy(10, 7),
-        .radius = 8,
+        .radius = scale.round.control,
         .max_width = 360,
         .themed = false,
     });
@@ -25,23 +26,23 @@ pub fn showWhole(d: ui.Div, k: theme.Colors, text: []const u8) ui.Div {
         .background = k.panel.mix(k.text, 0.04),
         .border = k.border,
         .padding = .xy(10, 7),
-        .radius = 8,
+        .radius = scale.round.control,
         .max_width = 340,
         .themed = false,
-        .text = .{ .size = 12.5, .color = k.text, .wrap = true },
+        .text = .{ .size = scale.text.body, .color = k.text, .wrap = true },
     });
 }
 
 fn draw(tip: *const Tip, c: *ui.Context) void {
     const row = ui.div(c).row().gap(12).itemsCenter();
     defer row.end();
-    ui.text(c, tip.label, .{ .size = 12.5, .weight = .medium, .color = tip.k.text });
+    ui.text(c, tip.label, .{ .size = scale.text.body, .weight = .medium, .color = tip.k.text });
     if (tip.key.len > 0) keycap(c, tip.k, tip.key);
 }
 
 pub fn keycap(c: *ui.Context, k: theme.Colors, label: []const u8) void {
-    const cap = ui.div(c).row().h(20).minW(20).px(6).itemsCenter().justifyCenter().rounded(5)
+    const cap = ui.div(c).row().h(20).minW(20).px(6).itemsCenter().justifyCenter().rounded(scale.round.small)
         .bg(k.stripe).border(k.border).shadow(.{ .color = k.border, .blur = 0, .y = 1 });
     defer cap.end();
-    ui.text(c, label, .{ .size = 12, .weight = .semibold, .color = k.text });
+    ui.text(c, label, .{ .size = scale.text.small, .weight = .semibold, .color = k.text });
 }

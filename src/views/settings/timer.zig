@@ -39,7 +39,7 @@ fn plan(p: Page) void {
 
 fn progress(p: Page, running: Timer) void {
     const t = &p.s.timer;
-    ui.text(p.c, p.c.print("{f}", .{running}), .{ .size = 17, .weight = .medium, .tabular = true, .color = p.k.text });
+    ui.text(p.c, p.c.print("{f}", .{running}), .{ .size = zeno_ui.text_size.title, .weight = .medium, .tabular = true, .color = p.k.text });
     obstacle(p);
 
     const row = ui.div(p.c).row().wFull().gap(8);
@@ -53,5 +53,5 @@ fn obstacle(p: Page) void {
     var buf: [160]u8 = undefined;
     const why = p.s.timer.obstacle(&buf) orelse return;
     p.c.frameIn(app.Timer.fresh);
-    ui.text(p.c, p.c.print("The computer can't do that now. {s}", .{why}), .{ .size = 13, .color = p.k.secondary, .wrap = true });
+    ui.text(p.c, p.c.print("The computer can't do that now. {s}", .{why}), .{ .size = zeno_ui.text_size.body, .color = p.k.secondary, .wrap = true });
 }

@@ -86,9 +86,9 @@ fn noVideo(c: *ui.Context, k: zeno_ui.Colors, stage: ui.Div, trouble: Trouble) v
         .desktop => .{ "Zeno can't show video on this desktop", "It lacks linux-dmabuf 3, viewporter or subsurfaces." },
         .graphics => .{ "Zeno can't show video with this graphics card", "It needs a driver with OpenGL 3.3 and GBM." },
     };
-    ui.text(c, title, .{ .size = 17, .weight = .medium, .color = k.text, .truncate = .ellipsis });
-    if (why.len > 0) ui.text(c, why, .{ .size = 13, .color = k.secondary, .truncate = .ellipsis });
-    ui.text(c, "The sound still plays.", .{ .size = 13, .color = k.secondary });
+    ui.text(c, title, .{ .size = zeno_ui.text_size.title, .weight = .medium, .color = k.text, .truncate = .ellipsis });
+    if (why.len > 0) ui.text(c, why, .{ .size = zeno_ui.text_size.body, .color = k.secondary, .truncate = .ellipsis });
+    ui.text(c, "The sound still plays.", .{ .size = zeno_ui.text_size.body, .color = k.secondary });
 }
 
 fn welcome(c: *ui.Context, s: *State, k: zeno_ui.Colors, stage: ui.Div, seconds: f32) void {
@@ -98,14 +98,14 @@ fn welcome(c: *ui.Context, s: *State, k: zeno_ui.Colors, stage: ui.Div, seconds:
     const last = s.queue.playlist.current != null;
     if (c.size.h >= logo_height) logo.opening(c, logo_side, seconds);
     if (last)
-        ui.text(c, s.queue.title(), .{ .size = 17, .weight = .medium, .color = k.text, .truncate = .ellipsis })
+        ui.text(c, s.queue.title(), .{ .size = zeno_ui.text_size.title, .weight = .medium, .color = k.text, .truncate = .ellipsis })
     else
-        ui.text(c, hint, .{ .size = 17, .weight = .medium, .color = k.secondary });
+        ui.text(c, hint, .{ .size = zeno_ui.text_size.title, .weight = .medium, .color = k.secondary });
     {
         const row = ui.div(c).row().gap(10);
         defer row.end();
         if (last and controls.button(c, k, "Continue")) s.queue.togglePause();
         if (controls.button(c, k, "Open files")) s.picker.show(.open_files);
     }
-    if (last) ui.text(c, hint, .{ .size = 13, .color = k.secondary });
+    if (last) ui.text(c, hint, .{ .size = zeno_ui.text_size.body, .color = k.secondary });
 }

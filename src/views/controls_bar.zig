@@ -14,7 +14,7 @@ const State = app.State;
 
 const height = 84;
 const margin = 12;
-const radius = 16;
+const radius = zeno_ui.round.large;
 /// How much of the blurred video the bar covers: enough to read by over a
 /// white picture.
 const cover = 0.66;
@@ -89,39 +89,39 @@ fn clock(c: *ui.Context, s: *State, k: zeno_ui.Colors) void {
     var total: [16]u8 = undefined;
     const r = ui.div(c).row().px(8).gap(5).itemsCenter();
     defer r.end();
-    ui.text(c, c.print("{s}", .{core.timecode.write(&now, time, p.duration)}), .{ .size = 13, .weight = .medium, .tabular = true, .color = k.text });
-    ui.text(c, c.print("/ {s}", .{core.timecode.write(&total, p.duration, p.duration)}), .{ .size = 13, .tabular = true, .color = k.secondary });
+    ui.text(c, c.print("{s}", .{core.timecode.write(&now, time, p.duration)}), .{ .size = zeno_ui.text_size.body, .weight = .medium, .tabular = true, .color = k.text });
+    ui.text(c, c.print("/ {s}", .{core.timecode.write(&total, p.duration, p.duration)}), .{ .size = zeno_ui.text_size.body, .tabular = true, .color = k.secondary });
 }
 
 fn speed(c: *ui.Context, s: *State, k: zeno_ui.Colors) void {
     const usual: app.Command = .usual_speed;
     ui.key(c, "speed");
-    var b = ui.div(c).row().h(28).px(8).itemsCenter().rounded(8).hover(k.hover).control();
+    var b = ui.div(c).row().h(28).px(8).itemsCenter().rounded(zeno_ui.round.control).hover(k.hover).control();
     b = zeno_ui.tooltip.show(c, b, k, usual.label(s), usual.key());
     defer b.end();
     const text = c.print("{f}x", .{s.player.speed});
-    ui.text(c, text, .{ .size = 13, .weight = .medium, .tabular = true, .color = k.accent });
+    ui.text(c, text, .{ .size = zeno_ui.text_size.body, .weight = .medium, .tabular = true, .color = k.accent });
     if (zeno_ui.controls.press(c, b, .{ .label = usual.label(s), .value = text })) usual.run(s);
 }
 
 fn timer(c: *ui.Context, s: *State, k: zeno_ui.Colors, running: core.Timer) void {
     const command: app.Command = .timer;
     ui.key(c, "timer");
-    var b = ui.div(c).row().h(34).px(8).gap(6).itemsCenter().rounded(9).hover(k.hover).control();
+    var b = ui.div(c).row().h(34).px(8).gap(6).itemsCenter().rounded(zeno_ui.round.control).hover(k.hover).control();
     b = zeno_ui.tooltip.show(c, b, k, c.print("{f}", .{running}), command.key());
     defer b.end();
     zeno_ui.icon.draw(c, .timer, 19, k.accent);
     var buf: [16]u8 = undefined;
     var left: std.Io.Writer = .fixed(&buf);
     running.writeLeft(&left) catch {}; // It always fits.
-    if (left.end > 0) ui.text(c, c.print("{s}", .{left.buffered()}), .{ .size = 13, .weight = .medium, .tabular = true, .color = k.accent });
+    if (left.end > 0) ui.text(c, c.print("{s}", .{left.buffered()}), .{ .size = zeno_ui.text_size.body, .weight = .medium, .tabular = true, .color = k.accent });
     if (zeno_ui.controls.press(c, b, .{ .label = command.label(s), .value = c.print("{f}", .{running}) })) command.run(s);
 }
 
 fn name(c: *ui.Context, s: *State, k: zeno_ui.Colors, shown: bool) void {
     ui.spacer(c);
     if (!shown) return;
-    ui.text(c, s.queue.title(), .{ .size = 13, .color = k.secondary, .truncate = .ellipsis });
+    ui.text(c, s.queue.title(), .{ .size = zeno_ui.text_size.body, .color = k.secondary, .truncate = .ellipsis });
     ui.spacer(c);
 }
 

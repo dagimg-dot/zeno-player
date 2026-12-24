@@ -5,12 +5,13 @@ const nanoui = @import("nanoui");
 const controls = @import("controls.zig");
 const dropdown = @import("dropdown.zig");
 const slider = @import("slider.zig");
+const scale = @import("scale.zig");
 const theme = @import("theme.zig");
 
 const ui = nanoui.ui;
 
 const side = 16;
-const radius = 12;
+const radius = scale.round.card;
 
 /// A row to point out for a moment.
 pub const Spot = struct {
@@ -71,8 +72,8 @@ pub const Group = struct {
         g.spot.show(d, g.k, name);
         const words = ui.div(c).column().grow().w(0).gap(3);
         defer words.end();
-        oneLine(c, name, .{ .size = 13, .color = g.k.text, .truncate = .ellipsis });
-        if (note.len > 0) oneLine(c, note, .{ .size = 12, .color = g.k.secondary, .truncate = .ellipsis });
+        oneLine(c, name, .{ .size = scale.text.body, .color = g.k.text, .truncate = .ellipsis });
+        if (note.len > 0) oneLine(c, note, .{ .size = scale.text.small, .color = g.k.secondary, .truncate = .ellipsis });
         return d;
     }
 
@@ -107,7 +108,7 @@ pub const Group = struct {
         ui.key(c, "slider");
         const bar = slider.draw(c, g.k, .{ .px = 184 }, 24, (now - from) / length, .{ .origin = origin, .ticks = if (origin > 0) &.{origin} else &.{}, .focusable = true }, .{ .role = .slider, .label = name, .value = text });
         const number = ui.div(c).row().w(41).justifyEnd();
-        ui.text(c, text, .{ .size = 12.5, .color = g.k.secondary, .tabular = true });
+        ui.text(c, text, .{ .size = scale.text.small, .color = g.k.secondary, .tabular = true });
         number.end();
         if (bar.interaction.pressed) if (bar.pointer) |at| {
             value.* = @as(T, @intFromFloat(from + @round(at * length / 5) * 5));
@@ -150,10 +151,10 @@ pub const Group = struct {
         defer d.end();
         // Each has its own caret, and its own way back with Ctrl Z.
         ui.key(g.c, g.c.print("text-{x}", .{@intFromPtr(value)}));
-        return ui.textField(g.c, value, .{ .width = .{ .px = 240 }, .size = 13, .placeholder = placeholder }).changed;
+        return ui.textField(g.c, value, .{ .width = .{ .px = 240 }, .size = scale.text.body, .placeholder = placeholder }).changed;
     }
 };
 
 pub fn heading(c: *ui.Context, k: theme.Colors, title: []const u8) void {
-    ui.text(c, title, .{ .size = 12.5, .weight = .semibold, .color = k.secondary });
+    ui.text(c, title, .{ .size = scale.text.body, .weight = .semibold, .color = k.secondary });
 }

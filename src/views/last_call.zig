@@ -22,13 +22,13 @@ pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, stage: ui.Rect) void {
     const w = @min(width, @max(0, stage.w - 2 * margin));
     ui.key(c, "last call");
     const card = ui.div(c).fixed().offset((stage.w - w) / 2, stage.y + from_top).w(w).layer(12).column().p(16).gap(14).itemsCenter()
-        .rounded(16).bg(k.panel.alpha(0.96)).border(k.separator).opacity(shown);
+        .rounded(zeno_ui.round.large).bg(k.panel.alpha(0.96)).border(k.separator).opacity(shown);
     defer card.end();
     // The card keeps the pointer: a click beside its buttons isn't the video's.
     _ = card.interaction();
     const words = c.print("{f}", .{timer});
     ui.access.describe(c, card.index, .{ .role = .group, .label = words });
-    ui.text(c, words, .{ .size = 14, .weight = .medium, .tabular = true, .color = k.text });
+    ui.text(c, words, .{ .size = zeno_ui.text_size.title, .weight = .medium, .tabular = true, .color = k.text });
 
     const row = ui.div(c).row().gap(8);
     defer row.end();
