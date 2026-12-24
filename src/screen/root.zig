@@ -1,6 +1,7 @@
 const builtin = @import("builtin");
 
 pub const Blurred = @import("Blurred.zig");
+pub const Dialog = @import("Dialog.zig");
 pub const Screen = @import("Screen.zig");
 pub const Stats = @import("Stats.zig");
 pub const Trouble = @import("Trouble.zig").Trouble;

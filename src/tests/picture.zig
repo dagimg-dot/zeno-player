@@ -3,32 +3,32 @@ const Fixture = @import("Fixture.zig");
 const expect = std.testing.expect;
 const expectEqual = std.testing.expectEqual;
 
-test "the picture panel reaches mpv, and can be reset" {
+test "the picture settings reach mpv, and can be reset" {
     var f: Fixture = undefined;
     try f.init(1180, 760);
     defer f.deinit();
     f.state.queue.open(&.{Fixture.clip}, .replace);
     try f.wait(Fixture.opened);
     f.t.typeText("i");
-    f.t.settle(0.5);
-    try expect(!f.t.hasText("Reset picture"));
-    try f.t.clickText("4:3");
-    try f.t.clickText("90°");
-    try f.t.clickText("Fill the window");
-    // The middle of the zoom's slider, under its name.
-    const zoom = f.t.findText("Zoom").?;
-    f.t.click(840 + 340 / 2, zoom.y + zoom.h + 6 + 11);
-    const contrast = f.t.findText("Contrast").?;
-    f.t.click(1180 - 20, contrast.y + contrast.h + 6 + 11);
-    f.t.settle(0.5);
-    try f.shoot("picture");
+    f.settings.settle(0.5);
+    try expect(!f.settings.hasText("Reset picture"));
+    try f.settings.clickText("4:3");
+    try f.settings.clickText("90°");
+    try f.settings.clickText("Fill the window");
+    // The sliders are 173 to 678 across, under their names.
+    const zoom = f.settings.findText("Zoom").?;
+    f.settings.click((173 + 678) / 2, zoom.y + zoom.h + 6 + 11);
+    const contrast = f.settings.findText("Contrast").?;
+    f.settings.click(676, contrast.y + contrast.h + 6 + 11);
+    f.settings.settle(0.5);
+    try f.shootSettings("picture-changed");
     try f.expectOption("video-aspect-override", "1.333333");
     try f.expectOption("video-rotate", "90");
     try f.expectOption("panscan", "1.000000");
     try f.expectOption("video-zoom", "1.000000");
     try f.expectOption("contrast", "100.000000");
 
-    try f.t.clickText("Reset picture");
+    try f.settings.clickText("Reset picture");
     try expectEqual(@import("zeno-core").Adjustments.default, f.state.playback.adjustments);
     try f.expectOption("video-rotate", "0");
     try f.expectOption("video-zoom", "0.000000");

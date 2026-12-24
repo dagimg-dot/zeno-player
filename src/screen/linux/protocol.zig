@@ -30,6 +30,10 @@ pub const wl_surface = struct {
     pub const damage_buffer = 9;
 };
 
+pub const xdg_toplevel = struct {
+    pub const set_parent = 1;
+};
+
 pub const wl_subcompositor = struct {
     pub const get_subsurface = 1;
 };

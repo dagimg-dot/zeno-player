@@ -19,7 +19,7 @@ pub fn deinit(n: *Notices) void {
 
 pub fn say(n: *Notices, comptime fmt: []const u8, args: anytype) void {
     n.message.set(fmt, args);
-    n.screen.redraw();
+    n.screen.redrawAll();
 }
 
 pub fn warn(n: *Notices, title: []const u8, detail: []const u8) void {

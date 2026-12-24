@@ -22,12 +22,9 @@ pub fn draw(c: *nanoui.ui.Context, s: *State) void {
         .add_subtitles,
         null,
         .playlist,
-        .subtitle_settings,
-        .picture_settings,
-        .themes,
+        .settings,
         .full_screen,
         .lock,
-        .shortcuts,
         null,
         .quit,
     };

@@ -3,17 +3,12 @@ const core = @import("zeno-core");
 const nanoui = @import("nanoui");
 const zeno_ui = @import("zeno-ui");
 const State = @import("zeno-app").State;
-const panel = @import("panel.zig");
 
 const ui = nanoui.ui;
 const fields = zeno_ui.fields;
 const Adjustments = core.Adjustments;
 
 pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors) void {
-    panel.header(c, s, k, "Picture");
-    const rows = panel.beginFields(c);
-    defer rows.end();
-
     var a = s.playback.adjustments;
     fields.choice(c, k, "Shape", Adjustments.Shape, &a.shape, &.{ "Own", "16:9", "4:3", "2.39:1" });
     fields.choice(c, k, "Turn", Adjustments.Turn, &a.turn, &.{ "0°", "90°", "180°", "270°" });

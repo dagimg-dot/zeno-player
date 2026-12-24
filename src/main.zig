@@ -7,7 +7,7 @@ const Bench = @import("Bench.zig");
 const Player = @import("zeno-player").Player;
 const Screen = @import("zeno-screen").Screen;
 const State = @import("zeno-app").State;
-const view = @import("zeno-views").window;
+const views = @import("zeno-views");
 
 pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
@@ -29,6 +29,7 @@ pub fn main(init: std.process.Init) !void {
     state.init(init.gpa, init.io, &player, &screen, try system.folders.standard(init.io, arena));
     defer state.deinit();
     state.activity.pinned = args.pin_controls;
+    state.settings_window.view = .init(&state, views.settings_window);
 
     const window = app.newWindow(.{
         .title = "Zeno Player",
@@ -37,7 +38,7 @@ pub fn main(init: std.process.Init) !void {
         .min_width = 320,
         .min_height = 180,
         .theme = zeno_ui.theme.uiTheme(zeno_ui.theme.colors(state.look.theme())),
-        .content = .{ .view = .init(&state, view) },
+        .content = .{ .view = .init(&state, views.window) },
     }) catch |e| switch (@as(anyerror, e)) {
         error.NoDisplay, error.ConnectFailed => {
             std.debug.print("Zeno needs a Wayland desktop, and there is none to open its window on.\n", .{});

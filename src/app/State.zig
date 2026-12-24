@@ -11,6 +11,7 @@ const Overlay = @import("Overlay.zig");
 const Picker = @import("Picker.zig");
 const Playback = @import("Playback.zig");
 const Queue = @import("Queue.zig");
+const SettingsWindow = @import("SettingsWindow.zig");
 const Tracks = @import("Tracks.zig");
 const desktop = @import("desktop.zig");
 
@@ -33,6 +34,7 @@ playback: Playback,
 queue: Queue,
 picker: Picker,
 overlay: Overlay,
+settings_window: SettingsWindow,
 script_fonts: ScriptFonts,
 /// Null until `listen`, and where the desktop has no such thing.
 remote: ?*system.Remote,
@@ -45,7 +47,7 @@ pub fn init(s: *State, gpa: std.mem.Allocator, io: std.Io, player: *Player, scre
     s.screen = screen;
     s.notices = .init(gpa, screen);
     s.memory = .init(gpa, io, &s.notices, folders);
-    s.look = .init(gpa, &s.memory);
+    s.look = .init(gpa, screen, &s.memory);
     s.activity = .{ .io = io };
     s.tracks = .{ .gpa = gpa, .player = player, .notices = &s.notices, .memory = &s.memory };
     s.playback = .{
@@ -70,6 +72,7 @@ pub fn init(s: *State, gpa: std.mem.Allocator, io: std.Io, player: *Player, scre
     };
     s.picker = .{ .gpa = gpa, .notices = &s.notices, .tracks = &s.tracks, .queue = &s.queue };
     s.overlay = .{};
+    s.settings_window = .{ .screen = screen, .notices = &s.notices };
     s.script_fonts = .init(gpa);
     s.remote = null;
     s.frames = 0;

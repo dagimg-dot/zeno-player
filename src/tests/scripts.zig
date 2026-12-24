@@ -23,7 +23,7 @@ test "names in Amharic are drawn in letters, not boxes" {
     try f.init(1180, 700);
     defer f.deinit();
     try f.state.queue.playlist.append(&names);
-    f.state.overlay.togglePanel(.playlist);
+    f.state.overlay.togglePlaylist();
     f.t.frame();
     try f.wait(fontsKnown);
     try f.shoot("amharic");
@@ -46,7 +46,7 @@ test "a name waits blank for its font, and never holds the window up" {
     try f.state.queue.playlist.append(&names);
     // Characters no font has would be searched for the longest.
     try f.state.queue.playlist.append(&.{ "/v/\u{10ffff}\u{e123}\u{e124}\u{e125}.mkv", "/v/bad \xff\xfe name.mkv" });
-    f.state.overlay.togglePanel(.playlist);
+    f.state.overlay.togglePlaylist();
     const at = Fixture.now();
     f.t.frame();
     const first = Fixture.now() - at;

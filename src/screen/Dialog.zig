@@ -1,0 +1,68 @@
+const core = @import("zeno-core");
+const nanoui = @import("nanoui");
+const onMain = @import("main_thread.zig").onMain;
+
+/// A second window that belongs to the player's.
+const Dialog = @This();
+
+pub const Options = struct {
+    title: []const u8,
+    width: f64,
+    height: f64,
+    min_width: f64,
+    min_height: f64,
+    view: nanoui.ui.View,
+    /// Called when it closes, whoever closed it.
+    closed: core.Callback,
+};
+
+window: ?*nanoui.Window = null,
+/// Asked to close, and about to.
+closing: bool = false,
+closed: core.Callback = undefined,
+
+/// The window it made; null when the one about to close stays instead. `d`
+/// must stay where it is until it has closed.
+pub fn open(d: *Dialog, parent: *nanoui.Window, options: Options) !?*nanoui.Window {
+    d.closing = false;
+    if (d.window) |window| {
+        window.redraw();
+        return null;
+    }
+    const window = try parent.app.newWindow(.{
+        .title = options.title,
+        .width = options.width,
+        .height = options.height,
+        .min_width = options.min_width,
+        .min_height = options.min_height,
+        .on_close = .{ .ctx = d, .func = onClose },
+        .content = .{ .view = options.view },
+    });
+    d.closed = options.closed;
+    d.window = window;
+    return window;
+}
+
+/// A little later: it is often the window's own frame that asks, which would
+/// go on drawing a window that is gone.
+pub fn close(d: *Dialog) void {
+    if (d.window == null or d.closing) return;
+    d.closing = true;
+    onMain(d, finishClosing).run();
+}
+
+fn finishClosing(d: *Dialog) void {
+    if (!d.closing) return;
+    if (d.window) |window| window.close();
+}
+
+pub fn redraw(d: *Dialog) void {
+    if (d.window) |window| window.redraw();
+}
+
+fn onClose(ctx: *anyopaque, _: *nanoui.Window) void {
+    const d: *Dialog = @ptrCast(@alignCast(ctx));
+    d.window = null;
+    d.closing = false;
+    d.closed.run();
+}

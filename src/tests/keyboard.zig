@@ -72,20 +72,6 @@ test "< and > change the speed" {
     try expectEqual(11, f.player.speed.tenths);
 }
 
-test "? shows every key, and puts them away again" {
-    var f: Fixture = undefined;
-    try f.init(1180, 700);
-    defer f.deinit();
-    f.typeShifted("?");
-    f.t.settle(1);
-    try std.testing.expect(f.t.containsText("Keyboard shortcuts"));
-    try std.testing.expect(f.t.containsText("Shift L"));
-    try f.shoot("shortcuts");
-    f.typeShifted("?");
-    f.t.settle(1);
-    try std.testing.expect(!f.t.containsText("Keyboard shortcuts"));
-}
-
 test "the README names every key" {
     const a = std.testing.allocator;
     const readme = try std.Io.Dir.cwd().readFileAlloc(std.testing.io, "README.md", a, .limited(1 << 20));

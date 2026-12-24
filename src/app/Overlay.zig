@@ -3,11 +3,7 @@ const nanoui = @import("nanoui");
 
 const Overlay = @This();
 
-pub const Panel = enum { playlist, subtitles, picture, themes, shortcuts };
-
-panel: ?Panel = null,
-/// Still shown while it slides away.
-last_panel: Panel = .playlist,
+playlist: bool = false,
 track_menu: ?core.Track.Kind = null,
 context_menu: bool = false,
 context_at: nanoui.ui.Rect = .{ .x = 0, .y = 0, .w = 0, .h = 0 },
@@ -19,13 +15,8 @@ closing: bool = false,
 /// Nothing but unlocking works, so that no stray key or click disturbs a film.
 locked: bool = false,
 
-pub fn togglePanel(o: *Overlay, panel: Panel) void {
-    if (o.panel == panel) o.panel = null else o.openPanel(panel);
-}
-
-pub fn openPanel(o: *Overlay, panel: Panel) void {
-    o.panel = panel;
-    o.last_panel = panel;
+pub fn togglePlaylist(o: *Overlay) void {
+    o.playlist = !o.playlist;
     o.find_playing = true;
 }
 
@@ -40,7 +31,7 @@ pub fn openContextMenu(o: *Overlay, at: nanoui.ui.Point) void {
 }
 
 pub fn lock(o: *Overlay) void {
-    o.panel = null;
+    o.playlist = false;
     o.track_menu = null;
     o.context_menu = false;
     o.seeking = null;

@@ -2,7 +2,6 @@ const core = @import("zeno-core");
 const nanoui = @import("nanoui");
 const zeno_ui = @import("zeno-ui");
 const State = @import("zeno-app").State;
-const panel = @import("panel.zig");
 
 const ui = nanoui.ui;
 const controls = zeno_ui.controls;
@@ -15,10 +14,7 @@ pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, box: ui.Div) void {
     drop_zone.hint(c, k, box, "Add to playlist");
     const count = s.queue.playlist.paths.items.len;
 
-    const header = panel.beginHeader(c, k, "Playlist");
-    if (panel.button(c, k, .{ .icon = .add, .label = "Add files" })) s.picker.show(.add_files);
-    if (panel.button(c, k, .{ .icon = .save, .label = "Save playlist", .disabled = count == 0 })) s.picker.show(.save_playlist);
-    panel.endHeader(c, s, k, header);
+    header(c, s, k, count);
     if (count == 0) return empty(c, k);
 
     var remove: ?usize = null;
@@ -32,6 +28,20 @@ pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, box: ui.Div) void {
         s.queue.remove(i);
         c.changed = true;
     }
+}
+
+fn header(c: *ui.Context, s: *State, k: zeno_ui.Colors, count: usize) void {
+    const row = ui.div(c).row().wFull().h(56).pl(18).pr(10).gap(2).itemsCenter();
+    defer row.end();
+    ui.text(c, "Playlist", .{ .size = 16, .weight = .semibold, .color = k.text });
+    ui.spacer(c);
+    if (button(c, k, .add, "Add files", false)) s.picker.show(.add_files);
+    if (button(c, k, .save, "Save playlist", count == 0)) s.picker.show(.save_playlist);
+    if (button(c, k, .close, "Close", false)) s.overlay.playlist = false;
+}
+
+fn button(c: *ui.Context, k: zeno_ui.Colors, icon: zeno_ui.icon.Name, label: []const u8, disabled: bool) bool {
+    return controls.iconButton(c, k, .{ .icon = icon, .label = label, .disabled = disabled, .size = 32, .icon_size = 18 });
 }
 
 /// How far to scroll the list, whose id is next, for the playing file to be

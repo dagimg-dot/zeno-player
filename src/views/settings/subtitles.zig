@@ -3,8 +3,7 @@ const core = @import("zeno-core");
 const nanoui = @import("nanoui");
 const zeno_ui = @import("zeno-ui");
 const State = @import("zeno-app").State;
-const command_button = @import("command_button.zig");
-const panel = @import("panel.zig");
+const command_button = @import("../command_button.zig");
 
 const ui = nanoui.ui;
 const controls = zeno_ui.controls;
@@ -12,10 +11,6 @@ const fields = zeno_ui.fields;
 const Style = core.SubtitleStyle;
 
 pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors) void {
-    panel.header(c, s, k, "Subtitles");
-    const rows = panel.beginFields(c);
-    defer rows.end();
-
     const now = s.memory.settings.subtitles;
     var style = now;
     fields.range(c, k, "Size", &style.size, Style.min_size, Style.max_size, "%");

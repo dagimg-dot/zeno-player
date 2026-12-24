@@ -20,7 +20,7 @@ test "videos dropped on the window play sorted, and the panel lists them" {
     try expectEqual(0, f.state.queue.playlist.current.?);
     try std.testing.expectEqualStrings("Show E1", f.state.queue.title());
 
-    f.state.overlay.togglePanel(.playlist);
+    f.state.overlay.togglePlaylist();
     f.t.settle(0.5);
     try f.shoot("playlist");
     const first = f.t.findText("Show E2").?;
@@ -41,7 +41,7 @@ test "a long name is cut to fit the controls and the panel" {
     defer f.deinit();
     f.state.queue.openLinks(links, .replace);
     try f.wait(Fixture.opened);
-    f.state.overlay.togglePanel(.playlist);
+    f.state.overlay.togglePlaylist();
     f.t.settle(0.5);
     try f.shoot("long-name");
     var seen: usize = 0;
@@ -68,7 +68,7 @@ test "a drop on the panel adds to the playlist and doesn't disturb what plays" {
     defer f.deinit();
     f.state.queue.openLinks(try folder.links(&.{"a.mkv"}), .replace);
     try f.wait(Fixture.opened);
-    f.state.overlay.togglePanel(.playlist);
+    f.state.overlay.togglePlaylist();
     f.t.settle(0.5);
     f.t.drop(1000, 300, added[0..1], "");
     try expectEqual(2, f.state.queue.playlist.paths.items.len);
@@ -125,7 +125,7 @@ test "a file taken out of the playlist is gone from the panel" {
     defer f.deinit();
     f.state.queue.openLinks(links, .replace);
     try f.wait(Fixture.opened);
-    f.state.overlay.togglePanel(.playlist);
+    f.state.overlay.togglePlaylist();
     f.t.settle(0.5);
     const row = f.t.findText("b").?;
     f.t.moveTo(1140, row.y + row.h / 2);
@@ -149,7 +149,7 @@ test "one video opened brings its folder, and the panel shows where it is" {
     try expectEqual(40, f.state.queue.playlist.paths.items.len);
     try std.testing.expectEqualStrings("E30", f.state.queue.title());
 
-    f.state.overlay.togglePanel(.playlist);
+    f.state.overlay.togglePlaylist();
     f.t.settle(0.5);
     try f.shoot("folder");
     const row = f.t.findText("E31").?;
@@ -185,7 +185,7 @@ test "a file taken out while it plays is followed by the one after it" {
     f.state.queue.openLinks(links, .replace);
     f.state.queue.play(1);
     try f.wait(Fixture.opened);
-    f.state.overlay.togglePanel(.playlist);
+    f.state.overlay.togglePlaylist();
     f.t.settle(0.5);
     const row = inPanel(&f, "b").?;
     f.t.moveTo(1140, row.y + row.h / 2);

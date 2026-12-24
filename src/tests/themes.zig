@@ -3,26 +3,29 @@ const Fixture = @import("Fixture.zig");
 const theme = @import("zeno-ui").theme;
 const expect = std.testing.expect;
 
-test "choosing a theme recolours the window" {
+test "choosing a theme recolours both windows" {
     var f: Fixture = undefined;
     try f.init(1180, 700);
     defer f.deinit();
     try f.shoot("welcome");
-    f.state.overlay.togglePanel(.themes);
-    f.t.settle(0.5);
-    try f.t.clickText("Dracula");
+    f.state.settings_window.show(.themes);
+    f.settings.settle(0.5);
+    try f.settings.clickText("Dracula");
+    f.settings.settle(0.3);
     f.t.settle(0.3);
     try std.testing.expectEqualStrings("dracula", f.state.memory.settings.dark_theme.slice());
     const want = theme.colors(f.state.look.themes.find("dracula").?).text;
     try std.testing.expectEqual(want, f.t.ctx.theme.text);
-    try f.shoot("themes");
+    try std.testing.expectEqual(want, f.settings.ctx.theme.text);
+    try f.shootSettings("themes");
 
-    try f.t.clickText("Light");
+    try f.settings.clickText("Light");
+    f.settings.settle(0.3);
     f.t.settle(0.3);
     try expect(!f.t.ctx.theme.dark);
-    try expect(!f.t.hasText("Dracula") and f.t.hasText("Graphite Light"));
+    try expect(!f.settings.hasText("Dracula") and f.settings.hasText("Graphite Light"));
     try std.testing.expectEqualStrings("dracula", f.state.memory.settings.dark_theme.slice());
-    try f.shoot("themes-light");
+    try f.shootSettings("themes-light");
 }
 
 test "every size of window keeps its controls inside it" {

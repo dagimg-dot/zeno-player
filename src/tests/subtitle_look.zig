@@ -9,22 +9,22 @@ test "choices in the subtitle settings reach mpv, and can be reset" {
     defer f.deinit();
     f.state.queue.open(&.{Fixture.clip}, .replace);
     try f.wait(Fixture.opened);
-    f.state.overlay.togglePanel(.subtitles);
-    f.t.settle(0.5);
-    try expect(!f.t.hasText("Reset look"));
+    f.state.settings_window.show(.subtitles);
+    f.settings.settle(0.5);
+    try expect(!f.settings.hasText("Reset look"));
 
-    try f.t.clickText("Serif");
-    try f.t.clickText("Box");
-    try f.t.clickText("Bold");
-    try f.t.clickText("Restyle ASS subtitles");
-    f.t.settle(0.5);
-    try f.shoot("subtitle-settings");
+    try f.settings.clickText("Serif");
+    try f.settings.clickText("Box");
+    try f.settings.clickText("Bold");
+    try f.settings.clickText("Restyle ASS subtitles");
+    f.settings.settle(0.5);
+    try f.shootSettings("subtitle-settings");
     try f.expectOption("sub-font", "serif");
     try f.expectOption("sub-border-style", "background-box");
     try f.expectOption("sub-bold", "yes");
     try f.expectOption("sub-ass-override", "force");
 
-    try f.t.clickText("Reset look");
+    try f.settings.clickText("Reset look");
     try f.expectOption("sub-font", "sans-serif");
     try f.expectOption("sub-ass-override", "scale");
 }

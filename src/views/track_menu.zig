@@ -50,7 +50,7 @@ pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, kind: core.Track.Kind,
             s.overlay.track_menu = null;
         }
         if (row(c, k, .{ .key = "settings", .label = "Subtitle settings" })) {
-            s.overlay.openPanel(.subtitles);
+            s.settings_window.show(.subtitles);
             s.overlay.track_menu = null;
         }
     }

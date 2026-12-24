@@ -9,6 +9,7 @@ const KeepAwake = @import("KeepAwake.zig");
 const Layer = @import("Layer.zig");
 const Pointer = @import("Pointer.zig");
 const RenderNodes = @import("RenderNodes.zig");
+const protocol = @import("protocol.zig");
 const Renderer = @import("Renderer.zig");
 const Stats = @import("../Stats.zig");
 const Trouble = @import("../Trouble.zig").Trouble;
@@ -17,6 +18,7 @@ const onMain = @import("../main_thread.zig").onMain;
 const Backend = @This();
 
 globals: Globals,
+window: *nanoui.Window,
 /// Set when there is no video: then `layer` and `renderer` are not to be used.
 trouble: ?Trouble,
 layer: Layer,
@@ -26,6 +28,7 @@ drops: Drops,
 keep_awake: KeepAwake,
 
 pub fn init(b: *Backend, gpa: std.mem.Allocator, io: std.Io, window: *nanoui.Window, client: mpv.Client) !void {
+    b.window = window;
     try b.globals.init(window.app);
     b.trouble = b.startVideo(io, window, client);
     errdefer if (b.trouble == null) b.renderer.stop();
@@ -64,6 +67,14 @@ fn renderNodes(b: *const Backend, io: std.Io) RenderNodes {
     var root = std.Io.Dir.openDirAbsolute(io, "/", .{}) catch return .{};
     defer root.close(io);
     return .find(io, root, b.globals.main_device);
+}
+
+/// Makes `window` one that belongs to the player's: desktops keep such a one
+/// above it, and those that tile their windows let it float.
+pub fn adopt(b: *Backend, window: *nanoui.Window) void {
+    const d = b.globals.display;
+    d.request(window.toplevel, protocol.xdg_toplevel.set_parent, &.{.{ .object = b.window.toplevel }});
+    d.flush();
 }
 
 pub fn placeVideo(b: *Backend, width: f32) void {

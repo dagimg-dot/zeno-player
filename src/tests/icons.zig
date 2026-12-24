@@ -3,7 +3,7 @@ const nanoui = @import("nanoui");
 const ui = nanoui.ui;
 const icon = @import("zeno-ui").icon;
 
-const names = [_]icon.Name{ .subtitles, .themes, .playlist, .fullscreen };
+const names = [_]icon.Name{ .subtitles, .settings, .playlist, .fullscreen };
 
 /// Icons in black surroundings, and pictures that come and go beside them.
 const Scene = struct {

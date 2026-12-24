@@ -83,12 +83,13 @@ Settings are saved in `~/.config/zeno-player/settings.toml`, positions and the l
 | `K` | Save the picture on screen |
 | `F` | Full screen |
 | `Shift L` | Lock or unlock the controls: while locked, no other key or click does anything. The pointer brings up a button at the bottom that unlocks them too |
-| `L`, `U`, `I`, `T` | Playlist, subtitle settings, picture, themes |
-| `?` | All of these, in the window |
+| `L` | Playlist |
+| `F5` | Settings, in a window of their own |
+| `U`, `I`, `T`, `?` | Straight to the subtitle settings, the picture, the themes, or this list |
 | `O` | Open files |
 | `Q` | Quit |
 | `Tab` | Move between controls |
-| `Escape` | Close the menu or the panel, or leave full screen |
+| `Escape` | Close the menu, the playlist or the settings, or leave full screen |
 | Media keys | Play, pause, stop, next and previous file, from the desktop too (MPRIS) |
 
 A click on the video plays or pauses, a double click goes full screen, the wheel changes the volume, and a right click opens the menu.

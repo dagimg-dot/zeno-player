@@ -39,22 +39,18 @@ fn seekBarY() f32 {
     return controls_bar.place(.{ .w = 1180, .h = 700 }).y + 10 + 9;
 }
 
-test "a pointer at rest on the seek bar changes nothing, with a menu or a panel open" {
+test "a pointer at rest on the seek bar changes nothing, with a menu or the playlist open" {
     var f: Fixture = undefined;
     try f.init(1180, 700);
     defer f.deinit();
     f.state.queue.open(&.{Fixture.long}, .replace);
     try f.wait(Fixture.playing);
     f.state.queue.togglePause();
-    for (0..4) |open| {
+    for (0..3) |open| {
         f.state.overlay.track_menu = if (open == 1) .subtitle else null;
-        f.state.overlay.panel = switch (open) {
-            2 => .playlist,
-            3 => .themes,
-            else => null,
-        };
+        f.state.overlay.playlist = open == 2;
         f.t.settle(1);
-        const stage: f32 = if (f.state.overlay.panel == null) 1180 else 840;
+        const stage: f32 = if (f.state.overlay.playlist) 840 else 1180;
         const bar = controls_bar.place(.{ .w = stage, .h = 700 });
         f.t.moveTo(bar.x + bar.w * 0.6, bar.y + 10 + 9);
         // Until its picture is there, and the message gone.

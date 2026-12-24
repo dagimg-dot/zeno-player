@@ -3,6 +3,7 @@ const builtin = @import("builtin");
 const mpv = @import("zeno-mpv");
 const nanoui = @import("nanoui");
 const Blurred = @import("Blurred.zig");
+const Dialog = @import("Dialog.zig");
 const Stats = @import("Stats.zig");
 const Trouble = @import("Trouble.zig").Trouble;
 
@@ -17,6 +18,8 @@ const Screen = @This();
 
 window: ?*nanoui.Window = null,
 backend: Backend = undefined,
+/// Above this one, and gone with it.
+dialog: Dialog = .{},
 /// Set by `attach` when it finds that video can't be shown here.
 trouble: ?Trouble = null,
 
@@ -24,6 +27,7 @@ trouble: ?Trouble = null,
 pub fn attach(s: *Screen, gpa: std.mem.Allocator, io: std.Io, window: *nanoui.Window, client: mpv.Client) !void {
     try s.backend.init(gpa, io, window, client);
     s.window = window;
+    window.on_close = .{ .ctx = s, .func = onClose };
     s.trouble = s.backend.trouble;
 }
 
@@ -34,8 +38,28 @@ pub fn detach(s: *Screen) void {
     s.backend.deinit();
 }
 
+fn onClose(ctx: *anyopaque, _: *nanoui.Window) void {
+    const s: *Screen = @ptrCast(@alignCast(ctx));
+    s.dialog.close();
+}
+
 pub fn redraw(s: *Screen) void {
     if (s.window) |window| window.redraw();
+}
+
+/// For what the second window shows too.
+pub fn redrawAll(s: *Screen) void {
+    s.redraw();
+    s.dialog.redraw();
+}
+
+pub fn openDialog(s: *Screen, options: Dialog.Options) !void {
+    const window = s.window orelse return;
+    if (try s.dialog.open(window, options)) |made| s.backend.adopt(made);
+}
+
+pub fn closeDialog(s: *Screen) void {
+    s.dialog.close();
 }
 
 pub fn setTitle(s: *Screen, title: []const u8) void {
@@ -81,7 +105,8 @@ pub fn stats(s: *Screen) Stats {
 
 test "a screen without a window takes everything and does nothing" {
     var s: Screen = .{};
-    s.redraw();
+    s.redrawAll();
+    s.closeDialog();
     s.setTitle("Film");
     s.setFullScreen(true);
     s.placeVideo(100);

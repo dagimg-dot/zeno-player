@@ -3,19 +3,17 @@ const core = @import("zeno-core");
 const nanoui = @import("nanoui");
 const zeno_ui = @import("zeno-ui");
 const State = @import("zeno-app").State;
-const panel = @import("panel.zig");
 
 const ui = nanoui.ui;
 const controls = zeno_ui.controls;
 const theme = zeno_ui.theme;
 const Theme = core.themes.Theme;
 const Appearance = core.settings.Appearance;
-const per_row = 2;
+const card_width = 150;
 
 pub fn draw(c: *ui.Context, s: *State, k: theme.Colors) void {
-    panel.header(c, s, k, "Themes");
     {
-        const row = ui.div(c).row().wFull().px(14).pb(12);
+        const row = ui.div(c).row().wFull();
         defer row.end();
         const modes = [_]Appearance{ .dark, .light, .system };
         var i: usize = std.mem.indexOfScalar(Appearance, &modes, s.memory.settings.appearance).?;
@@ -25,8 +23,9 @@ pub fn draw(c: *ui.Context, s: *State, k: theme.Colors) void {
     const shown = sorted(c, s.look.themes.themes.items, dark);
     const chosen = s.look.themeFor(dark);
     ui.key(c, if (dark) "dark-themes" else "light-themes");
-    const scroll = ui.div(c).column().wFull().grow().h(0).px(14).pb(14).gap(10).scrollY();
-    defer scroll.end();
+    const cards = ui.div(c).column().wFull().gap(10);
+    defer cards.end();
+    const per_row: usize = @intFromFloat(@max(2, (c.size.w - 200) / card_width));
     var start: usize = 0;
     while (start < shown.len) : (start += per_row) {
         ui.key(c, c.print("row-{d}", .{start}));

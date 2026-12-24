@@ -34,6 +34,8 @@ pub fn draw(c: *ui.Context, k: theme.Colors, width: ui.Length, height: f32, valu
     const lively = it.hovered or it.pressed;
     const thickness: f32 = if (lively) 6 else 4;
     const w = if (it.rect) |r| r.w else 0;
+    // How wide it is shows only in the next frame, which nothing else may ask for.
+    if (it.rect == null) c.animationFrame();
     const filled = w * std.math.clamp(value, 0, 1);
     {
         const track = ui.div(c).row().wFull().h(thickness).roundedFull().bg(k.border).clip();

@@ -3,14 +3,16 @@ const core = @import("zeno-core");
 const nanoui = @import("nanoui");
 const system = @import("zeno-system");
 const Memory = @import("Memory.zig");
+const Screen = @import("zeno-screen").Screen;
 
 const Look = @This();
 
+screen: *Screen,
 memory: *Memory,
 themes: core.themes.Library,
 
-pub fn init(gpa: std.mem.Allocator, memory: *Memory) Look {
-    var look: Look = .{ .memory = memory, .themes = .init(gpa) };
+pub fn init(gpa: std.mem.Allocator, screen: *Screen, memory: *Memory) Look {
+    var look: Look = .{ .screen = screen, .memory = memory, .themes = .init(gpa) };
     core.themes.builtin.addAll(&look.themes);
     if (memory.folders) |at| system.settings.addUserThemes(memory.io, at, &look.themes);
     look.themes.resolveAll();
@@ -45,9 +47,11 @@ pub fn choose(look: *Look, theme_chosen: *const core.themes.Theme) void {
     const settings = &look.memory.settings;
     if (theme_chosen.dark) settings.dark_theme.set(theme_chosen.id) else settings.light_theme.set(theme_chosen.id);
     look.memory.saveSettings();
+    look.screen.redrawAll();
 }
 
 pub fn setAppearance(look: *Look, appearance: core.settings.Appearance) void {
     look.memory.settings.appearance = appearance;
     look.memory.saveSettings();
+    look.screen.redrawAll();
 }

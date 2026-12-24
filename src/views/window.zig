@@ -3,6 +3,7 @@ const nanoui = @import("nanoui");
 const zeno_ui = @import("zeno-ui");
 const context_menu = @import("context_menu.zig");
 const controls_bar = @import("controls_bar.zig");
+const frame = @import("frame.zig");
 const keys = @import("keys.zig");
 const message = @import("message.zig");
 const side_panel = @import("side_panel.zig");
@@ -12,21 +13,15 @@ const unlock = @import("unlock.zig");
 const ui = nanoui.ui;
 const State = app.State;
 const motion = zeno_ui.motion;
-const theme = zeno_ui.theme;
 
 pub fn window(s: *State, c: *ui.Context) void {
     s.frames += 1;
     s.queue.finishRemoving();
     if (!s.player.open) s.overlay.locked = false;
-    const k = theme.colors(s.look.theme());
-    c.theme = theme.uiTheme(k);
-    c.theme_chosen = c.theme;
     c.wants_moves = true;
     s.activity.pointer(c.input.mouse);
-    keys.handle(c, s);
-    // The focus shows, and stays, only while the keyboard moves it.
-    c.focus_ring = if (s.overlay.keyboard) .{ .color = k.accent, .width = 2 } else null;
-    if (!s.overlay.keyboard) c.focus = 0;
+    keys.handle(c, s, &s.overlay.keyboard, escape);
+    const k = frame.begin(c, s, s.overlay.keyboard);
 
     const root = ui.div(c).sizeFull();
     defer root.end();
@@ -52,6 +47,13 @@ pub fn window(s: *State, c: *ui.Context) void {
     s.activity.drew(s.player, up);
     app.desktop.tell(s);
     if (s.overlay.closing) c.close_request = true;
+}
+
+fn escape(s: *State) void {
+    if (app.Command.held(s)) return;
+    // A menu closes itself.
+    if (s.overlay.menuOpen()) return;
+    if (s.overlay.playlist) s.overlay.playlist = false else if (s.screen.isFullScreen()) s.screen.setFullScreen(false);
 }
 
 /// Whether the controls show, or while they are locked the button that unlocks

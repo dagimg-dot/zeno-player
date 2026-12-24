@@ -38,6 +38,7 @@ pub const Command = enum {
     full_screen,
     lock,
     playlist,
+    settings,
     subtitle_settings,
     picture_settings,
     themes,
@@ -77,6 +78,7 @@ pub const Command = enum {
             .full_screen => "F",
             .lock => "Shift L",
             .playlist => "L",
+            .settings => "F5",
             .subtitle_settings => "U",
             .picture_settings => "I",
             .themes => "T",
@@ -138,6 +140,7 @@ pub const Command = enum {
             .full_screen => if (s.screen.isFullScreen()) "Leave full screen" else "Full screen",
             .lock => if (s.overlay.locked) "Unlock" else "Lock controls",
             .playlist => "Playlist",
+            .settings => "Settings",
             .subtitle_settings => "Subtitle settings",
             .picture_settings => "Picture",
             .themes => "Themes",
@@ -206,11 +209,12 @@ pub const Command = enum {
             .save_picture => s.playback.savePicture(),
             .full_screen => s.screen.setFullScreen(!s.screen.isFullScreen()),
             .lock => toggleLock(s),
-            .playlist => s.overlay.togglePanel(.playlist),
-            .subtitle_settings => s.overlay.togglePanel(.subtitles),
-            .picture_settings => s.overlay.togglePanel(.picture),
-            .themes => s.overlay.togglePanel(.themes),
-            .shortcuts => s.overlay.togglePanel(.shortcuts),
+            .playlist => s.overlay.togglePlaylist(),
+            .settings => s.settings_window.toggle(s.settings_window.section),
+            .subtitle_settings => s.settings_window.toggle(.subtitles),
+            .picture_settings => s.settings_window.toggle(.picture),
+            .themes => s.settings_window.toggle(.themes),
+            .shortcuts => s.settings_window.toggle(.shortcuts),
             .open_files => s.picker.show(.open_files),
             .add_subtitles => s.picker.show(.add_subtitles),
             .quit => s.overlay.closing = true,
@@ -224,6 +228,7 @@ pub const Command = enum {
             s.notices.say("Unlocked", .{});
         } else if (s.player.open) {
             s.overlay.lock();
+            s.settings_window.close();
             _ = held(s);
         }
     }
@@ -254,6 +259,7 @@ test "a key is known by its character or name, and Shift only where it matters" 
     try expectEqual(.slower, Command.forKey("<", true));
     try expectEqual(.faster, Command.forKey(">", false));
     try expectEqual(.shortcuts, Command.forKey("?", true));
+    try expectEqual(.settings, Command.forKey("f5", false));
     try expectEqual(.subtitles_on_time, Command.forKey("/", false));
     try expectEqual(null, Command.forKey("7", false));
     try expectEqual(null, Command.forKey("escape", false));

@@ -6,7 +6,7 @@ const zeno_ui = @import("zeno-ui");
 const Player = @import("zeno-player").Player;
 const Screen = @import("zeno-screen").Screen;
 const State = @import("zeno-app").State;
-const view = @import("zeno-views").window;
+const views = @import("zeno-views");
 
 /// The app without a window: a real, silent mpv, the real state and views,
 /// and a tester that draws them offscreen.
@@ -22,6 +22,8 @@ player: Player,
 screen: Screen,
 state: State,
 t: nanoui.ui.Tester,
+/// The settings window, drawn whether it is open or not.
+settings: nanoui.ui.Tester,
 /// Takes the video's pictures, when `watch` was called.
 drawing: ?mpv.Drawing,
 
@@ -45,15 +47,14 @@ pub fn initAt(f: *Fixture, width: f32, height: f32, folders: ?system.Folders) !v
     errdefer f.state.deinit();
     // Events are read by `wait`, not by a main loop.
     f.player.listener = f.state.listener();
-    try f.t.init(std.testing.allocator, .init(&f.state, view), .{
-        .width = width,
-        .height = height,
-        .scale = 1.5,
-        .theme = zeno_ui.theme.uiTheme(zeno_ui.theme.colors(f.state.look.themeFor(true))),
-    });
+    const theme = zeno_ui.theme.uiTheme(zeno_ui.theme.colors(f.state.look.themeFor(true)));
+    try f.t.init(std.testing.allocator, .init(&f.state, views.window), .{ .width = width, .height = height, .scale = 1.5, .theme = theme });
+    errdefer f.t.deinit();
+    try f.settings.init(std.testing.allocator, .init(&f.state, views.settings_window), .{ .width = 700, .height = 580, .scale = 1.5, .theme = theme });
 }
 
 pub fn deinit(f: *Fixture) void {
+    f.settings.deinit();
     f.t.deinit();
     f.state.deinit();
     if (f.drawing) |drawing| drawing.deinit();
@@ -119,7 +120,15 @@ pub fn playing(f: *Fixture) bool {
 
 /// Writes what is drawn to `$ZENO_SHOTS/name.png`, when that is set.
 pub fn shoot(f: *Fixture, name: []const u8) !void {
+    return save(&f.t, name);
+}
+
+pub fn shootSettings(f: *Fixture, name: []const u8) !void {
+    return save(&f.settings, name);
+}
+
+fn save(t: *nanoui.ui.Tester, name: []const u8) !void {
     const dir = system.env.get("ZENO_SHOTS") orelse return;
     var buf: [512]u8 = undefined;
-    try f.t.screenshot(try std.fmt.bufPrint(&buf, "{s}/{s}.png", .{ dir, name }));
+    try t.screenshot(try std.fmt.bufPrint(&buf, "{s}/{s}.png", .{ dir, name }));
 }

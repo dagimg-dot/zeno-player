@@ -27,7 +27,7 @@ test "locked, no key, click or wheel changes anything" {
     f.typeShifted("L");
     f.t.settle(1);
     try expect(f.state.overlay.locked);
-    try expectEqual(null, f.state.overlay.panel);
+    try expect(!f.state.overlay.playlist);
 
     const at = f.state.queue.playlist.current;
     const volume = f.state.memory.settings.volume;
@@ -48,7 +48,7 @@ test "locked, no key, click or wheel changes anything" {
     try expect(!f.state.overlay.closing);
     try expect(!f.screen.isFullScreen());
     try expect(!f.state.overlay.menuOpen());
-    try expectEqual(null, f.state.overlay.panel);
+    try expect(!f.state.overlay.playlist);
     try expectEqual(at, f.state.queue.playlist.current);
     try expectEqual(2, f.state.queue.playlist.paths.items.len);
     try expectEqual(volume, f.state.memory.settings.volume);
