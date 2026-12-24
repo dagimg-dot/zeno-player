@@ -8,7 +8,7 @@ const keys = @import("../keys.zig");
 const picture = @import("picture.zig");
 const shortcuts = @import("shortcuts.zig");
 const sidebar = @import("sidebar.zig");
-const sight = @import("sight.zig");
+const sight = @import("../sight.zig");
 const subtitles = @import("subtitles.zig");
 const themes = @import("themes.zig");
 const timer = @import("timer.zig");
@@ -84,6 +84,7 @@ pub fn window(s: *State, c: *ui.Context) void {
         .themes => themes.draw(page),
         .shortcuts => shortcuts.draw(page),
     }
+    sight.follow(c, content.id(), content.index + 1, 24);
     if (bring) if (spot.rect) |rect| sight.bring(c, content.id(), rect, 60);
 }
 

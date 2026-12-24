@@ -2,7 +2,7 @@ const std = @import("std");
 const app = @import("zeno-app");
 const nanoui = @import("nanoui");
 const zeno_ui = @import("zeno-ui");
-const sight = @import("sight.zig");
+const sight = @import("../sight.zig");
 
 const ui = nanoui.ui;
 const Colors = zeno_ui.Colors;

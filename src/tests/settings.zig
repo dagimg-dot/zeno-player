@@ -421,6 +421,24 @@ test "a page is scrolled by its bar without moving the window" {
     f.settings.up();
 }
 
+test "Tab brings what it comes to into sight" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    f.state.settings_window.show(.themes);
+    f.settings.settle(0.5);
+    const height = f.settings.ctx.size.h;
+    var seen: usize = 0;
+    for (0..60) |_| {
+        f.settings.key(.tab);
+        f.settings.settle(0.2);
+        const on = f.settings.ctx.rects.get(f.settings.ctx.focus).?;
+        try expect(on.y >= 0 and on.y + on.h <= height);
+        seen += 1;
+    }
+    try expectEqual(60, seen);
+}
+
 test "Ctrl Z in one command doesn't bring back what was typed in the other" {
     var f: Fixture = undefined;
     try f.init(1180, 700);
