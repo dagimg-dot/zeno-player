@@ -96,10 +96,12 @@ const Finder = struct {
         while (f.left > 0 and f.media.items.len < max_files) {
             f.left -= 1;
             // A folder that can't be read is passed over, not the rest.
-            const entry = (walker.next(f.io) catch continue) orelse return;
+            var entry = (walker.next(f.io) catch continue) orelse return;
             // Among the hidden are the "._" files macOS leaves beside each
             // video, and the folders a drive keeps what was deleted in.
             if (entry.basename[0] == '.') continue;
+            // Some network drives don't say what is a folder.
+            if (entry.kind == .unknown) entry.kind = (entry.dir.statFile(f.io, entry.basename, .{ .follow_symlinks = false }) catch continue).kind;
             if (entry.kind == .directory) {
                 walker.enter(f.io, entry) catch {}; // Passed over too.
                 continue;
@@ -116,9 +118,9 @@ const Finder = struct {
             error.OutOfMemory => |oom| return oom,
             else => return,
         };
+        if (core.m3u.isStream(text)) return f.listed.append(f.a, try f.a.dupe(u8, path));
         try f.listed.appendSlice(f.a, try core.m3u.parse(f.a, text, std.fs.path.dirname(path) orelse "."));
     }
-        if (core.m3u.isStream(text)) return f.listed.append(f.a, try f.a.dupe(u8, path));
 
     fn listFor(f: *Finder, kind: Kind) ?*std.ArrayList([]const u8) {
         return switch (kind) {
@@ -197,10 +199,10 @@ test "a path is made absolute, a link to a file becomes its path, and any other 
     const a = arena.allocator();
     const path = try absolute(testing.io, a, "x/../film.mkv");
     try testing.expect(std.fs.path.isAbsolute(path) and std.mem.endsWith(u8, path, "/film.mkv") and std.mem.indexOf(u8, path, "..") == null);
+    try testing.expectEqualStrings("/v/My Film.mkv", try absolute(testing.io, a, "file:///v/My%20Film.mkv"));
     for ([_][]const u8{ "/v/a.mkv", "https://example.com/a.mkv" }) |same| try testing.expectEqualStrings(same, try absolute(testing.io, a, same));
 }
 
-    try testing.expectEqualStrings("/v/My Film.mkv", try absolute(testing.io, a, "file:///v/My%20Film.mkv"));
 test "a video is found among the others in its folder" {
     var fx: Fixture = try .init(&.{ "E10.mkv", "E2.mp4", "E1.mkv", "E1.srt", "theme.mp3", ".hidden.mkv", "Extras/E3.mkv", "cover.jpg" });
     defer fx.deinit();
@@ -229,8 +231,6 @@ test "a saved playlist opens in its own order" {
     try testing.expectEqualDeep(&[_][]const u8{ "/v/b.mkv", "/v/a.mkv" }, found.media);
 }
 
-test "a file of no known kind plays when it is all there is" {
-    var fx: Fixture = try .init(&.{"recording"});
 test "a list of one video's pieces plays as that video" {
     var fx: Fixture = try .init(&.{});
     defer fx.deinit();
@@ -238,6 +238,8 @@ test "a list of one video's pieces plays as that video" {
     try fx.expect(&.{"film.m3u8"}, (try fx.find(&.{"film.m3u8"})).media);
 }
 
+test "a file of no known kind plays when it is all there is" {
+    var fx: Fixture = try .init(&.{"recording"});
     defer fx.deinit();
     try fx.expect(&.{"recording"}, (try fx.find(&.{"recording"})).media);
 }
