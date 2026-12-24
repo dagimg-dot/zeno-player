@@ -35,7 +35,8 @@ pub fn open(d: *Dialog, parent: *nanoui.Window, options: Options) !?*nanoui.Wind
         .height = options.height,
         .min_width = options.min_width,
         .min_height = options.min_height,
-        .on_close = .{ .ctx = d, .func = onClose },
+        // Its owner is told of both, and calls `gone` for this one.
+        .on_close = parent.on_close,
         .content = .{ .view = options.view },
     });
     d.closed = options.closed;
@@ -60,8 +61,8 @@ pub fn redraw(d: *Dialog) void {
     if (d.window) |window| window.redraw();
 }
 
-fn onClose(ctx: *anyopaque, _: *nanoui.Window) void {
-    const d: *Dialog = @ptrCast(@alignCast(ctx));
+/// Its window has closed.
+pub fn gone(d: *Dialog) void {
     d.window = null;
     d.closing = false;
     d.closed.run();

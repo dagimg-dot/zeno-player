@@ -22,6 +22,10 @@ pub fn adopt(b: *Backend, window: *nanoui.Window) void {
     _ = .{ b, window };
 }
 
+pub fn closing(b: *Backend, window: *nanoui.Window) void {
+    _ = .{ b, window };
+}
+
 /// These draw a title bar to hold it by.
 pub fn move(b: *Backend, window: *nanoui.Window) void {
     _ = .{ b, window };

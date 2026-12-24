@@ -45,9 +45,10 @@ pub fn detach(s: *Screen) void {
     s.backend.deinit();
 }
 
-fn onClose(ctx: *anyopaque, _: *nanoui.Window) void {
+fn onClose(ctx: *anyopaque, window: *nanoui.Window) void {
     const s: *Screen = @ptrCast(@alignCast(ctx));
-    s.dialog.close();
+    s.backend.closing(window);
+    if (window == s.dialog.window) s.dialog.gone() else s.dialog.close();
 }
 
 pub fn redraw(s: *Screen) void {
