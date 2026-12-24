@@ -253,7 +253,7 @@ test "a command of one's own is typed in the settings and run in place of asking
     f.settings.settle(0.3);
     // Letters and keys that are shortcuts elsewhere.
     f.settings.typeText("b q 5");
-    try expect(f.state.settings_window.open and !f.state.overlay.closing);
+    try expect(f.state.settings_window.open and !f.screen.without_window.closed);
     f.settings.settle(0.3);
     try expect(f.settings.hasText("b q 5"));
     try f.shootSettings("timer-command");

@@ -374,7 +374,7 @@ test "where Zeno's window has its own title bar, all that lies over the video st
     const names = [_][]const u8{ "Speed 1.5x", "Playlist" };
     var before: [names.len]f32 = undefined;
     for ([_]f32{ 0, 39 }) |title_bar| {
-        f.screen.title_bar = title_bar;
+        f.screen.without_window.title_bar = title_bar;
         f.state.notices.say("Speed 1.5x", .{});
         f.t.settle(0.5);
         for (names, &before) |name, *y| {

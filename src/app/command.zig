@@ -230,7 +230,7 @@ pub const Command = enum {
             .shortcuts => s.settings_window.toggle(.shortcuts),
             .open_files => s.picker.show(.open_files),
             .add_subtitles => s.picker.show(.add_subtitles),
-            .quit => s.overlay.closing = true,
+            .quit => s.screen.close(),
         }
     }
 

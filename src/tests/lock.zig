@@ -45,7 +45,7 @@ test "locked, no key, click or wheel changes anything" {
     f.t.settle(1);
     try expect(f.player.paused);
     try expect(!f.player.muted);
-    try expect(!f.state.overlay.closing);
+    try expect(!f.screen.without_window.closed);
     try expect(!f.screen.isFullScreen());
     try expect(!f.state.overlay.menuOpen());
     try expect(!f.state.overlay.playlist);

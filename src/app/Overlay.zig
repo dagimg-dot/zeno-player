@@ -13,7 +13,6 @@ seeking: ?f32 = null,
 seek_spent: bool = false,
 find_playing: bool = false,
 keyboard: bool = false,
-closing: bool = false,
 /// Nothing but unlocking works, so that no stray key or click disturbs a film.
 locked: bool = false,
 

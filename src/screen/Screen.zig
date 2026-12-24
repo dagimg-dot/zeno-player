@@ -7,6 +7,7 @@ const Blurred = @import("Blurred.zig");
 const Dialog = @import("Dialog.zig");
 const Stats = @import("Stats.zig");
 const Trouble = @import("Trouble.zig").Trouble;
+const onMain = @import("main_thread.zig").onMain;
 
 const Backend = switch (builtin.os.tag) {
     .linux => @import("linux/Backend.zig"),
@@ -14,7 +15,7 @@ const Backend = switch (builtin.os.tag) {
 };
 
 /// The window and the video under it. Until `attach` there is neither, and
-/// everything asked of it does nothing: so it is in tests.
+/// what is asked of it is only noted: so it is in tests.
 const Screen = @This();
 
 window: ?*nanoui.Window = null,
@@ -23,8 +24,11 @@ backend: Backend = undefined,
 dialog: Dialog = .{},
 /// Set by `attach` when it finds that video can't be shown here.
 trouble: ?Trouble = null,
-/// What `titleBar` says without a window, for tests.
-title_bar: f32 = 0,
+without_window: struct {
+    title_bar: f32 = 0,
+    full: bool = false,
+    closed: bool = false,
+} = .{},
 
 /// `s` must stay where it is until `detach`.
 pub fn attach(s: *Screen, gpa: std.mem.Allocator, io: std.Io, window: *nanoui.Window, client: mpv.Client) !void {
@@ -82,22 +86,27 @@ pub fn after(s: *Screen, milliseconds: u32, callback: core.Callback) void {
 }
 
 pub fn isFullScreen(s: *const Screen) bool {
-    return if (s.window) |window| window.isFullScreen() else false;
+    return if (s.window) |window| window.isFullScreen() else s.without_window.full;
 }
 
 pub fn setFullScreen(s: *Screen, full: bool) void {
-    if (s.window) |window| window.setFullScreen(full);
+    if (s.window) |window| window.setFullScreen(full) else s.without_window.full = full;
 }
 
-/// For when no frame may come to close it in: none does out of sight.
+/// A little later: a frame may be asking, and would go on drawing a window
+/// that is gone. Not in the next frame: none comes out of sight.
 pub fn close(s: *Screen) void {
+    if (s.window == null) s.without_window.closed = true else onMain(s, closeNow).run();
+}
+
+fn closeNow(s: *Screen) void {
     if (s.window) |window| window.close();
 }
 
 /// How much of the window's height its title bar takes, where the desktop
 /// leaves it to nanoui to draw one inside the window.
 pub fn titleBar(s: *const Screen) f32 {
-    return if (s.window != null) s.backend.titleBar() else s.title_bar;
+    return if (s.window != null) s.backend.titleBar() else s.without_window.title_bar;
 }
 
 /// In points from the window's corner.
@@ -125,7 +134,7 @@ pub fn stats(s: *Screen) Stats {
     return if (s.window != null) s.backend.stats() else .{};
 }
 
-test "a screen without a window takes everything and does nothing" {
+test "a screen without a window takes everything" {
     var s: Screen = .{};
     s.redrawAll();
     s.closeDialog();
@@ -137,6 +146,5 @@ test "a screen without a window takes everything and does nothing" {
     s.keepAwake(true);
     s.measure();
     s.detach();
-    try std.testing.expect(!s.isFullScreen());
     try std.testing.expectEqual(0, s.stats().drawn);
 }
