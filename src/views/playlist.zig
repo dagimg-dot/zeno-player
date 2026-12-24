@@ -10,7 +10,9 @@ const drop_zone = zeno_ui.drop_zone;
 
 const row_height = 40;
 
-pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, box: ui.Div) void {
+/// `foot` is what the controls take of its bottom.
+pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, box: ui.Div, foot: f32) void {
+    _ = box.pb(foot);
     if (drop_zone.take(c, box)) |links| s.queue.openLinks(links, .add);
     drop_zone.hint(c, k, box, "Add to playlist");
     const count = s.queue.playlist.paths.items.len;

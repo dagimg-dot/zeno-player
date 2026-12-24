@@ -45,6 +45,25 @@ test "nothing sticks out of the bar at any width" {
     }
 }
 
+test "in a narrow window the last file is above the controls" {
+    var f: Fixture = undefined;
+    try startFull(&f, 480, 480);
+    defer f.deinit();
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    for (3..31) |i| try f.state.queue.playlist.append(&.{try std.fmt.allocPrint(arena.allocator(), "/v/A film with quite a long name, part {d}.mkv", .{i})});
+    f.state.overlay.playlist = true;
+    f.t.settle(0.5);
+    for (0..40) |_| f.t.scroll(240, 200, -48);
+    f.t.settle(0.5);
+    try f.shoot("narrow-playlist");
+    const last = f.t.findText("30") orelse return error.OutOfSight;
+    try expect(last.y + last.h < controls_bar.place(.{ .w = 480, .h = 480 }).y);
+    // On the row, beside its number.
+    f.t.click(200, last.y + last.h / 2);
+    try expectEqual(29, f.state.queue.playlist.current);
+}
+
 test "all of the right-click menu can be reached in a low window" {
     var f: Fixture = undefined;
     try startFull(&f, 640, 360);

@@ -1,6 +1,7 @@
 const nanoui = @import("nanoui");
 const zeno_ui = @import("zeno-ui");
 const State = @import("zeno-app").State;
+const controls_bar = @import("controls_bar.zig");
 const playlist = @import("playlist.zig");
 
 const ui = nanoui.ui;
@@ -13,6 +14,7 @@ fn width(c: *const ui.Context) f32 {
     return if (c.size.w < wide + least_stage) c.size.w else wide;
 }
 
+/// The controls then stay up, below the files: there is no video to clear.
 pub fn covers(c: *const ui.Context, s: *const State) bool {
     return s.overlay.playlist and width(c) == c.size.w;
 }
@@ -46,5 +48,7 @@ pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors) void {
     ui.key(c, "playlist");
     const content = ui.div(c).column().grow().w(0).hFull();
     defer content.end();
-    playlist.draw(c, s, k, content);
+    const under = stage(c, s);
+    const foot = if (covers(c, s) and s.player.open) under.y + under.h - controls_bar.place(under).y else 0;
+    playlist.draw(c, s, k, content, foot);
 }
