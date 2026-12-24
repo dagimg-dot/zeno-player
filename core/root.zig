@@ -3,6 +3,7 @@ pub const m3u = @import("files/m3u.zig");
 pub const media = @import("files/media.zig");
 pub const natural = @import("files/natural.zig");
 pub const session = @import("playlist/session.zig");
+pub const themes = @import("themes/root.zig");
 pub const timecode = @import("playback/timecode.zig");
 pub const track_list = @import("tracks/track_list.zig");
 pub const uri = @import("files/uri.zig");
