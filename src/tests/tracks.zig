@@ -191,6 +191,29 @@ test "a picked language is saved at once, not only on quitting" {
     try std.testing.expectEqualStrings("amh", saved.subtitle_language.slice());
     try std.testing.expectEqualStrings("jpn", saved.audio_language.slice());
 }
+
+test "subtitles in a folder beside the video are found, however it is written" {
+    var folder: Folder = .init();
+    defer folder.deinit();
+    try folder.tmp.dir.createDirPath(std.testing.io, "SUBS");
+    _ = try folder.copy(Fixture.subtitle, "SUBS/Film.srt");
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    f.state.queue.open(&.{try folder.copy(Fixture.clip, "Film.mkv")}, .replace);
+    // Two inside it, and one in the folder.
+    try f.wait(struct {
+        fn done(x: *Fixture) bool {
+            return x.player.duration > 0 and x.player.trackCount(.subtitle) == 3;
+        }
+    }.done);
+
+    // The next one's folder is looked for anew.
+    f.state.queue.open(&.{ Fixture.clip, Fixture.long }, .replace);
+    try f.wait(Fixture.opened);
+    try expectEqual(3, f.player.trackCount(.subtitle));
+}
+
 test "a language Zeno has no name for is remembered too" {
     var tracks = [_]core.Track{
         .{ .id = 1, .kind = .subtitle, .lang = "eng" },

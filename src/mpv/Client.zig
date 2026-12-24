@@ -21,14 +21,11 @@ pub const Playback = struct {
     hwdec: [:0]const u8 = "auto-safe",
     /// Plays into nothing, for tests.
     silent: bool = false,
-    /// Where to look for subtitles besides the video's own folder.
-    subtitle_folders: [:0]const u8 = "",
 };
 
 pub fn initPlayback(o: Playback) InitError!Client {
     const client: Client = try .init(&(setup.playback ++ [_]option.Option{
         .{ "hwdec", o.hwdec },
-        .{ "sub-file-paths", o.subtitle_folders },
         .{ "ao", if (o.silent) "null" else "" },
     }));
     _ = c.mpv_request_log_messages(client.handle, "warn");
@@ -149,6 +146,8 @@ fn read(comptime T: type, data: ?*anyopaque) ?T {
 pub const Opening = struct {
     /// Shown with the file, besides those mpv finds beside it.
     subtitles: []const [:0]const u8 = &.{},
+    /// Beside the file, to look for more in.
+    subtitle_folders: []const [:0]const u8 = &.{},
     /// Takes only subtitles named just as the file is, not any that hold its name.
     strict: bool = false,
     start: f64 = 0,
@@ -158,8 +157,8 @@ pub const Opening = struct {
 };
 
 pub fn open(client: Client, path: [:0]const u8, o: Opening) void {
-    client.command(&.{ "change-list", "sub-files", "clr", "" });
-    for (o.subtitles) |file| client.command(&.{ "change-list", "sub-files", "append", file });
+    client.setList("sub-files", o.subtitles);
+    client.setList("sub-file-paths", o.subtitle_folders);
 
     // Tracks are chosen anew: mpv would go by the last file's numbers.
     var buf: [160]u8 = undefined;
@@ -171,6 +170,11 @@ pub fn open(client: Client, path: [:0]const u8, o: Opening) void {
     }, 0) catch "start=0";
     client.command(&.{ "loadfile", path, "replace", "-1", for_file });
     client.set(.{ "pause", "no" });
+}
+
+fn setList(client: Client, name: [:0]const u8, items: []const [:0]const u8) void {
+    client.command(&.{ "change-list", name, "clr", "" });
+    for (items) |item| client.command(&.{ "change-list", name, "append", item });
 }
 
 pub fn openAsIs(client: Client, path: [:0]const u8) void {

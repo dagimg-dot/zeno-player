@@ -65,6 +65,7 @@ fn load(p: *Playback, path: [:0]const u8, subtitles: []const [:0]const u8, start
     const settings = &p.memory.settings;
     p.player.load(path, .{
         .subtitles = all,
+        .subtitle_folders = beside.folders,
         .strict = beside.crowded,
         .start = start,
         .subtitle_language = if (given) "" else settings.subtitle_language.slice(),

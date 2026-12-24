@@ -65,18 +65,11 @@ subtitle_delay: i32 = 0,
 subtitle_language: core.settings.Language = .{},
 scaled: mpv.scaling.Way = .careful,
 
-const subtitle_folders = folders: {
-    var list: [:0]const u8 = "";
-    for (system.subtitles.folders, 0..) |folder, i| list = list ++ (if (i > 0) ":" else "") ++ folder;
-    break :folders list;
-};
-
 pub fn init(gpa: std.mem.Allocator, options: Options) mpv.Client.InitError!Player {
     return .{
         .client = try .initPlayback(.{
             .hwdec = options.hwdec,
             .silent = options.silent,
-            .subtitle_folders = subtitle_folders,
         }),
         .tracks_arena = .init(gpa),
         .chapters_arena = .init(gpa),
@@ -181,6 +174,7 @@ fn preferLanguage(p: *Player) void {
 
 pub const LoadOptions = struct {
     subtitles: []const [:0]const u8 = &.{},
+    subtitle_folders: []const [:0]const u8 = &.{},
     strict: bool = false,
     start: f64 = 0,
     /// Codes, or "" for the file's own choice.
@@ -204,6 +198,7 @@ pub fn load(p: *Player, path: [:0]const u8, options: LoadOptions) void {
 
     p.client.open(path, .{
         .subtitles = options.subtitles,
+        .subtitle_folders = options.subtitle_folders,
         .strict = options.strict,
         .start = options.start,
         .audio_language = options.audio_language,
