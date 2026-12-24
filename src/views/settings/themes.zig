@@ -1,43 +1,50 @@
 const std = @import("std");
+const app = @import("zeno-app");
 const core = @import("zeno-core");
 const nanoui = @import("nanoui");
 const zeno_ui = @import("zeno-ui");
-const State = @import("zeno-app").State;
+const Page = @import("Page.zig");
 
 const ui = nanoui.ui;
-const controls = zeno_ui.controls;
 const theme = zeno_ui.theme;
 const Theme = core.themes.Theme;
 const Appearance = core.settings.Appearance;
-const card_width = 150;
+/// Of a theme's card, for the longest name in bold; they share what room
+/// there is.
+const least_width = 162;
+const gap = 10;
 
-pub fn draw(c: *ui.Context, s: *State, k: theme.Colors) void {
+pub fn draw(p: Page) void {
+    const c = p.c;
+    const look = &p.s.look;
     {
-        const row = ui.div(c).row().wFull();
-        defer row.end();
-        const modes = [_]Appearance{ .dark, .light, .system };
-        var i: usize = std.mem.indexOfScalar(Appearance, &modes, s.memory.settings.appearance).?;
-        if (controls.segmented(c, k, "appearance", &.{ "Dark", "Light", "System" }, &i)) s.look.setAppearance(modes[i]);
+        var g = p.group("");
+        defer g.end();
+        var appearance = p.s.memory.settings.appearance;
+        g.choice(app.Setting.label(.appearance), Appearance, &appearance, &.{ "System", "Light", "Dark" });
+        if (appearance != p.s.memory.settings.appearance) look.setAppearance(appearance);
     }
-    const dark = s.look.isDark();
-    const shown = sorted(c, s.look.themes.themes.items, dark);
-    const chosen = s.look.themeFor(dark);
-    ui.key(c, if (dark) "dark-themes" else "light-themes");
-    const cards = ui.div(c).column().wFull().gap(10);
+    const dark = look.isDark();
+    const shown = sorted(c, look.themes.themes.items, dark);
+    const chosen = look.themeFor(dark);
+    const title = if (dark) "Dark themes" else "Light themes";
+    ui.key(c, title);
+    const cards = ui.div(c).column().wFull().gap(gap);
     defer cards.end();
-    const per_row: usize = @intFromFloat(@max(2, (c.size.w - 200) / card_width));
+    zeno_ui.fields.heading(c, p.k, title);
+    const per_row: usize = @intFromFloat(@max(1, @floor((p.width + gap) / (least_width + gap))));
     var start: usize = 0;
     while (start < shown.len) : (start += per_row) {
         ui.key(c, c.print("row-{d}", .{start}));
-        const row = ui.div(c).row().wFull().gap(10);
+        const row = ui.div(c).row().wFull().gap(gap);
         defer row.end();
         for (start..start + per_row) |i| {
             if (i < shown.len) {
-                card(c, s, k, shown[i], shown[i] == chosen);
+                card(p, shown[i], shown[i] == chosen);
             } else {
                 // Keeps the last row's card as wide as the others.
-                const gap = ui.div(c).grow().w(0);
-                gap.end();
+                const empty = ui.div(c).grow().w(0);
+                empty.end();
             }
         }
     }
@@ -58,16 +65,19 @@ fn sorted(c: *ui.Context, all: []const Theme, dark: bool) []const *const Theme {
     return list.items;
 }
 
-fn card(c: *ui.Context, s: *State, k: theme.Colors, t: *const Theme, chosen: bool) void {
+fn card(p: Page, t: *const Theme, chosen: bool) void {
+    const c = p.c;
+    const k = p.k;
     ui.key(c, t.id);
     const box = ui.div(c).column().grow().w(0).p(5).gap(6).rounded(12).control();
     defer box.end();
+    p.spot.show(box, k, t.name);
     _ = if (chosen) box.border(k.accent).borderW(2) else box.border(k.separator).hover(k.hover);
     preview(c, t);
     const label = ui.div(c).row().wFull().px(4).pb(2);
     defer label.end();
     ui.text(c, t.name, .{ .size = 12.5, .weight = if (chosen) .semibold else .regular, .color = k.text, .truncate = .ellipsis });
-    if (controls.press(c, box, .{ .role = .radio_button, .label = t.name, .selected = chosen }) and !chosen) s.look.choose(t);
+    if (zeno_ui.controls.press(c, box, .{ .role = .radio_button, .label = t.name, .selected = chosen }) and !chosen) p.s.look.choose(t);
 }
 
 fn preview(c: *ui.Context, t: *const Theme) void {

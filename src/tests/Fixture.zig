@@ -5,7 +5,7 @@ const system = @import("zeno-system");
 const zeno_ui = @import("zeno-ui");
 const Player = @import("zeno-player").Player;
 const Screen = @import("zeno-screen").Screen;
-const State = @import("zeno-app").State;
+const app = @import("zeno-app");
 const views = @import("zeno-views");
 
 /// The app without a window: a real, silent mpv, the real state and views,
@@ -18,9 +18,11 @@ pub const clip = "src/tests/fixtures/clip.mkv";
 pub const long = "src/tests/fixtures/long.mkv";
 pub const subtitle = "src/tests/fixtures/clip.fr.srt";
 
+const Key = std.meta.Child(@FieldType(@FieldType(nanoui.ui.Context, "input"), "key"));
+
 player: Player,
 screen: Screen,
-state: State,
+state: app.State,
 t: nanoui.ui.Tester,
 /// The settings window, drawn whether it is open or not.
 settings: nanoui.ui.Tester,
@@ -50,7 +52,7 @@ pub fn initAt(f: *Fixture, width: f32, height: f32, folders: ?system.Folders) !v
     const theme = zeno_ui.theme.uiTheme(zeno_ui.theme.colors(f.state.look.themeFor(true)));
     try f.t.init(std.testing.allocator, .init(&f.state, views.window), .{ .width = width, .height = height, .scale = 1.5, .theme = theme });
     errdefer f.t.deinit();
-    try f.settings.init(std.testing.allocator, .init(&f.state, views.settings_window), .{ .width = 700, .height = 580, .scale = 1.5, .theme = theme });
+    try f.settings.init(std.testing.allocator, .init(&f.state, views.settings_window), .{ .width = app.SettingsWindow.width, .height = app.SettingsWindow.height, .scale = 1.5, .theme = theme });
 }
 
 pub fn deinit(f: *Fixture) void {
@@ -72,6 +74,28 @@ fn takePicture(f: *Fixture) !void {
     if (!drawing.due()) return;
     var pixels: [64 * 36 * 4]u8 align(64) = undefined;
     if (!drawing.drawPixels(.{ .width = 64, .height = 36, .bytes = &pixels })) return error.CannotDraw;
+}
+
+/// A key in the settings window, as a window on Wayland gives it: only these
+/// are first offered as shortcuts.
+pub fn pressInSettings(f: *Fixture, key: Key) void {
+    const Shortcut = nanoui.ui.Shortcut;
+    const code: ?u21 = switch (key) {
+        .up => Shortcut.up,
+        .down => Shortcut.down,
+        .escape => Shortcut.escape,
+        else => null,
+    };
+    if (code) |x| if (f.settings.shortcut(.{ .key = x })) return;
+    f.settings.key(key);
+}
+
+/// Picks `wanted` from the list that opens where `now` stands.
+pub fn pickInSettings(f: *Fixture, now_picked: []const u8, wanted: []const u8) !void {
+    try f.settings.clickText(now_picked);
+    f.settings.settle(0.5);
+    try f.settings.clickText(wanted);
+    f.settings.settle(0.5);
 }
 
 pub fn typeShifted(f: *Fixture, text: []const u8) void {

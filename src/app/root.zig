@@ -3,7 +3,10 @@ pub const Overlay = @import("Overlay.zig");
 pub const SettingsWindow = @import("SettingsWindow.zig");
 pub const State = @import("State.zig");
 pub const Timer = @import("Timer.zig");
+pub const Section = @import("setting.zig").Section;
+pub const Setting = @import("setting.zig").Setting;
 pub const desktop = @import("desktop.zig");
+pub const settings_search = @import("settings_search.zig");
 
 test {
     @import("std").testing.refAllDecls(@This());

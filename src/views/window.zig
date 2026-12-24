@@ -21,7 +21,8 @@ pub fn window(s: *State, c: *ui.Context) void {
     if (!s.player.open) s.overlay.locked = false;
     c.wants_moves = true;
     s.activity.pointer(c.input.mouse);
-    keys.handle(c, s, &s.overlay.keyboard, escape);
+    const typing = keys.begin(c, &s.overlay.keyboard);
+    keys.handle(c, s, typing, s.overlay.keyboard, escape);
     const k = frame.begin(c, s, s.overlay.keyboard);
 
     const root = ui.div(c).sizeFull();

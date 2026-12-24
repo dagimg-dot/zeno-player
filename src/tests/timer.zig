@@ -77,7 +77,7 @@ test "a timer is set in the settings, counts down on the bar, and pauses" {
     f.state.queue.open(&.{Fixture.clip}, .replace);
     try f.wait(Fixture.opened);
     f.t.typeText("b");
-    try expectEqual(.timer, f.state.settings_window.section);
+    try expectEqual(.timer, f.state.settings_window.section());
     f.settings.settle(0.3);
     try f.shootSettings("timer");
     try f.settings.clickText("Start timer");
@@ -215,8 +215,7 @@ test "what keeps the computer awake is said when the timer is set, and when it f
     f.state.settings_window.show(.timer);
     f.settings.settle(0.3);
     try expectEqual(0, Computer.count.load(.monotonic));
-    try f.settings.clickText("Sleep");
-    f.settings.frame();
+    try f.pickInSettings("Pause", "Sleep");
     const asked = try Computer.expectOrders(&f, 1);
     try expectEqual(power.Move.sleep, asked[0].ask);
     f.settings.frame();
@@ -244,8 +243,7 @@ test "a command of one's own is typed in the settings and run in place of asking
     Computer.plugIn(&f);
     f.state.settings_window.show(.timer);
     f.settings.settle(0.3);
-    try f.settings.clickText("Sleep");
-    f.settings.settle(0.3);
+    try f.pickInSettings("Pause", "Sleep");
     try f.settings.clickText("Leave empty to ask the system");
     f.settings.settle(0.3);
     // Letters and keys that are shortcuts elsewhere.

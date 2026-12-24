@@ -1,65 +1,73 @@
 const std = @import("std");
+const app = @import("zeno-app");
 const core = @import("zeno-core");
 const nanoui = @import("nanoui");
 const zeno_ui = @import("zeno-ui");
-const State = @import("zeno-app").State;
+const Page = @import("Page.zig");
 const command_button = @import("../command_button.zig");
 
 const ui = nanoui.ui;
-const controls = zeno_ui.controls;
-const fields = zeno_ui.fields;
+const Group = zeno_ui.fields.Group;
 const Style = core.SubtitleStyle;
+const name = app.Setting.label;
 
-pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors) void {
-    const now = s.memory.settings.subtitles;
+pub fn draw(p: Page) void {
+    const now = p.s.memory.settings.subtitles;
     var style = now;
-    fields.range(c, k, "Size", &style.size, Style.min_size, Style.max_size, "%");
-    fields.range(c, k, "Position", &style.position, 0, 100, "%");
-    fields.choice(c, k, "Font", Style.Font, &style.font, &.{ "Sans", "Serif", "Mono" });
-    fields.choice(c, k, "Edge", Style.Edge, &style.edge, &.{ "Outline", "Shadow", "Box" });
-    colors(c, k, &style.color);
-    fields.toggle(c, k, "Bold", &style.bold);
-    fields.toggle(c, k, "Restyle ASS subtitles", &style.restyle);
-    timing(c, s, k);
-    if (!std.meta.eql(style, Style.default)) {
-        const row = ui.div(c).row().wFull();
-        defer row.end();
-        if (controls.button(c, k, "Reset look")) style = .default;
-    }
-    if (!std.meta.eql(style, now)) s.tracks.setStyle(style);
-}
-
-fn colors(c: *ui.Context, k: zeno_ui.Colors, value: *Style.Color) void {
-    ui.key(c, "colour");
-    const box = ui.div(c).column().wFull().gap(8);
-    defer box.end();
-    fields.caption(c, k, "Colour", "");
-    const row = ui.div(c).row().wFull().justifyBetween();
-    defer row.end();
-
-    for (Style.palette) |p| {
-        ui.key(c, p.name);
-        const on = std.meta.eql(p.color, value.*);
-        const ring = ui.div(c).size(34, 34).center().roundedFull().border(if (on) k.accent else k.page).borderW(2).control();
-        defer ring.end();
-        const dot = ui.div(c).size(24, 24).roundedFull().bg(.hex(@as(u24, p.color.r) << 16 | @as(u24, p.color.g) << 8 | p.color.b)).border(k.border);
-        dot.end();
-        if (controls.press(c, ring, .{ .role = .radio_button, .label = p.name, .selected = on })) value.* = p.color;
-    }
-}
-
-fn timing(c: *ui.Context, s: *State, k: zeno_ui.Colors) void {
-    ui.key(c, "timing");
-    const row = ui.div(c).row().wFull().gap(2).itemsCenter();
-    defer row.end();
-    ui.text(c, "Delay", .{ .size = 13, .color = k.text });
-    ui.spacer(c);
-
-    command_button.draw(c, s, k, .subtitles_sooner, .{ .icon = .remove, .size = 32, .icon_size = 17 });
     {
-        const value = ui.div(c).row().w(58).justifyCenter();
-        defer value.end();
-        ui.text(c, c.print("{d:.1} s", .{s.player.subtitleDelay()}), .{ .size = 12.5, .color = k.secondary, .tabular = true });
+        var g = p.group("Text");
+        defer g.end();
+        g.range(name(.size), &style.size, Style.min_size, Style.max_size, "%");
+        g.choice(name(.font), Style.Font, &style.font, &.{ "Sans", "Serif", "Mono" });
+        colors(&g, &style.color);
+        g.choice(name(.edge), Style.Edge, &style.edge, &.{ "Outline", "Shadow", "Box" });
+        g.toggle(name(.bold), "", &style.bold);
+        g.toggle(name(.restyle), "Use this look for subtitles that bring their own too", &style.restyle);
     }
-    command_button.draw(c, s, k, .subtitles_later, .{ .icon = .add, .size = 32, .icon_size = 17 });
+    {
+        var g = p.group("Place and time");
+        defer g.end();
+        g.range(name(.position), &style.position, 0, 100, "%");
+        delay(p, &g);
+    }
+    if (!std.meta.eql(style, now)) p.s.tracks.setStyle(style);
+}
+
+pub fn drawHeader(p: Page) void {
+    if (std.meta.eql(p.s.memory.settings.subtitles, Style.default)) return;
+    if (zeno_ui.controls.smallButton(p.c, p.k, "Reset look")) p.s.tracks.setStyle(.default);
+}
+
+fn colors(g: *Group, value: *Style.Color) void {
+    const d = g.row(name(.color), "");
+    defer d.end();
+    const row = ui.div(g.c).row().gap(1);
+    defer row.end();
+    for (Style.palette) |p| {
+        ui.key(g.c, p.name);
+        const on = std.meta.eql(p.color, value.*);
+        const box = ui.div(g.c).size(28, 28).center().roundedFull().control();
+        defer box.end();
+        {
+            const dot = ui.div(g.c).size(20, 20).center().roundedFull().bg(.hex(@as(u24, p.color.r) << 16 | @as(u24, p.color.g) << 8 | p.color.b)).border(g.k.border);
+            defer dot.end();
+            // A ring would look like the one the keyboard draws. All of them are light.
+            if (on) zeno_ui.icon.draw(g.c, .check, 14, .black);
+        }
+        if (zeno_ui.controls.press(g.c, box, .{ .role = .radio_button, .label = p.name, .selected = on })) value.* = p.color;
+    }
+}
+
+fn delay(p: Page, g: *Group) void {
+    const d = g.row(name(.delay), "");
+    defer d.end();
+    const row = ui.div(p.c).row().gap(2).itemsCenter();
+    defer row.end();
+    command_button.draw(p.c, p.s, p.k, .subtitles_sooner, .{ .icon = .remove, .size = 28, .icon_size = 15 });
+    {
+        const value = ui.div(p.c).row().w(56).justifyCenter();
+        defer value.end();
+        ui.text(p.c, p.c.print("{d:.1} s", .{p.s.player.subtitleDelay()}), .{ .size = 12.5, .color = p.k.secondary, .tabular = true });
+    }
+    command_button.draw(p.c, p.s, p.k, .subtitles_later, .{ .icon = .add, .size = 28, .icon_size = 15 });
 }

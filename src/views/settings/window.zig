@@ -2,69 +2,100 @@ const std = @import("std");
 const app = @import("zeno-app");
 const nanoui = @import("nanoui");
 const zeno_ui = @import("zeno-ui");
+const Page = @import("Page.zig");
 const frame = @import("../frame.zig");
 const keys = @import("../keys.zig");
 const picture = @import("picture.zig");
 const shortcuts = @import("shortcuts.zig");
+const sidebar = @import("sidebar.zig");
+const sight = @import("sight.zig");
 const subtitles = @import("subtitles.zig");
 const themes = @import("themes.zig");
 const timer = @import("timer.zig");
 
 const ui = nanoui.ui;
+const Spot = zeno_ui.fields.Spot;
 const State = app.State;
-const Section = app.SettingsWindow.Section;
 
-const list_width = 150;
+/// Wider, a name and its control would be far apart.
+const widest = 640;
+const least_margin = 20;
+
+/// What a search led to, lit up for a moment.
+const Found = struct {
+    name: u64 = 0,
+    since: f64 = 0,
+    /// Drawn so often since: where it is shows in the second.
+    frames: u8 = 0,
+
+    const lit = 1.6;
+    const fading = 0.6;
+
+    fn glow(f: Found, now: f64) f32 {
+        if (f.name == 0) return 0;
+        return @floatCast(std.math.clamp((f.since + lit - now) / fading, 0, 1));
+    }
+};
 
 pub fn window(s: *State, c: *ui.Context) void {
     const w = &s.settings_window;
-    keys.handle(c, s, &w.keyboard, escape);
+    const typing = keys.begin(c, &w.keyboard);
+    // Last, so that a slider has the arrows before the player.
+    defer keys.handle(c, s, typing, w.keyboard, escape);
+    if (c.shortcut(.{ .key = ui.Shortcut.left, .alt = true })) w.back();
+    if (c.shortcut(.{ .key = ui.Shortcut.right, .alt = true })) w.forward();
     const k = frame.begin(c, s, w.keyboard);
 
     const root = ui.div(c).sizeFull().row().bg(k.page);
     defer root.end();
-    list(c, s, k);
+    sidebar.draw(c, s, k);
     _ = c.leaf(.{ .width = .{ .px = 1 }, .height = .fill, .background = k.separator }, .none, null);
 
+    const found = c.state(Found, "found");
+    if (w.takeFound()) |name| found.* = .{ .name = Spot.hash(name), .since = c.time };
+    var spot: Spot = .{ .name = found.name, .glow = found.glow(c.time) };
+    if (spot.glow > 0) c.animationFrame() else found.name = 0;
+
+    const room = c.size.w - sidebar.width - 1;
+    const margin = @max(least_margin, (room - widest) / 2);
+    const page: Page = .{ .c = c, .s = s, .k = k, .spot = &spot, .width = room - 2 * margin };
+    const side = ui.div(c).column().grow().w(0).hFull();
+    defer side.end();
+    header(page, margin);
+
     // Each section keeps its own place when scrolled.
-    ui.key(c, @tagName(w.section));
-    const content = ui.div(c).column().grow().w(0).hFull().px(22).py(20).gap(20).scrollY();
+    ui.key(c, @tagName(w.section()));
+    const content = ui.div(c).column().wFull().h(0).grow().px(margin).pt(6).pb(24).gap(22).scrollY().scrollEdgeFade(16).scrollBarFades();
     defer content.end();
-    switch (w.section) {
-        .subtitles => subtitles.draw(c, s, k),
-        .picture => picture.draw(c, s, k),
-        .timer => timer.draw(c, s, k),
-        .themes => themes.draw(c, s, k),
-        .shortcuts => shortcuts.draw(c, k, s),
+    switch (w.section()) {
+        .subtitles => subtitles.draw(page),
+        .picture => picture.draw(page),
+        .timer => timer.draw(page),
+        .themes => themes.draw(page),
+        .shortcuts => shortcuts.draw(page),
+    }
+    if (found.name == 0) return;
+    found.frames +|= 1;
+    if (found.frames == 2) if (spot.rect) |rect| sight.bring(c, content.id(), rect, 60);
+}
+
+fn header(p: Page, margin: f32) void {
+    const w = &p.s.settings_window;
+    const row = ui.div(p.c).row().wFull().h(56).px(margin).gap(13).itemsCenter();
+    defer row.end();
+    if (zeno_ui.controls.backForward(p.c, p.k, .init(.{ .back = w.visited.canGoBack(), .forward = w.visited.canGoForward() }))) |way| switch (way) {
+        .back => w.back(),
+        .forward => w.forward(),
+    };
+    ui.text(p.c, w.section().label(), .{ .size = 15, .weight = .semibold, .color = p.k.text });
+    ui.spacer(p.c);
+    switch (w.section()) {
+        .subtitles => subtitles.drawHeader(p),
+        .picture => picture.drawHeader(p),
+        .timer, .themes, .shortcuts => {},
     }
 }
 
 fn escape(s: *State) void {
     s.settings_window.close();
-}
-
-fn list(c: *ui.Context, s: *State, k: zeno_ui.Colors) void {
-    ui.key(c, "sections");
-    const column = ui.div(c).column().w(list_width).hFull().p(10).gap(2);
-    defer column.end();
-    for (std.enums.values(Section)) |section| {
-        ui.key(c, @tagName(section));
-        const on = s.settings_window.section == section;
-        const row = ui.div(c).row().wFull().h(34).px(10).itemsCenter().rounded(8).control();
-        defer row.end();
-        _ = if (on) row.bg(k.selected) else row.hover(k.hover);
-        const label = nameOf(section);
-        ui.text(c, label, .{ .size = 13, .weight = if (on) .semibold else .regular, .color = if (on) k.selected_text else k.text });
-        if (zeno_ui.controls.press(c, row, .{ .role = .tab, .label = label, .selected = on })) s.settings_window.section = section;
-    }
-}
-
-fn nameOf(section: Section) []const u8 {
-    return switch (section) {
-        .subtitles => "Subtitles",
-        .picture => "Picture",
-        .timer => "Timer",
-        .themes => "Themes",
-        .shortcuts => "Shortcuts",
-    };
 }

@@ -1,26 +1,33 @@
 const std = @import("std");
+const app = @import("zeno-app");
 const core = @import("zeno-core");
-const nanoui = @import("nanoui");
 const zeno_ui = @import("zeno-ui");
-const State = @import("zeno-app").State;
+const Page = @import("Page.zig");
 
-const ui = nanoui.ui;
-const fields = zeno_ui.fields;
 const Adjustments = core.Adjustments;
+const name = app.Setting.label;
 
-pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors) void {
-    var a = s.playback.adjustments;
-    fields.choice(c, k, "Shape", Adjustments.Shape, &a.shape, &.{ "Own", "16:9", "4:3", "2.39:1" });
-    fields.choice(c, k, "Turn", Adjustments.Turn, &a.turn, &.{ "0°", "90°", "180°", "270°" });
-    fields.toggle(c, k, "Fill the window", &a.fill);
-    fields.range(c, k, "Zoom", &a.zoom, 100, Adjustments.max_zoom, "%");
-    fields.range(c, k, "Brightness", &a.brightness, -100, 100, "");
-    fields.range(c, k, "Contrast", &a.contrast, -100, 100, "");
-    fields.range(c, k, "Saturation", &a.saturation, -100, 100, "");
-    if (!std.meta.eql(a, Adjustments.default)) {
-        const row = ui.div(c).row().wFull();
-        defer row.end();
-        if (zeno_ui.controls.button(c, k, "Reset picture")) a = .default;
+pub fn draw(p: Page) void {
+    var a = p.s.playback.adjustments;
+    {
+        var g = p.group("Frame");
+        defer g.end();
+        g.choice(name(.shape), Adjustments.Shape, &a.shape, &.{ "Original", "16:9", "4:3", "2.39:1" });
+        g.choice(name(.turn), Adjustments.Turn, &a.turn, &.{ "0°", "90°", "180°", "270°" });
+        g.toggle(name(.fill), "", &a.fill);
+        g.range(name(.zoom), &a.zoom, 100, Adjustments.max_zoom, "%");
     }
-    if (!std.meta.eql(a, s.playback.adjustments)) s.playback.setAdjustments(a);
+    {
+        var g = p.group("Colour");
+        defer g.end();
+        g.range(name(.brightness), &a.brightness, -100, 100, "");
+        g.range(name(.contrast), &a.contrast, -100, 100, "");
+        g.range(name(.saturation), &a.saturation, -100, 100, "");
+    }
+    if (!std.meta.eql(a, p.s.playback.adjustments)) p.s.playback.setAdjustments(a);
+}
+
+pub fn drawHeader(p: Page) void {
+    if (std.meta.eql(p.s.playback.adjustments, Adjustments.default)) return;
+    if (zeno_ui.controls.smallButton(p.c, p.k, "Reset picture")) p.s.playback.setAdjustments(.default);
 }

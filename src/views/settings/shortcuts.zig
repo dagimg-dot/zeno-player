@@ -2,6 +2,7 @@ const std = @import("std");
 const app = @import("zeno-app");
 const nanoui = @import("nanoui");
 const zeno_ui = @import("zeno-ui");
+const Page = @import("Page.zig");
 
 const ui = nanoui.ui;
 const Command = app.Command;
@@ -16,24 +17,32 @@ const groups = [_]Group{
     .{ .title = "Files", .commands = &.{ .open_files, .save_picture, .quit } },
 };
 
-pub fn draw(c: *ui.Context, k: zeno_ui.Colors, s: *const app.State) void {
+pub fn draw(p: Page) void {
     for (groups, 0..) |group, i| {
-        ui.key(c, group.title);
-        const box = ui.div(c).column().wFull().gap(2);
-        defer box.end();
-        ui.text(c, group.title, .{ .size = 12.5, .weight = .medium, .color = k.secondary });
-        for (group.commands) |command| row(c, k, command.label(s), &.{ command.key(), command.otherKey() });
-        if (i == 0) row(c, k, "Start, 10%, 20% … 90%", &.{ "0", "–", "9" });
+        var g = begin(p, group.title);
+        defer g.end();
+        for (group.commands) |command| row(p, &g, command.label(p.s), &.{ command.key(), command.otherKey() });
+        if (i == 0) row(p, &g, "Start, 10%, 20% … 90%", &.{ "0", "–", "9" });
     }
+    var g = begin(p, "In this window");
+    defer g.end();
+    row(p, &g, "Search", &.{"Ctrl F"});
+    row(p, &g, "Back and forward", &.{ "Alt Left", "Alt Right" });
 }
 
-fn row(c: *ui.Context, k: zeno_ui.Colors, label: []const u8, keys: []const []const u8) void {
-    const line = ui.div(c).row().wFull().h(28).gap(4).itemsCenter();
-    defer line.end();
-    ui.text(c, label, .{ .size = 13, .color = k.text, .truncate = .ellipsis });
-    ui.spacer(c);
+fn begin(p: Page, title: []const u8) zeno_ui.fields.Group {
+    var g = p.group(title);
+    g.row_height = 36;
+    return g;
+}
+
+fn row(p: Page, g: *zeno_ui.fields.Group, label: []const u8, keys: []const []const u8) void {
+    const d = g.row(label, "");
+    defer d.end();
+    const caps = ui.div(p.c).row().gap(4).itemsCenter();
+    defer caps.end();
     for (keys) |key| {
-        if (std.mem.eql(u8, key, "–")) ui.text(c, key, .{ .size = 12, .color = k.secondary }) else if (key.len > 0) zeno_ui.tooltip.keycap(c, k, key);
+        if (std.mem.eql(u8, key, "–")) ui.text(p.c, key, .{ .size = 12, .color = p.k.secondary }) else if (key.len > 0) zeno_ui.tooltip.keycap(p.c, p.k, key);
     }
 }
 

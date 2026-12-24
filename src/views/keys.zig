@@ -5,13 +5,18 @@ const nanoui = @import("nanoui");
 const Command = app.Command;
 const State = app.State;
 
-/// `keyboard` is whether the keyboard moves the focus in the window at hand.
-pub fn handle(c: *nanoui.ui.Context, s: *State, keyboard: *bool, escape: fn (s: *State) void) void {
+/// Before anything is drawn: `keyboard` is whether the keyboard moves the
+/// focus in the window at hand. True when a field takes what is typed.
+pub fn begin(c: *const nanoui.ui.Context, keyboard: *bool) bool {
     if (c.input.pressed) keyboard.* = false;
-    // What is typed into a field is meant for it alone.
     const typing = c.focus_is_text;
     // nanoui moves the focus itself, and keeps the Tab that did it.
     if (c.keyboard_modality and c.focus != 0 and !typing) keyboard.* = true;
+    return typing;
+}
+
+/// Runs the commands of the keys that nothing drawn before took.
+pub fn handle(c: *nanoui.ui.Context, s: *State, typing: bool, keyboard: bool, escape: fn (s: *State) void) void {
     if (c.input.key) |key| switch (key) {
         .escape => if (typing) {
             c.focus = 0;
@@ -22,7 +27,7 @@ pub fn handle(c: *nanoui.ui.Context, s: *State, keyboard: *bool, escape: fn (s: 
     if (typing) return;
     for (c.input.chars, 0..) |char, i| {
         // Space presses the control the keyboard is on, when it is on one.
-        if (char == ' ' and keyboard.* and c.focus != 0) continue;
+        if (char == ' ' and keyboard and c.focus != 0) continue;
         if (std.ascii.isDigit(char)) Command.goToTenth(s, char - '0');
         const name = if (char == ' ') "Space" else c.input.chars[i..][0..1];
         if (Command.forKey(name, c.input.shift)) |command| run(s, command);

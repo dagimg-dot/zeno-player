@@ -15,11 +15,11 @@ test "the picture settings reach mpv, and can be reset" {
     try f.settings.clickText("4:3");
     try f.settings.clickText("90°");
     try f.settings.clickText("Fill the window");
-    // The sliders are 173 to 678 across, under their names.
+    // The sliders are 610 to 780 across, beside their names.
     const zoom = f.settings.findText("Zoom").?;
-    f.settings.click((173 + 678) / 2, zoom.y + zoom.h + 6 + 11);
+    f.settings.click((610 + 780) / 2, zoom.y + zoom.h / 2);
     const contrast = f.settings.findText("Contrast").?;
-    f.settings.click(676, contrast.y + contrast.h + 6 + 11);
+    f.settings.click(779, contrast.y + contrast.h / 2);
     f.settings.settle(0.5);
     try f.shootSettings("picture-changed");
     try f.expectOption("video-aspect-override", "1.333333");

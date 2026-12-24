@@ -1,5 +1,7 @@
 const std = @import("std");
 const app = @import("zeno-app");
+const core = @import("zeno-core");
+const nanoui = @import("nanoui");
 const Fixture = @import("Fixture.zig");
 const expect = std.testing.expect;
 const expectEqual = std.testing.expectEqual;
@@ -10,7 +12,7 @@ test "each settings key opens its section, and again closes the window" {
     defer f.deinit();
     const w = &f.state.settings_window;
     f.t.typeText("i");
-    try expect(w.open and w.section == .picture);
+    try expect(w.open and w.section() == .picture);
     // Two frames: the first only learns how wide the sliders are.
     f.settings.frame();
     f.settings.frame();
@@ -19,7 +21,7 @@ test "each settings key opens its section, and again closes the window" {
 
     // From either window, and straight from one section to the next.
     f.settings.typeText("?");
-    try expect(w.open and w.section == .shortcuts);
+    try expect(w.open and w.section() == .shortcuts);
     f.settings.settle(0.3);
     try expect(f.settings.hasText("Full screen") and f.settings.hasText("Shift L"));
     try f.shootSettings("shortcuts");
@@ -28,10 +30,10 @@ test "each settings key opens its section, and again closes the window" {
 
     // Where it was left.
     f.t.key(.f5);
-    try expect(w.open and w.section == .shortcuts);
+    try expect(w.open and w.section() == .shortcuts);
     f.settings.settle(0.3);
     try f.settings.clickText("Themes");
-    try expectEqual(.themes, w.section);
+    try expectEqual(.themes, w.section());
     f.settings.key(.escape);
     try expect(!w.open);
 }
@@ -70,17 +72,260 @@ test "the lock closes the settings, and keeps them closed" {
     try expect(!f.state.settings_window.open);
 }
 
-test "every section fits the smallest settings window" {
+test "every section fits the settings window at any size, with no name cut short" {
     var f: Fixture = undefined;
     try f.init(1180, 700);
     defer f.deinit();
-    f.settings.resize(460, 320);
-    for (std.enums.values(app.SettingsWindow.Section)) |section| {
-        f.state.settings_window.section = section;
-        f.settings.settle(0.3);
-        for (f.settings.ctx.nodes.items) |n| switch (n.content) {
-            .text, .icon, .image => try expect(n.rect.x >= 0 and n.rect.x + n.rect.w <= 460),
-            else => {},
-        };
+    const Window = app.SettingsWindow;
+    f.state.timer.setPlan(.{ .action = .sleep });
+    for ([_][2]f32{ .{ Window.min_width, Window.min_height }, .{ Window.width, Window.height }, .{ 1600, 1000 } }) |size| {
+        f.settings.resize(size[0], size[1]);
+        for (std.enums.values(app.Section)) |section| {
+            f.state.settings_window.show(section);
+            f.settings.settle(0.3);
+            if (section == .subtitles and size[0] == Window.min_width) try f.shootSettings("settings-smallest");
+            for (f.settings.ctx.nodes.items) |n| switch (n.content) {
+                .text => |text| {
+                    errdefer std.debug.print("{t}, {d} wide: {s}\n", .{ section, size[0], text.str });
+                    try expect(n.rect.x >= 0 and n.rect.x + n.rect.w <= size[0]);
+                    // One says itself that a dialog follows.
+                    try expect(!std.mem.endsWith(u8, text.str, "…") or std.mem.eql(u8, text.str, app.Command.open_files.label(&f.state)));
+                },
+                .icon, .image => try expect(n.rect.x >= 0 and n.rect.x + n.rect.w <= size[0]),
+                else => {},
+            };
+        }
     }
+}
+
+/// Moves the keyboard to the next control.
+fn tab(f: *Fixture, times: usize) void {
+    for (0..times) |_| {
+        f.settings.key(.tab);
+        f.settings.settle(0.2);
+    }
+}
+
+test "sliders are moved with the arrows, which then leave the video alone" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    f.state.queue.open(&.{Fixture.clip}, .replace);
+    try f.wait(Fixture.opened);
+    f.state.settings_window.show(.subtitles);
+    f.settings.settle(0.3);
+    const style = &f.state.memory.settings.subtitles;
+    const size = style.size;
+    // The search, five sections, and the first row.
+    tab(&f, 7);
+    f.pressInSettings(.right);
+    f.pressInSettings(.up);
+    try expectEqual(size + 10, style.size);
+    f.pressInSettings(.left);
+    try expectEqual(size + 5, style.size);
+    try f.shootSettings("settings-keyboard");
+    for (0..100) |_| f.pressInSettings(.down);
+    try expectEqual(core.SubtitleStyle.min_size, style.size);
+    try expectEqual(100, f.state.memory.settings.volume);
+    try expectEqual(100, f.player.volume);
+}
+
+test "back and forward go through the sections one has been in" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    const w = &f.state.settings_window;
+    const left: nanoui.ui.Shortcut = .{ .key = nanoui.ui.Shortcut.left, .alt = true };
+    const right: nanoui.ui.Shortcut = .{ .key = nanoui.ui.Shortcut.right, .alt = true };
+    w.show(.subtitles);
+    f.settings.settle(0.3);
+    try f.settings.clickText("Picture");
+    f.settings.settle(0.3);
+    try f.settings.clickText("Themes");
+    f.settings.settle(0.3);
+    // The two halves of the button.
+    f.settings.click(250, 28);
+    try expectEqual(.picture, w.section());
+    f.settings.settle(0.3);
+    f.settings.click(290, 28);
+    try expectEqual(.themes, w.section());
+
+    // Taken even with nowhere to go: the player's Left would seek.
+    for (0..3) |_| try expect(f.settings.shortcut(left));
+    try expectEqual(.subtitles, w.section());
+    try expect(f.settings.shortcut(right));
+    try expectEqual(.picture, w.section());
+
+    // A window opened anew has been nowhere yet.
+    w.close();
+    w.show(.timer);
+    try expect(!w.visited.canGoBack() and !w.visited.canGoForward());
+}
+
+test "a setting is searched for, opened and lit, all from the keyboard" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    f.state.queue.open(&.{Fixture.clip}, .replace);
+    try f.wait(Fixture.opened);
+    const w = &f.state.settings_window;
+    w.show(.subtitles);
+    f.settings.settle(0.3);
+    try expect(f.settings.shortcut(.{ .key = 'f', .cmd = true }));
+    f.settings.settle(0.3);
+    // Letters that are shortcuts elsewhere, and "aspect" is not on the page.
+    f.settings.typeText("aspect ra");
+    f.settings.settle(0.3);
+    try expect(f.settings.hasText("Shape") and !f.settings.hasText("Timer"));
+    try f.shootSettings("settings-search");
+    f.pressInSettings(.enter);
+    try expectEqual(.picture, w.section());
+    try std.testing.expectEqualStrings("", w.query.text());
+    f.settings.settle(0.3);
+    try f.shootSettings("settings-found");
+    try expect(f.settings.hasText("Timer"));
+
+    // The player has its keys back.
+    f.settings.typeText(" ");
+    try f.expectOption("pause", "yes");
+    // The light goes out, and with it the frames drawn for it.
+    f.settings.settle(3);
+    try expect(!f.settings.ctx.animating);
+}
+
+test "the arrows go through what was found, and through the sections before that" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    const w = &f.state.settings_window;
+    w.show(.subtitles);
+    f.settings.settle(0.3);
+    try f.settings.clickText("Search");
+    f.settings.settle(0.3);
+    f.pressInSettings(.down);
+    f.pressInSettings(.down);
+    try expectEqual(.timer, w.section());
+    f.pressInSettings(.up);
+    try expectEqual(.picture, w.section());
+
+    f.settings.typeText("subtitles");
+    f.settings.settle(0.3);
+    try expect(f.settings.hasText("Restyle ASS subtitles"));
+    f.pressInSettings(.down);
+    f.pressInSettings(.enter);
+    try expectEqual(.subtitles, w.section());
+    try expectEqual(100, f.state.memory.settings.volume);
+
+    // Escape: the text, the field, the window.
+    try f.settings.clickText("Search");
+    f.settings.settle(0.3);
+    f.settings.typeText("qqq");
+    f.settings.settle(0.3);
+    try expect(f.settings.hasText("Nothing found"));
+    try f.shootSettings("settings-nothing");
+    f.pressInSettings(.escape);
+    try std.testing.expectEqualStrings("", w.query.text());
+    f.settings.settle(0.3);
+    try expect(f.settings.hasText("Timer") and f.settings.ctx.focus_is_text);
+    f.pressInSettings(.escape);
+    f.settings.settle(0.3);
+    try expect(w.open and !f.settings.ctx.focus_is_text);
+    f.pressInSettings(.escape);
+    try expect(!w.open);
+}
+
+test "everything the search offers is brought into sight on its page" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    const Window = app.SettingsWindow;
+    const w = &f.state.settings_window;
+    f.settings.resize(Window.min_width, Window.min_height);
+    f.state.timer.setPlan(.{ .action = .sleep });
+    w.show(.subtitles);
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    var found: usize = 0;
+    for ("abcdefghijklmnopqrstuvwxyz") |letter| {
+        for (try app.settings_search.find(arena.allocator(), &f.state, &.{letter})) |hit| {
+            const name = hit.name orelse continue;
+            w.goTo(hit.section, name);
+            for (0..4) |_| f.settings.frame();
+            errdefer std.debug.print("{t}: {s}\n", .{ hit.section, name });
+            var in_sight = false;
+            for (f.settings.ctx.nodes.items) |n| switch (n.content) {
+                .text => |text| if (std.mem.eql(u8, text.str, name) and n.rect.x > 214) {
+                    in_sight = in_sight or (n.rect.y >= 56 and n.rect.y + n.rect.h <= Window.min_height);
+                },
+                else => {},
+            };
+            try expect(in_sight);
+            found += 1;
+        }
+    }
+    try expect(found > std.enums.values(app.Setting).len);
+}
+
+test "every setting is found by its own name first" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    f.state.timer.setPlan(.{ .action = .sleep });
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    for (std.enums.values(app.Setting)) |setting| {
+        errdefer std.debug.print("{t}\n", .{setting});
+        const hits = try app.settings_search.find(arena.allocator(), &f.state, setting.label());
+        const hit = hits[app.settings_search.best(hits)];
+        try expectEqual(setting.section(), hit.section);
+        try std.testing.expectEqualStrings(setting.label(), hit.name.?);
+    }
+    // What comes and goes is offered only while it is there.
+    f.state.timer.setPlan(.{ .when = .file });
+    for (try app.settings_search.find(arena.allocator(), &f.state, "sleep")) |hit| {
+        if (hit.name) |name| try expect(!std.mem.eql(u8, "Command", name));
+    }
+}
+
+test "a list of choices opens, and is gone through with the arrows" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    f.state.settings_window.show(.timer);
+    f.settings.settle(0.3);
+    try f.settings.clickText("After a while");
+    f.settings.settle(0.5);
+    try f.shootSettings("settings-list");
+    f.pressInSettings(.down);
+    f.pressInSettings(.enter);
+    f.settings.settle(0.5);
+    try expectEqual(.file, f.state.timer.plan().when);
+    try expect(!f.settings.hasText("After a while") and !f.settings.hasText("Time"));
+    try expectEqual(100, f.state.memory.settings.volume);
+
+    // With the keyboard alone: the search, five sections, the button.
+    tab(&f, 7);
+    f.pressInSettings(.enter);
+    f.settings.settle(0.5);
+    f.pressInSettings(.down);
+    f.pressInSettings(.enter);
+    f.settings.settle(0.5);
+    try expectEqual(.playlist, f.state.timer.plan().when);
+    try expect(!f.settings.hasText("After a while"));
+    f.state.timer.setPlan(.{ .when = .file });
+    f.settings.settle(0.3);
+
+    // Escape closes only the list; one left open is closed when one is back.
+    try f.settings.clickText("This file ends");
+    f.settings.settle(0.5);
+    f.pressInSettings(.escape);
+    f.settings.settle(0.5);
+    try expect(f.state.settings_window.open and !f.settings.hasText("After a while"));
+    try f.settings.clickText("This file ends");
+    f.settings.settle(0.5);
+    f.state.settings_window.go(.themes);
+    f.settings.settle(0.5);
+    f.state.settings_window.back();
+    f.settings.settle(0.5);
+    try expect(!f.settings.hasText("After a while"));
 }

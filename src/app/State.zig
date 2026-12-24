@@ -88,6 +88,7 @@ pub fn init(s: *State, gpa: std.mem.Allocator, io: std.Io, player: *Player, scre
 pub fn deinit(s: *State) void {
     if (s.remote) |remote| remote.end();
     s.script_fonts.deinit();
+    s.settings_window.deinit();
     s.timer.deinit();
     s.queue.deinit();
     s.playback.deinit();
