@@ -1,5 +1,6 @@
 const std = @import("std");
 const Fixture = @import("Fixture.zig");
+const Folder = @import("Folder.zig");
 const theme = @import("zeno-ui").theme;
 const expect = std.testing.expect;
 
@@ -44,4 +45,20 @@ test "every size of window keeps its controls inside it" {
         var name: [32]u8 = undefined;
         try f.shoot(try std.fmt.bufPrint(&name, "size-{d}", .{size[0]}));
     }
+}
+test "a theme of one's own that can't be read is told of, with the line, and the others work" {
+    var folder: Folder = .init();
+    defer folder.deinit();
+    const io = std.testing.io;
+    try folder.tmp.dir.createDirPath(io, "themes");
+    try folder.tmp.dir.writeFile(io, .{ .sub_path = "themes/mine.toml", .data = "[meta]\nname = \"Mine\"\n[colors.core]\nbackground = 'red'\n" });
+    // Lighter than white, which it can only be on paper.
+    try folder.tmp.dir.writeFile(io, .{ .sub_path = "themes/bright.toml", .data = "[meta]\nname = \"Bright\"\n[colors.core]\naccent = { name = \"#ffffff\", darker = 50 }\n" });
+    var f: Fixture = undefined;
+    try f.initAt(1180, 700, try folder.home());
+    defer f.deinit();
+    f.t.settle(0.5);
+    try expect(f.t.containsText("Couldn't read the theme mine"));
+    try expect(f.t.containsText("Line 4 of mine.toml"));
+    try expect(f.state.look.themes.find("bright") != null);
 }

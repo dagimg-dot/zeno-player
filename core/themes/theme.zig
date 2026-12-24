@@ -37,8 +37,6 @@ pub fn get(p: *const Palette, t: Token) Rgba {
     return p[@backingInt(t)];
 }
 
-pub const accents = [_]Token{ .blue, .cyan, .green, .yellow, .orange, .red, .magenta, .purple };
-
 const paths = blk: {
     var p: [count][]const u8 = @splat("");
     p[@backingInt(Token.background)] = "colors.core.background";
@@ -82,13 +80,13 @@ const Spec = struct {
 pub const Theme = struct {
     id: []const u8,
     name: []const u8,
-    description: []const u8 = "",
     parent: []const u8 = "",
     /// What the file says; the background's luminance decides `dark` for real.
     declared_light: bool = false,
     specs: [count]?Spec = @splat(null),
     palette: Palette = undefined,
     dark: bool = true,
+    /// Colours the file gives that can't be understood.
     unreadable: u8 = 0,
 
     pub fn color(t: *const Theme, tok: Token) Rgba {
@@ -101,7 +99,6 @@ pub fn parseTheme(a: std.mem.Allocator, id: []const u8, text: []const u8, proble
     var t: Theme = .{
         .id = try a.dupe(u8, id),
         .name = toml.getString(entries, "meta.name") orelse try a.dupe(u8, id),
-        .description = toml.getString(entries, "meta.description") orelse "",
         .declared_light = std.mem.eql(u8, toml.getString(entries, "meta.variant") orelse "", "light"),
     };
     const parent = toml.getString(entries, "meta.inherits") orelse "";

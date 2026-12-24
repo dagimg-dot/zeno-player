@@ -16,7 +16,28 @@ pub fn init(gpa: std.mem.Allocator, screen: *Screen, memory: *Memory) Look {
     core.themes.builtin.addAll(&look.themes);
     if (memory.folders) |at| system.settings.addUserThemes(memory.io, at, &look.themes);
     look.themes.resolveAll();
+    look.tellProblems();
     return look;
+}
+
+/// Of the person's own themes: all of Zeno's are sound.
+fn tellProblems(look: *const Look) void {
+    for (look.themes.themes.items) |*t| {
+        if (t.unreadable > 0) std.log.warn("theme {s}: {d} of its colours can't be read", .{ t.id, t.unreadable });
+    }
+    const problems = look.themes.problems.items;
+    for (problems) |p| std.log.warn("theme {s}, line {d}: should be {s}", .{ p.id, p.line, p.message });
+    if (problems.len == 0) return;
+    var title: [128]u8 = undefined;
+    var detail: [256]u8 = undefined;
+    const first = problems[0];
+    look.memory.notices.warn(
+        if (problems.len == 1)
+            std.fmt.bufPrint(&title, "Couldn't read the theme {s}", .{first.id}) catch "Couldn't read a theme"
+        else
+            std.fmt.bufPrint(&title, "Couldn't read {d} themes", .{problems.len}) catch "Couldn't read some themes",
+        std.fmt.bufPrint(&detail, "Line {d} of {s}.toml should be {s}.", .{ first.line, first.id, first.message }) catch "",
+    );
 }
 
 pub fn deinit(look: *Look) void {

@@ -43,7 +43,8 @@ pub const Rgba = struct {
     pub fn darker(c: Rgba, factor: u32) Rgba {
         if (factor == 0) return c;
         var hsv = toHsv(c);
-        hsv.v = hsv.v * 100 / @as(f32, @floatFromInt(factor));
+        // Under 100 it is lighter, as far as there is lighter.
+        hsv.v = @min(1, hsv.v * 100 / @as(f32, @floatFromInt(factor)));
         return fromHsv(hsv, c.a);
     }
 
@@ -152,6 +153,8 @@ test "darker and lighter follow Qt's HSV value scaling" {
     try std.testing.expect(Rgba.parse("#41425d").?.darker(110).eql(Rgba.parse("#3b3c55").?));
     try std.testing.expect(Rgba.parse("#808080").?.lighter(150).eql(Rgba.parse("#c0c0c0").?));
     try std.testing.expect(Rgba.white.lighter(150).eql(Rgba.white));
+    try std.testing.expect(Rgba.white.darker(50).eql(Rgba.white));
+    try std.testing.expect(Rgba.parse("#404040").?.darker(50).eql(Rgba.parse("#808080").?));
 }
 
 test "contrast ratio is 21 for black on white and 1 for a colour on itself" {
