@@ -84,6 +84,7 @@ pub const RenderParam = extern struct {
         opengl_init = 2,
         opengl_fbo = 3,
         advanced_control = 10,
+        next_frame_info = 11,
         block_for_target_time = 12,
         skip_rendering = 13,
         drm_display = 16,
@@ -118,6 +119,11 @@ pub const Framebuffer = extern struct {
     internal_format: c_int = 0,
 };
 
+pub const FrameInfo = extern struct {
+    flags: packed struct(u64) { present: bool, redrawn: bool, repeated: bool, _: u61 },
+    target_time: i64,
+};
+
 /// A picture is due, in what `mpv_render_context_update` answers.
 pub const update_frame = 1;
 
@@ -143,4 +149,5 @@ pub extern "c" fn mpv_render_context_create(out: *?*RenderContext, h: *Handle, p
 pub extern "c" fn mpv_render_context_free(r: *RenderContext) void;
 pub extern "c" fn mpv_render_context_set_update_callback(r: *RenderContext, wakeup: Wakeup, ctx: ?*anyopaque) void;
 pub extern "c" fn mpv_render_context_update(r: *RenderContext) u64;
+pub extern "c" fn mpv_render_context_get_info(r: *RenderContext, param: RenderParam) c_int;
 pub extern "c" fn mpv_render_context_render(r: *RenderContext, params: [*]const RenderParam) c_int;

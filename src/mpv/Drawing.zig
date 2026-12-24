@@ -67,6 +67,13 @@ pub fn due(d: Drawing) bool {
     return c.mpv_render_context_update(d.context) & c.update_frame != 0;
 }
 
+/// Whether the picture due is one not drawn before.
+pub fn hasNew(d: Drawing) bool {
+    var info: c.FrameInfo = undefined;
+    if (c.mpv_render_context_get_info(d.context, .{ .kind = .next_frame_info, .data = &info }) < 0) return false;
+    return info.flags.present and !info.flags.redrawn;
+}
+
 pub fn draw(d: Drawing, into: Framebuffer) void {
     const target: c.Framebuffer = .{ .fbo = @intCast(into.id), .width = @intCast(into.width), .height = @intCast(into.height) };
     _ = d.render(&.{

@@ -33,8 +33,12 @@ pub fn initPlayback(o: Playback) InitError!Client {
     return client;
 }
 
-pub fn initPreviews() InitError!Client {
-    return .init(&setup.previews);
+/// Whether a video of another shape than what it is drawn into has bars
+/// beside it, or is cut to fill it.
+pub const Fit = enum { whole, filling };
+
+pub fn initPreviews(fit: Fit) InitError!Client {
+    return .init(&(setup.previews ++ [_]option.Option{.{ "panscan", if (fit == .filling) "1" else "0" }}));
 }
 
 fn init(options: []const option.Option) InitError!Client {
@@ -192,8 +196,11 @@ fn setList(client: Client, name: [:0]const u8, items: []const [:0]const u8) void
     for (items) |item| client.command(&.{ "change-list", name, "append", item });
 }
 
-pub fn openAsIs(client: Client, path: [:0]const u8) void {
-    client.command(&.{ "loadfile", path });
+/// Opens it `percent` of the way in, for a client that shows single pictures.
+pub fn openStill(client: Client, file: File, path: [:0]const u8, percent: u8) void {
+    var buf: [16]u8 = undefined;
+    const start = std.fmt.bufPrintSentinel(&buf, "start={d}%", .{percent}, 0) catch unreachable; // It has the room.
+    client.commandFor(.{ .to = .opening, .file = file }, &.{ "loadfile", path, "replace", "-1", start });
 }
 
 pub fn stop(client: Client) void {

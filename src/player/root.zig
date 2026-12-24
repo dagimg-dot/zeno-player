@@ -3,6 +3,6 @@ pub const Previews = @import("Previews.zig");
 
 test {
     @import("std").testing.refAllDecls(@This());
-    _ = @import("PreviewDecoder.zig");
+    _ = @import("StillDecoder.zig");
     _ = @import("SubtitleSample.zig");
 }
