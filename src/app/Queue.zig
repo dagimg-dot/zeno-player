@@ -159,7 +159,11 @@ pub fn remove(q: *Queue, i: usize) void {
 pub fn finishRemoving(q: *Queue) void {
     const i = q.removing orelse return;
     q.removing = null;
-    if (i < q.playlist.paths.items.len) q.playlist.remove(i);
+    if (i >= q.playlist.paths.items.len) return;
+    q.playlist.remove(i);
+    // Now: an empty one isn't saved on quitting, where there may never have
+    // been any.
+    q.memory.saveSession(&q.playlist);
 }
 
 pub fn title(q: *const Queue) []const u8 {

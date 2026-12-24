@@ -232,3 +232,37 @@ fn inPanel(f: *Fixture, name: []const u8) ?nanoui.ui.Rect {
 fn onAny(f: *Fixture) bool {
     return f.state.queue.playlist.current != null;
 }
+
+test "a playlist that was emptied stays empty, and one without what played goes on after it" {
+    var folder: Folder = .init();
+    defer folder.deinit();
+    const links = try folder.links(&.{ "a.mkv", "b.mkv", "c.mkv" });
+    var f: Fixture = undefined;
+    {
+        try f.initAt(1180, 700, try folder.home());
+        defer f.deinit();
+        f.state.queue.openLinks(links, .replace);
+        try f.wait(Fixture.opened);
+        f.state.queue.play(1);
+        try f.wait(Fixture.opened);
+        f.state.queue.remove(1);
+        f.t.settle(0.2);
+        f.state.close();
+    }
+    {
+        try f.initAt(1180, 700, try folder.home());
+        defer f.deinit();
+        f.state.queue.restore();
+        try std.testing.expectEqualStrings("c", f.state.queue.title());
+        for (0..2) |_| {
+            f.state.queue.remove(0);
+            f.t.settle(0.2);
+        }
+        f.state.close();
+    }
+    try f.initAt(1180, 700, try folder.home());
+    defer f.deinit();
+    f.state.queue.restore();
+    try expectEqual(0, f.state.queue.playlist.paths.items.len);
+}
+

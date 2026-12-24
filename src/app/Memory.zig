@@ -83,6 +83,8 @@ pub fn session(m: *Memory, a: std.mem.Allocator) core.session.Session {
 
 pub fn saveSession(m: *Memory, playlist: *const core.Playlist) void {
     const at = m.folders orelse return;
-    system.history.saveSession(m.io, m.gpa, at.state, playlist.paths.items, playlist.current) catch |e|
+    // Without the file that was playing, the one after it goes on.
+    const current = playlist.current orelse playlist.next();
+    system.history.saveSession(m.io, m.gpa, at.state, playlist.paths.items, current) catch |e|
         std.log.warn("the playlist couldn't be saved: {t}", .{e});
 }
