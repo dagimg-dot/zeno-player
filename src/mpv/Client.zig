@@ -207,8 +207,8 @@ pub fn setPaused(client: Client, paused: bool) void {
     client.command(&.{ "set", "pause", if (paused) "yes" else "no" });
 }
 
-pub fn toggleMute(client: Client) void {
-    client.command(&.{ "cycle", "mute" });
+pub fn setMuted(client: Client, muted: bool) void {
+    client.command(&.{ "set", "mute", if (muted) "yes" else "no" });
 }
 
 /// Keyframes come at once; the very frame takes a moment.

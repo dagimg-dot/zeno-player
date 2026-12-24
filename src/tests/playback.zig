@@ -383,3 +383,16 @@ fn top(f: *Fixture, text: []const u8) ?f32 {
     }
     return null;
 }
+test "a volume changed twice while muted is heard" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    f.state.queue.open(&.{Fixture.long}, .replace);
+    try f.wait(Fixture.playing);
+    f.state.playback.toggleMute();
+    try f.expectOption("mute", "yes");
+    f.state.playback.setVolume(40);
+    f.state.playback.setVolume(42);
+    try f.expectOption("volume", "42.000000");
+    try f.expectOption("mute", "no");
+}

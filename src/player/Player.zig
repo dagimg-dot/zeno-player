@@ -291,7 +291,9 @@ pub fn setGain(p: *Player, decibels: f64) void {
 }
 
 pub fn toggleMute(p: *Player) void {
-    p.client.toggleMute();
+    // At once: a second change of the volume must not mute it again.
+    p.muted = !p.muted;
+    p.client.setMuted(p.muted);
 }
 
 pub fn scale(p: *Player, way: mpv.scaling.Way) void {
