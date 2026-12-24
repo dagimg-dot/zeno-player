@@ -10,8 +10,9 @@ pub fn handle(c: *nanoui.ui.Context, s: *State, keyboard: *bool, escape: fn (s: 
     if (c.input.pressed) keyboard.* = false;
     // What is typed into a field is meant for it alone.
     const typing = c.focus_is_text;
+    // nanoui moves the focus itself, and keeps the Tab that did it.
+    if (c.keyboard_modality and c.focus != 0 and !typing) keyboard.* = true;
     if (c.input.key) |key| switch (key) {
-        .tab => keyboard.* = true,
         .escape => if (typing) {
             c.focus = 0;
         } else escape(s),

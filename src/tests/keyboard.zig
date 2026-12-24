@@ -86,3 +86,33 @@ test "the README names every key" {
         }
     }
 }
+
+test "Tab moves between controls, and Space presses the one it is on" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    f.state.queue.open(&.{Fixture.clip}, .replace);
+    try f.wait(Fixture.opened);
+    f.state.queue.togglePause();
+    f.t.settle(0.3);
+    f.t.key(.tab);
+    try std.testing.expect(f.state.overlay.keyboard);
+    try std.testing.expect(f.t.ctx.focus != 0);
+
+    f.state.settings_window.show(.timer);
+    f.settings.settle(0.3);
+    // Backwards from nothing is the last one: Start timer.
+    f.settings.ctx.input.shift = true;
+    f.settings.key(.tab);
+    f.settings.ctx.input.shift = false;
+    f.settings.typeText(" ");
+    try std.testing.expect(f.state.timer.running != null);
+    try f.expectOption("pause", "yes");
+
+    // A click takes the focus away, and Space is the player's again.
+    try f.settings.clickText("Stop timer");
+    f.settings.frame();
+    try expectEqual(0, f.settings.ctx.focus);
+    f.settings.typeText(" ");
+    try f.expectOption("pause", "no");
+}
