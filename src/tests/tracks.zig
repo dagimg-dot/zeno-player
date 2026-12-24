@@ -308,7 +308,7 @@ test "the menu's mark follows a choice made elsewhere, also while paused" {
     try expect(f.state.activity.shows(&f.player));
 }
 
-test "the audio menu goes away with a file that has only one track" {
+test "the audio menu goes away with its button" {
     var f: Fixture = undefined;
     try f.init(1180, 700);
     defer f.deinit();
@@ -317,8 +317,8 @@ test "the audio menu goes away with a file that has only one track" {
     f.state.overlay.toggleTrackMenu(.audio);
     f.t.settle(0.3);
     try expect(f.state.overlay.menuOpen());
-    f.state.queue.next();
-    try f.wait(Fixture.playing);
+    // Too narrow for the button.
+    f.t.resize(320, 700);
     f.t.settle(0.3);
     try expect(!f.state.overlay.menuOpen());
 }

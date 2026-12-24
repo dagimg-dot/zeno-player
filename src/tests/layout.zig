@@ -87,12 +87,11 @@ test "a low window has room for a few subtitles" {
     f.state.overlay.toggleTrackMenu(.subtitle);
     f.t.settle(0.5);
     try f.shoot("low-subtitles");
-    var seen: usize = 0;
-    for ([_][]const u8{ "Off", "English", "French" }) |name| {
-        const r = f.t.findText(name) orelse continue;
-        if (r.y > 0 and r.y + r.h < 240) seen += 1;
+    // A row that is cut off can't be pressed.
+    for ([_][]const u8{ "English", "Amharic", "French" }, [_][]const u8{ "1", "2", "3" }) |name, id| {
+        try f.t.clickText(name);
+        try f.expectOption("sid", id);
     }
-    try expect(seen >= 3);
 }
 
 test "a warning keeps off the playlist and the title bar" {
