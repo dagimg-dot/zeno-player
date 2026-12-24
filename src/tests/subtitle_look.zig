@@ -125,9 +125,7 @@ test "the sample is where a real subtitle is, and as large" {
     f.player.setPaused(true);
     f.state.tracks.addSubtitles(&.{"src/tests/fixtures/sample.srt"});
     try f.wait(hasSample);
-    const real = for (f.player.tracks) |t| {
-        if (std.mem.endsWith(u8, t.file, "sample.srt")) break t.id;
-    } else unreachable;
+    const real = sampleTrack(&f).?;
 
     // Wide, tall, and small; the video fills none of them but the first.
     for ([_][2]u32{ .{ 1280, 720 }, .{ 700, 900 }, .{ 640, 270 } }) |size| {
@@ -157,8 +155,12 @@ test "the sample is where a real subtitle is, and as large" {
 }
 
 fn hasSample(f: *Fixture) bool {
-    for (f.player.tracks) |t| if (std.mem.endsWith(u8, t.file, "sample.srt")) return true;
-    return false;
+    return sampleTrack(f) != null;
+}
+
+fn sampleTrack(f: *Fixture) ?i64 {
+    for (f.player.tracks) |t| if (std.mem.endsWith(u8, t.file, "sample.srt")) return t.id;
+    return null;
 }
 
 /// The video's picture at one size, and what text covers of it.
@@ -178,7 +180,11 @@ const View = struct {
         var view: View = .{ .f = f, .size = size, .plain = plain, .now = try gpa.alignedAlloc(u8, .@"64", bytes) };
         errdefer gpa.free(view.now);
         f.state.tracks.select(.subtitle, null);
-        while (f.player.subtitle_sample.real) try view.draw(plain);
+        const until = Fixture.now() + 15;
+        while (f.player.subtitle_sample.real) {
+            if (Fixture.now() > until) return error.NeverHappened;
+            try view.draw(plain);
+        }
         for (0..10) |_| try view.draw(plain);
         return view;
     }
