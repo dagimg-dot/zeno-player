@@ -5,6 +5,7 @@ const context_menu = @import("context_menu.zig");
 const controls_bar = @import("controls_bar.zig");
 const frame = @import("frame.zig");
 const keys = @import("keys.zig");
+const last_call = @import("last_call.zig");
 const message = @import("message.zig");
 const side_panel = @import("side_panel.zig");
 const stage = @import("stage.zig");
@@ -38,6 +39,7 @@ pub fn window(s: *State, c: *ui.Context) void {
     if (way_out != null and locked) unlock.draw(c, s, k, stage_width, way_out.?);
     s.player.setSubtitleFloor(if (up) controls_bar.topPercent(c, stage_width) else 100);
     message.draw(c, s, k, stage_width);
+    last_call.draw(c, s, k, stage_width);
     side_panel.draw(c, s, k);
     context_menu.draw(c, s);
     s.notices.toaster.view(c);

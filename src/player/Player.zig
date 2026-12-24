@@ -37,6 +37,8 @@ paused: bool = false,
 muted: bool = false,
 /// Percent.
 volume: f64 = 100,
+/// Decibels louder than the volume says, for a fade.
+gain: f64 = 0,
 speed: core.Speed = .usual,
 loop: core.Loop = .{},
 /// The end was reached and the last picture is held.
@@ -252,6 +254,12 @@ pub fn setVolume(p: *Player, percent: f64) void {
     p.volume = std.math.clamp(percent, 0, 100);
     p.client.setVolume(p.volume);
     if (p.muted) p.toggleMute();
+}
+
+pub fn setGain(p: *Player, decibels: f64) void {
+    if (p.gain == decibels) return;
+    p.gain = decibels;
+    p.client.setGain(decibels);
 }
 
 pub fn toggleMute(p: *Player) void {

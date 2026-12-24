@@ -8,12 +8,17 @@ const State = app.State;
 /// `keyboard` is whether the keyboard moves the focus in the window at hand.
 pub fn handle(c: *nanoui.ui.Context, s: *State, keyboard: *bool, escape: fn (s: *State) void) void {
     if (c.input.pressed) keyboard.* = false;
+    // What is typed into a field is meant for it alone.
+    const typing = c.focus_is_text;
     if (c.input.key) |key| switch (key) {
         .tab => keyboard.* = true,
-        .escape => escape(s),
-        else => if (Command.forKey(@tagName(key), c.input.shift)) |command| run(s, command),
+        .escape => if (typing) {
+            c.focus = 0;
+        } else escape(s),
+        else => if (!typing) if (Command.forKey(@tagName(key), c.input.shift)) |command| run(s, command),
     };
 
+    if (typing) return;
     for (c.input.chars, 0..) |char, i| {
         // Space presses the control the keyboard is on, when it is on one.
         if (char == ' ' and keyboard.* and c.focus != 0) continue;

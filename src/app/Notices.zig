@@ -23,6 +23,15 @@ pub fn say(n: *Notices, comptime fmt: []const u8, args: anytype) void {
 }
 
 pub fn warn(n: *Notices, title: []const u8, detail: []const u8) void {
-    n.toaster.push(.{ .status = .warning, .title = title, .message = detail, .duration = 5 });
+    n.push(title, detail, 5);
+}
+
+/// For news to someone who may be away: it stays until it is closed.
+pub fn warnUntilSeen(n: *Notices, title: []const u8, detail: []const u8) void {
+    n.push(title, detail, 0);
+}
+
+fn push(n: *Notices, title: []const u8, detail: []const u8, seconds: f32) void {
+    n.toaster.push(.{ .status = .warning, .title = title, .message = detail, .duration = seconds });
     n.screen.redraw();
 }

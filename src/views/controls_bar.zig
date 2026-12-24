@@ -71,6 +71,7 @@ fn buttons(c: *ui.Context, s: *State, k: zeno_ui.Colors, width: f32) void {
     clock(c, s, k);
     if (!p.speed.isUsual()) speed(c, s, k);
     name(c, s, k, width > 640);
+    if (s.timer.running) |running| if (width > 420) timer(c, s, k, running);
 
     trackButton(c, s, k, .subtitle);
     if (p.trackCount(.audio) > 1) trackButton(c, s, k, .audio);
@@ -99,6 +100,20 @@ fn speed(c: *ui.Context, s: *State, k: zeno_ui.Colors) void {
     const text = c.print("{f}x", .{s.player.speed});
     ui.text(c, text, .{ .size = 13, .weight = .medium, .tabular = true, .color = k.accent });
     if (zeno_ui.controls.press(c, b, .{ .label = usual.label(s), .value = text })) usual.run(s);
+}
+
+fn timer(c: *ui.Context, s: *State, k: zeno_ui.Colors, running: core.Timer) void {
+    const command: app.Command = .timer;
+    ui.key(c, "timer");
+    var b = ui.div(c).row().h(34).px(8).gap(6).itemsCenter().rounded(9).hover(k.hover).control();
+    b = zeno_ui.tooltip.show(c, b, k, c.print("{f}", .{running}), command.key());
+    defer b.end();
+    zeno_ui.icon.draw(c, .timer, 19, k.accent);
+    var buf: [16]u8 = undefined;
+    var left: std.Io.Writer = .fixed(&buf);
+    running.writeLeft(&left) catch {}; // It always fits.
+    if (left.end > 0) ui.text(c, c.print("{s}", .{left.buffered()}), .{ .size = 13, .weight = .medium, .tabular = true, .color = k.accent });
+    if (zeno_ui.controls.press(c, b, .{ .label = command.label(s), .value = c.print("{f}", .{running}) })) command.run(s);
 }
 
 fn name(c: *ui.Context, s: *State, k: zeno_ui.Colors, shown: bool) void {

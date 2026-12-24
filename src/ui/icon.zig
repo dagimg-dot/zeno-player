@@ -20,6 +20,7 @@ pub const Name = enum {
     save,
     settings,
     subtitles,
+    timer,
     volume,
     volume_low,
     windowed,

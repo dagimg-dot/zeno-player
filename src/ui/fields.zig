@@ -45,6 +45,16 @@ pub fn choice(c: *ui.Context, k: theme.Colors, label: []const u8, comptime T: ty
     if (controls.segmented(c, k, "choices", names, &i)) value.* = values[i];
 }
 
+/// True when `value` was changed.
+pub fn line(c: *ui.Context, k: theme.Colors, label: []const u8, value: *ui.TextBuffer, placeholder: []const u8) bool {
+    ui.key(c, label);
+    const box = ui.div(c).column().wFull().gap(8);
+    defer box.end();
+    caption(c, k, label, "");
+    ui.key(c, "text");
+    return ui.textField(c, value, .{ .width = .fill, .size = 13, .placeholder = placeholder }).changed;
+}
+
 pub fn toggle(c: *ui.Context, k: theme.Colors, label: []const u8, on: *bool) void {
     ui.key(c, label);
     const row = ui.div(c).row().wFull().h(28).itemsCenter().control();

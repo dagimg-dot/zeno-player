@@ -7,7 +7,7 @@ const Screen = @import("zeno-screen").Screen;
 /// `view` to draw it, as in tests, only what it would show is kept.
 const SettingsWindow = @This();
 
-pub const Section = enum { subtitles, picture, themes, shortcuts };
+pub const Section = enum { subtitles, picture, timer, themes, shortcuts };
 
 screen: *Screen,
 notices: *Notices,

@@ -13,5 +13,6 @@ test {
     _ = @import("start.zig");
     _ = @import("subtitle_look.zig");
     _ = @import("themes.zig");
+    _ = @import("timer.zig");
     _ = @import("tracks.zig");
 }

@@ -225,6 +225,11 @@ pub fn setVolume(client: Client, percent: f64) void {
     client.setTo("volume", "{d:.0}", .{percent});
 }
 
+/// Decibels on top of the volume, which stays what it is.
+pub fn setGain(client: Client, decibels: f64) void {
+    client.setTo("volume-gain", "{d:.1}", .{decibels});
+}
+
 /// The sound keeps its pitch.
 pub fn setSpeed(client: Client, speed: core.Speed) void {
     client.setTo("speed", "{f}", .{speed});

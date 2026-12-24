@@ -1,5 +1,6 @@
 const std = @import("std");
 const builtin = @import("builtin");
+const core = @import("zeno-core");
 const mpv = @import("zeno-mpv");
 const nanoui = @import("nanoui");
 const Blurred = @import("Blurred.zig");
@@ -64,6 +65,12 @@ pub fn closeDialog(s: *Screen) void {
 
 pub fn setTitle(s: *Screen, title: []const u8) void {
     if (s.window) |window| window.setTitle(title);
+}
+
+/// Calls back once, on the main thread, whether or not the window is in sight
+/// by then.
+pub fn after(s: *Screen, milliseconds: u32, callback: core.Callback) void {
+    if (s.window != null) nanoui.App.after(milliseconds, callback.ctx, callback.call);
 }
 
 pub fn isFullScreen(s: *const Screen) bool {

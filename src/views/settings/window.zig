@@ -8,6 +8,7 @@ const picture = @import("picture.zig");
 const shortcuts = @import("shortcuts.zig");
 const subtitles = @import("subtitles.zig");
 const themes = @import("themes.zig");
+const timer = @import("timer.zig");
 
 const ui = nanoui.ui;
 const State = app.State;
@@ -32,6 +33,7 @@ pub fn window(s: *State, c: *ui.Context) void {
     switch (w.section) {
         .subtitles => subtitles.draw(c, s, k),
         .picture => picture.draw(c, s, k),
+        .timer => timer.draw(c, s, k),
         .themes => themes.draw(c, s, k),
         .shortcuts => shortcuts.draw(c, k, s),
     }
@@ -61,6 +63,7 @@ fn nameOf(section: Section) []const u8 {
     return switch (section) {
         .subtitles => "Subtitles",
         .picture => "Picture",
+        .timer => "Timer",
         .themes => "Themes",
         .shortcuts => "Shortcuts",
     };

@@ -12,6 +12,7 @@ const Picker = @import("Picker.zig");
 const Playback = @import("Playback.zig");
 const Queue = @import("Queue.zig");
 const SettingsWindow = @import("SettingsWindow.zig");
+const Timer = @import("Timer.zig");
 const Tracks = @import("Tracks.zig");
 const desktop = @import("desktop.zig");
 
@@ -32,6 +33,7 @@ activity: Activity,
 tracks: Tracks,
 playback: Playback,
 queue: Queue,
+timer: Timer,
 picker: Picker,
 overlay: Overlay,
 settings_window: SettingsWindow,
@@ -70,6 +72,8 @@ pub fn init(s: *State, gpa: std.mem.Allocator, io: std.Io, player: *Player, scre
         .opened = .of(s, fileOpened),
         .playlist = .init(gpa),
     };
+    s.timer = .{ .gpa = gpa, .io = io, .screen = screen, .notices = &s.notices, .memory = &s.memory, .player = player, .save = .of(s, close) };
+    s.timer.init();
     s.picker = .{ .gpa = gpa, .notices = &s.notices, .tracks = &s.tracks, .queue = &s.queue };
     s.overlay = .{};
     s.settings_window = .{ .screen = screen, .notices = &s.notices };
@@ -84,6 +88,7 @@ pub fn init(s: *State, gpa: std.mem.Allocator, io: std.Io, player: *Player, scre
 pub fn deinit(s: *State) void {
     if (s.remote) |remote| remote.end();
     s.script_fonts.deinit();
+    s.timer.deinit();
     s.queue.deinit();
     s.playback.deinit();
     s.look.deinit();
@@ -95,6 +100,7 @@ pub fn listen(s: *State) void {
     s.playback.previews.ready = screen_layer.onMain(s.screen, Screen.redraw);
     s.script_fonts.ready = screen_layer.onMain(s.screen, Screen.redraw);
     s.script_fonts.start();
+    s.timer.computer = .{ .obey = system.power.obey, .heard = screen_layer.onMain(&s.timer, Timer.hear) };
     s.remote = system.Remote.start(s.queue.gpa, s.queue.io, desktop.media_types, screen_layer.onMain(s, desktop.obey)) catch |e| none: {
         std.log.warn("media keys: {t}", .{e});
         break :none null;
@@ -118,8 +124,11 @@ fn onChanged(ctx: *anyopaque) void {
 fn onFinished(ctx: *anyopaque, how: Player.Finish) void {
     const s: *State = @ptrCast(@alignCast(ctx));
     switch (how) {
-        .ended => s.queue.next(),
-        .failed => |why| s.queue.failed(why),
+        .ended => if (!s.timer.ended(s.queue.playlist.next() == null)) s.queue.next(),
+        .failed => |why| {
+            s.queue.failed(why);
+            if (!s.player.open) _ = s.timer.ended(true);
+        },
     }
 }
 
@@ -134,6 +143,7 @@ fn fileOpened(s: *State) void {
     s.screen.redraw();
 }
 
+/// Saves what would be lost with the app.
 pub fn close(s: *State) void {
     s.playback.remember();
     if (s.queue.playlist.paths.items.len > 0) s.memory.saveSession(&s.queue.playlist);
