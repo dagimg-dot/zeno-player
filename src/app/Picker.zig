@@ -16,6 +16,8 @@ tracks: *Tracks,
 queue: *Queue,
 request: ?*system.picker.Request = null,
 purpose: Purpose = .open_files,
+/// The file that was open when it was asked for.
+file: u32 = 0,
 
 pub const Purpose = enum {
     open_files,
@@ -42,9 +44,11 @@ pub fn show(p: *Picker, purpose: Purpose) void {
     p.request = system.picker.Request.create(p.gpa, purpose.options(), screen.onMain(p, answer)) catch |e|
         return p.notices.warn("Couldn't open the file picker", @errorName(e));
     p.purpose = purpose;
+    p.file = p.queue.files_opened;
 }
 
-fn answer(p: *Picker) void {
+/// On the main thread, once `request` has what was picked.
+pub fn answer(p: *Picker) void {
     const r = p.request.?;
     p.request = null;
     defer r.destroy();
@@ -57,8 +61,13 @@ fn answer(p: *Picker) void {
     switch (p.purpose) {
         .open_files => p.queue.open(r.paths, .replace),
         .add_files => p.queue.open(r.paths, .add),
-        .add_subtitles => p.tracks.addSubtitles(r.paths),
+        .add_subtitles => p.addSubtitles(r.paths),
         .save_playlist => p.queue.save(r.paths[0]),
     }
     p.notices.screen.redraw();
+}
+
+fn addSubtitles(p: *Picker, paths: []const []const u8) void {
+    if (p.file != p.queue.files_opened) return p.notices.warn("The subtitles weren't added", "Another file began to play in the meantime.");
+    p.tracks.addSubtitles(paths);
 }

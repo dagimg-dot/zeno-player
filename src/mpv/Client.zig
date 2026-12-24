@@ -100,7 +100,7 @@ const Property = enum(u64) {
 
 /// What a command's answer is known by.
 const Reply = packed struct(u64) {
-    to: enum(u8) { nothing, opening, picture, _ } = .nothing,
+    to: enum(u8) { nothing, opening, picture, subtitles, _ } = .nothing,
     file: File = 0,
 };
 
@@ -120,6 +120,7 @@ pub fn next(client: Client) ?Event {
                 switch (reply.to) {
                     .opening => return .{ .opening = reply.file },
                     .picture => return .{ .picture_saved = e.@"error" >= 0 },
+                    .subtitles => if (e.@"error" < 0) return .{ .subtitles_refused = reply.file },
                     else => {},
                 }
             },
@@ -279,8 +280,9 @@ pub fn selectTrack(client: Client, kind: core.Track.Kind, id: ?i64) void {
     if (id) |n| client.setTo(name, "{d}", .{n}) else client.set(.{ name, "no" });
 }
 
-pub fn addSubtitle(client: Client, path: [:0]const u8) void {
-    client.command(&.{ "sub-add", path, "select" });
+/// To `file`, which is the one open.
+pub fn addSubtitle(client: Client, file: File, path: [:0]const u8) void {
+    client.commandFor(.{ .to = .subtitles, .file = file }, &.{ "sub-add", path, "select" });
 }
 
 /// All but the position, which has its own.

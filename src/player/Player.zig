@@ -18,6 +18,7 @@ pub const Listener = struct {
     changed: *const fn (ctx: *anyopaque) void,
     finished: *const fn (ctx: *anyopaque, how: Finish) void,
     picture_saved: *const fn (ctx: *anyopaque, saved: bool) void,
+    subtitles_refused: *const fn (ctx: *anyopaque) void,
 };
 
 pub const Direction = mpv.Client.Direction;
@@ -111,6 +112,9 @@ pub fn drain(p: *Player) void {
                 changed = true;
             },
             .picture_saved => |saved| if (p.listener) |l| l.picture_saved(l.ctx, saved),
+            .subtitles_refused => |file| if (p.open and file == p.file) {
+                if (p.listener) |l| l.subtitles_refused(l.ctx);
+            },
             else => {
                 p.update(event);
                 changed = true;
@@ -163,7 +167,7 @@ fn update(p: *Player, event: mpv.Event) void {
             p.open = false;
             p.finish(.{ .failed = why });
         },
-        .opening, .loaded, .arrived, .picture_saved => unreachable,
+        .opening, .loaded, .arrived, .picture_saved, .subtitles_refused => unreachable,
     }
 }
 
@@ -308,7 +312,7 @@ pub fn selectTrack(p: *Player, kind: core.Track.Kind, id: ?i64) void {
 }
 
 pub fn addSubtitle(p: *Player, path: [:0]const u8) void {
-    p.client.addSubtitle(path);
+    p.client.addSubtitle(p.file, path);
 }
 
 /// Keeps subtitles above `percent` of the picture's height, as when the

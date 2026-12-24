@@ -252,6 +252,37 @@ test "a language Zeno has no name for is remembered too" {
     defer arena.deinit();
     try expectEqual(2, (try f.state.tracks.rows(arena.allocator(), .subtitle))[0].id);
 }
+
+test "a subtitle file with nothing in it is told of, and one picked for another video isn't added" {
+    var folder: Folder = .init();
+    defer folder.deinit();
+    try folder.tmp.dir.writeFile(std.testing.io, .{ .sub_path = "empty.srt", .data = "nothing like subtitles" });
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    f.state.queue.open(&.{ Fixture.clip, Fixture.long }, .replace);
+    try f.wait(Fixture.opened);
+    f.state.tracks.addSubtitles(&.{try folder.path("empty.srt")});
+    try f.wait(struct {
+        fn done(x: *Fixture) bool {
+            return x.t.hasText("Couldn't add the subtitles");
+        }
+    }.done);
+
+    const picker = &f.state.picker;
+    picker.purpose = .add_subtitles;
+    picker.file = f.state.queue.files_opened;
+    f.state.queue.next();
+    try f.wait(Fixture.playing);
+    const request = try std.testing.allocator.create(system.picker.Request);
+    request.* = .{ .arena = .init(std.testing.allocator), .options = .{ .title = "" }, .done = undefined, .paths = &.{Fixture.subtitle} };
+    picker.request = request;
+    picker.answer();
+    f.t.settle(0.3);
+    try expect(f.t.hasText("The subtitles weren't added"));
+    try expectEqual(0, f.player.trackCount(.subtitle));
+}
+
 test "the menu's mark follows a choice made elsewhere, also while paused" {
     var f: Fixture = undefined;
     try f.init(1180, 700);

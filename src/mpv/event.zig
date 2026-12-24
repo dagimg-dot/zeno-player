@@ -23,5 +23,7 @@ pub const Event = union(enum) {
     /// The picture asked for by opening a file or by a seek is there.
     arrived,
     picture_saved: bool,
+    /// One of those added to this file can't be read.
+    subtitles_refused: File,
     failed: []const u8,
 };

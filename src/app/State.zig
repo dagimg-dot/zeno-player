@@ -109,7 +109,7 @@ pub fn listen(s: *State) void {
 }
 
 pub fn listener(s: *State) Player.Listener {
-    return .{ .ctx = s, .changed = onChanged, .finished = onFinished, .picture_saved = onPictureSaved };
+    return .{ .ctx = s, .changed = onChanged, .finished = onFinished, .picture_saved = onPictureSaved, .subtitles_refused = onSubtitlesRefused };
 }
 
 fn onChanged(ctx: *anyopaque) void {
@@ -136,6 +136,11 @@ fn onFinished(ctx: *anyopaque, how: Player.Finish) void {
 fn onPictureSaved(ctx: *anyopaque, saved: bool) void {
     const s: *State = @ptrCast(@alignCast(ctx));
     s.playback.pictureSaved(saved);
+}
+
+fn onSubtitlesRefused(ctx: *anyopaque) void {
+    const s: *State = @ptrCast(@alignCast(ctx));
+    s.notices.warn("Couldn't add the subtitles", "The file can't be read, or has no subtitles in it.");
 }
 
 fn fileOpened(s: *State) void {
