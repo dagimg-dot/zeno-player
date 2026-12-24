@@ -75,11 +75,12 @@ pub fn stop(r: *Renderer) void {
     r.thread.join();
 }
 
-/// In pixels.
+/// In pixels. For any change to the video's place: as many pixels may have
+/// come to cover another part of the window, and a paused picture is only
+/// put there by being drawn again.
 pub fn resize(r: *Renderer, width: u32, height: u32) void {
     r.monitor.lock();
     defer r.monitor.unlock();
-    if (r.width == width and r.height == height) return;
     r.width = width;
     r.height = height;
     r.askRedraw();
@@ -307,4 +308,12 @@ fn retire(r: *Renderer, gpu: *Gpu, s: *Slot) void {
     }
     gpu.destroyBuffer(&s.buffer);
     s.* = .{};
+}
+
+test "a paused picture is drawn again when the same pixels cover another part of the window" {
+    var r: Renderer = .{ .client = undefined, .ready = undefined, .nodes = undefined, .offered = &.{}, .monitor = .{ .io = std.testing.io } };
+    r.resize(2560, 1440);
+    r.redraw = false;
+    r.resize(2560, 1440);
+    try std.testing.expect(r.redraw);
 }
