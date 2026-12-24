@@ -1,0 +1,265 @@
+const std = @import("std");
+const Fixture = @import("Fixture.zig");
+const Folder = @import("Folder.zig");
+const controls_bar = @import("zeno-views").controls_bar;
+const expect = std.testing.expect;
+const expectEqual = std.testing.expectEqual;
+
+fn openLong(f: *Fixture) !void {
+    f.state.queue.open(&.{Fixture.long}, .replace);
+    try f.wait(Fixture.playing);
+}
+
+test "speed goes by tenths within its limits, shows, and a click brings back the usual" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    try openLong(&f);
+    f.t.typeText("ccccc");
+    try f.expectOption("speed", "1.500000");
+    f.t.settle(0.3);
+    try expect(f.t.hasText("Speed 1.5x"));
+    try f.shoot("speed");
+    f.t.advance(3);
+    try expect(!f.t.hasText("Speed 1.5x"));
+
+    f.state.playback.setSpeed(f.player.speed.faster(1000));
+    try f.expectOption("speed", "4.000000");
+    f.state.playback.setSpeed(f.player.speed.faster(-1000));
+    try f.expectOption("speed", "0.200000");
+    f.t.typeText("z");
+    try f.expectOption("speed", "1.000000");
+    f.t.typeText("x");
+    f.t.advance(3);
+    try f.t.clickText("0.9x");
+    try f.expectOption("speed", "1.000000");
+}
+
+test "keys say what they did" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    f.state.queue.open(&.{Fixture.clip}, .replace);
+    try f.wait(Fixture.opened);
+    const said = struct {
+        fn is(x: *Fixture, want: []const u8) !void {
+            x.t.settle(0.3);
+            try expect(x.t.hasText(want));
+        }
+    }.is;
+    f.t.key(.down);
+    try said(&f, "Volume 95%");
+    f.t.typeText("m");
+    try said(&f, "Muted");
+    f.t.typeText(".");
+    try said(&f, "Subtitle delay 0.1 s");
+    f.t.typeText("a");
+    try said(&f, "Audio: Japanese");
+    f.typeShifted("n");
+    try said(&f, "No chapters");
+    f.state.queue.togglePause();
+    f.t.key(.home);
+    try said(&f, "0:00 / 0:10");
+}
+
+fn shownSubtitle(f: *Fixture) ?i64 {
+    for (f.player.tracks) |t| if (t.kind == .subtitle and t.selected) return t.id;
+    return null;
+}
+
+fn third(f: *Fixture) bool {
+    return shownSubtitle(f) == 3;
+}
+
+fn none(f: *Fixture) bool {
+    return shownSubtitle(f) == null;
+}
+
+test "S goes round the subtitles and off" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    f.state.queue.open(&.{Fixture.clip}, .replace);
+    try f.wait(Fixture.opened);
+    f.state.player.selectTrack(.subtitle, 3);
+    try f.wait(third);
+    f.t.typeText("s");
+    try f.expectOption("sid", "no");
+    try std.testing.expectEqualStrings("Subtitles off", f.state.notices.message.slice());
+    try f.wait(none);
+    f.t.typeText("s");
+    try f.expectOption("sid", "1");
+    try std.testing.expectEqualStrings("Subtitles: English", f.state.notices.message.slice());
+}
+
+test "chapters are gone through, and named over the seek bar" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    try openLong(&f);
+    try expectEqual(3, f.player.chapters.len);
+    f.state.queue.togglePause();
+    f.typeShifted("n");
+    try expectEqual(60, f.player.time);
+    try std.testing.expectEqualStrings("The middle", f.state.notices.message.slice());
+    f.typeShifted("n");
+    f.typeShifted("n");
+    try expectEqual(130, f.player.time);
+    try std.testing.expectEqualStrings("Last chapter", f.state.notices.message.slice());
+    f.typeShifted("p");
+    try expectEqual(60, f.player.time);
+    f.state.playback.beginLoop();
+    f.state.playback.goTo(100);
+    f.state.playback.endLoop();
+
+    // Until the message is gone.
+    f.t.advance(3);
+    f.t.moveTo(590, controls_bar.place(.{ .w = 1180, .h = 700 }).y + 10 + 9);
+    try f.wait(struct {
+        fn done(x: *Fixture) bool {
+            return x.state.playback.previews.latest() != null;
+        }
+    }.done);
+    try expect(f.t.hasText("The middle"));
+    try f.shoot("chapters");
+}
+
+test "a stretch repeats until it is told to stop, and only in its file" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    try openLong(&f);
+    f.state.playback.goTo(62);
+    f.t.typeText("]");
+    f.state.playback.goTo(60);
+    f.t.typeText("[");
+    try std.testing.expectEqualStrings("Repeat 1:00 to 1:02", f.state.notices.message.slice());
+    f.state.playback.setSpeed(.{ .tenths = 40 });
+    // At four times the speed this goes round several times.
+    const until = Fixture.now() + 2;
+    var turns: usize = 0;
+    var last: f64 = 60;
+    while (Fixture.now() < until) {
+        f.player.drain();
+        const now = f.player.time;
+        if (now < last - 1) turns += 1;
+        last = now;
+        try expect(now < 63);
+        try std.testing.io.sleep(.fromMilliseconds(5), .awake);
+    }
+    try expect(turns >= 2);
+    f.t.typeText("\\");
+    try f.wait(struct {
+        fn done(x: *Fixture) bool {
+            return x.player.time > 64;
+        }
+    }.done);
+    f.state.playback.beginLoop();
+    f.state.queue.open(&.{Fixture.clip}, .replace);
+    try expectEqual(null, f.player.loop.from);
+    try f.expectOption("ab-loop-a", "no");
+}
+
+test "the sound goes on when a repeat is stopped close to its end" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    try f.watch();
+    try openLong(&f);
+    f.state.playback.setSpeed(.{ .tenths = 40 });
+    f.state.playback.goTo(60);
+    try f.wait(struct {
+        fn done(x: *Fixture) bool {
+            return x.player.time >= 60 and x.player.time < 61;
+        }
+    }.done);
+    f.player.setLoop(.{ .from = 60, .to = 64 });
+    try f.wait(struct {
+        fn done(x: *Fixture) bool {
+            return x.player.time >= 63;
+        }
+    }.done);
+    f.t.typeText("\\");
+    try f.wait(struct {
+        fn done(x: *Fixture) bool {
+            return x.player.time > 67;
+        }
+    }.done);
+    var buf: [32]u8 = undefined;
+    // mpv has no time for a sound that has ended.
+    try expect(f.player.client.text("audio-pts", &buf).len > 0);
+}
+
+/// By mpv's own word: the player shows a new time before mpv gets there.
+fn pausedAtTwenty(f: *Fixture) bool {
+    var at: [32]u8 = undefined;
+    var seeking: [8]u8 = undefined;
+    return f.player.paused and std.mem.startsWith(u8, f.player.client.text("time-pos", &at), "20.0") and
+        std.mem.eql(u8, f.player.client.text("seeking", &seeking), "no");
+}
+
+test "frames are stepped one at a time, both ways" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    try f.watch();
+    try openLong(&f);
+    f.state.queue.togglePause();
+    f.state.playback.goTo(20);
+    try f.wait(pausedAtTwenty);
+    f.t.typeText("e");
+    try f.wait(struct {
+        fn done(x: *Fixture) bool {
+            const frame = 0.5;
+            return @abs(x.player.time - 20 - frame) < 0.01;
+        }
+    }.done);
+    f.t.typeText("d");
+    try f.wait(struct {
+        fn done(x: *Fixture) bool {
+            return @abs(x.player.time - 20) < 0.01;
+        }
+    }.done);
+    try expect(f.player.paused);
+}
+
+test "the picture shown is saved as a file" {
+    var folder: Folder = .init();
+    defer folder.deinit();
+    var f: Fixture = undefined;
+    try f.initAt(1180, 700, try folder.home());
+    defer f.deinit();
+    try f.watch();
+    try openLong(&f);
+    f.state.queue.togglePause();
+    f.state.playback.goTo(20);
+    try f.wait(pausedAtTwenty);
+    f.t.typeText("k");
+    try f.wait(struct {
+        fn done(x: *Fixture) bool {
+            return std.mem.startsWith(u8, x.state.notices.message.slice(), "Saved");
+        }
+    }.done);
+    try std.testing.expectEqualStrings("Saved in Pictures/Zeno", f.state.notices.message.slice());
+    var head: [24]u8 = undefined;
+    const png = try folder.tmp.dir.readFile(std.testing.io, "Pictures/Zeno/long 0-00-20.000.png", &head);
+    try std.testing.expectEqualStrings("\x89PNG\r\n\x1a\n", png[0..8]);
+    try expectEqual(160, std.mem.readInt(u32, png[16..20], .big));
+}
+
+test "N with Caps Lock on is still the next file, and the menu has everything" {
+    var f: Fixture = undefined;
+    try f.init(1180, 800);
+    defer f.deinit();
+    f.state.queue.open(&.{ Fixture.clip, Fixture.long }, .replace);
+    try f.wait(Fixture.opened);
+    f.t.typeText("N");
+    try expectEqual(1, f.state.queue.playlist.current.?);
+    try f.wait(Fixture.playing);
+    f.state.overlay.openContextMenu(.{ .x = 200, .y = 40 });
+    f.t.settle(0.5);
+    try f.shoot("menu");
+    try expect(f.t.hasText("Quit"));
+    try f.t.clickText("Repeat from here");
+    try expect(f.player.loop.from != null);
+}

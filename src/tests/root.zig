@@ -1,0 +1,14 @@
+test {
+    _ = @import("icons.zig");
+    _ = @import("keyboard.zig");
+    _ = @import("picture.zig");
+    _ = @import("playback.zig");
+    _ = @import("playlist.zig");
+    _ = @import("resume.zig");
+    _ = @import("scripts.zig");
+    _ = @import("seek_preview.zig");
+    _ = @import("start.zig");
+    _ = @import("subtitle_look.zig");
+    _ = @import("themes.zig");
+    _ = @import("tracks.zig");
+}

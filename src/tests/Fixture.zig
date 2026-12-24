@@ -1,0 +1,121 @@
+const std = @import("std");
+const mpv = @import("zeno-mpv");
+const nanoui = @import("nanoui");
+const system = @import("zeno-system");
+const zeno_ui = @import("zeno-ui");
+const Player = @import("zeno-player").Player;
+const Screen = @import("zeno-screen").Screen;
+const State = @import("zeno-app").State;
+const view = @import("zeno-views").window;
+
+/// The app without a window: a real, silent mpv, the real state and views,
+/// and a tester that draws them offscreen.
+const Fixture = @This();
+
+/// Two audio tracks, two subtitles inside it, and one beside it.
+pub const clip = "src/tests/fixtures/clip.mkv";
+/// 200 seconds, with chapters at 0, 60 and 130: Opening, The middle, Credits.
+pub const long = "src/tests/fixtures/long.mkv";
+pub const subtitle = "src/tests/fixtures/clip.fr.srt";
+
+player: Player,
+screen: Screen,
+state: State,
+t: nanoui.ui.Tester,
+/// Takes the video's pictures, when `watch` was called.
+drawing: ?mpv.Drawing,
+
+/// `f` must stay where it is until `deinit`.
+pub fn init(f: *Fixture, width: f32, height: f32) !void {
+    return f.initAt(width, height, null);
+}
+
+/// With somewhere to save settings and positions.
+pub fn initAt(f: *Fixture, width: f32, height: f32, folders: ?system.Folders) !void {
+    try std.testing.expect(zeno_ui.fonts.register());
+    f.drawing = null;
+    f.screen = .{};
+    f.player = try .init(std.testing.allocator, .{ .silent = true, .hwdec = "no" });
+    errdefer f.player.deinit();
+    f.state.init(std.testing.allocator, std.testing.io, &f.player, &f.screen, folders);
+    errdefer f.state.deinit();
+    // Events are read by `wait`, not by a main loop.
+    f.player.listener = f.state.listener();
+    try f.t.init(std.testing.allocator, .init(&f.state, view), .{
+        .width = width,
+        .height = height,
+        .scale = 1.5,
+        .theme = zeno_ui.theme.uiTheme(zeno_ui.theme.colors(f.state.look.themeFor(true))),
+    });
+}
+
+pub fn deinit(f: *Fixture) void {
+    f.t.deinit();
+    f.state.deinit();
+    if (f.drawing) |drawing| drawing.deinit();
+    f.player.deinit();
+}
+
+/// Gives mpv somewhere to show video, so that there are pictures to step
+/// through and save. Before anything is opened.
+pub fn watch(f: *Fixture) !void {
+    f.drawing = try .software(f.player.client);
+}
+
+fn takePicture(f: *Fixture) !void {
+    const drawing = f.drawing orelse return;
+    if (!drawing.due()) return;
+    var pixels: [64 * 36 * 4]u8 align(64) = undefined;
+    if (!drawing.drawPixels(.{ .width = 64, .height = 36, .bytes = &pixels })) return error.CannotDraw;
+}
+
+pub fn typeShifted(f: *Fixture, text: []const u8) void {
+    f.t.ctx.input.shift = true;
+    f.t.typeText(text);
+    f.t.ctx.input.shift = false;
+}
+
+/// Waits for mpv's own `option` to read `want`: commands are carried out in
+/// order, a little after they are sent.
+pub fn expectOption(f: *Fixture, option: [:0]const u8, want: []const u8) !void {
+    var buf: [64]u8 = undefined;
+    for (0..200) |_| {
+        if (std.mem.eql(u8, f.player.client.text(option, &buf), want)) return;
+        try std.testing.io.sleep(.fromMilliseconds(5), .awake);
+    }
+    try std.testing.expectEqualStrings(want, f.player.client.text(option, &buf));
+}
+
+/// Reads mpv's news and draws until `done`.
+pub fn wait(f: *Fixture, comptime done: fn (f: *Fixture) bool) !void {
+    // A busy machine is slow, not wrong.
+    const until = now() + 15;
+    while (now() < until) {
+        f.player.drain();
+        try f.takePicture();
+        if (done(f)) return f.t.settle(0.5);
+        f.t.frame();
+        try std.testing.io.sleep(.fromMilliseconds(5), .awake);
+    }
+    return error.NeverHappened;
+}
+
+pub fn now() f64 {
+    return system.clock.now(std.testing.io);
+}
+
+pub fn opened(f: *Fixture) bool {
+    return f.player.duration > 0 and f.player.tracks.len > 0;
+}
+
+/// For files without the tracks `opened` looks for.
+pub fn playing(f: *Fixture) bool {
+    return f.player.duration > 0 and f.player.open;
+}
+
+/// Writes what is drawn to `$ZENO_SHOTS/name.png`, when that is set.
+pub fn shoot(f: *Fixture, name: []const u8) !void {
+    const dir = system.env.get("ZENO_SHOTS") orelse return;
+    var buf: [512]u8 = undefined;
+    try f.t.screenshot(try std.fmt.bufPrint(&buf, "{s}/{s}.png", .{ dir, name }));
+}
