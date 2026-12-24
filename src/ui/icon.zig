@@ -30,6 +30,7 @@ pub const Name = enum {
     timer,
     volume,
     volume_low,
+    warning,
     windowed,
 
     fn bytes(n: Name) []const u8 {

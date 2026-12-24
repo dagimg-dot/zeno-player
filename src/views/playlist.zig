@@ -8,6 +8,7 @@ const ui = nanoui.ui;
 const controls = zeno_ui.controls;
 const drop_zone = zeno_ui.drop_zone;
 
+pub const header_height = 56;
 const row_height = 40;
 /// Of a row under the pointer: its number, the button and what is between.
 const beside_name = 88;
@@ -39,7 +40,7 @@ pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, box: ui.Div, foot: f32
 }
 
 fn header(c: *ui.Context, s: *State, k: zeno_ui.Colors, count: usize) void {
-    const row = ui.div(c).row().wFull().h(56).pl(18).pr(10).gap(2).itemsCenter();
+    const row = ui.div(c).row().wFull().h(header_height).pl(18).pr(10).gap(2).itemsCenter();
     defer row.end();
     ui.text(c, "Playlist", .{ .size = zeno_ui.text_size.title, .weight = .semibold, .color = k.text });
     ui.spacer(c);

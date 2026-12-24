@@ -80,6 +80,38 @@ test "all of the right-click menu can be reached in a low window" {
     try expect(!f.state.overlay.menuOpen());
 }
 
+test "a warning keeps off the playlist and the title bar" {
+    var f: Fixture = undefined;
+    try startFull(&f, 1180, 700);
+    defer f.deinit();
+    f.screen.without_window.title_bar = 39;
+    f.state.overlay.playlist = true;
+    f.state.notices.warn("Couldn't save the picture", "There is no room left on the disk, and this goes on for more than a line.");
+    f.t.settle(1);
+    try f.shoot("warning");
+    const title = f.t.findText("Couldn't save the picture").?;
+    const detail = f.t.findText("There is no room left on the disk, and this goes on for more than a line.").?;
+    // As tall as its words, so that no more of the video is behind it.
+    for (f.t.ctx.nodes.items) |n| if (n.rect.w == 360) try expect(n.rect.h < 90 and n.rect.y + n.rect.h > detail.y + detail.h);
+    try expect(title.y >= 39 and title.x + title.w < 840);
+
+    // The pointer holds it there, and it goes when that leaves.
+    f.t.moveTo(title.x + 5, title.y + 5);
+    f.t.advance(8);
+    try expect(f.t.hasText("Couldn't save the picture"));
+    f.t.moveTo(300, 300);
+    f.t.advance(1);
+    try expect(!f.t.hasText("Couldn't save the picture"));
+
+    f.state.notices.warnUntilSeen("The computer couldn't sleep", "");
+    f.t.advance(30);
+    try expect(f.t.hasText("The computer couldn't sleep"));
+    const stays = f.t.findText("The computer couldn't sleep").?;
+    f.t.click(840 - 16 - 24, stays.y + 8);
+    f.t.settle(1);
+    try expect(!f.t.hasText("The computer couldn't sleep"));
+}
+
 test "a name that is cut in the playlist is told in full under the pointer" {
     var f: Fixture = undefined;
     try startFull(&f, 1180, 700);
@@ -105,4 +137,28 @@ fn expectScale(t: *const nanoui.ui.Tester) !void {
         },
         else => {},
     };
+}
+
+test "text comes in three sizes everywhere" {
+    var f: Fixture = undefined;
+    try startFull(&f, 1180, 700);
+    defer f.deinit();
+    f.state.overlay.playlist = true;
+    f.state.notices.warn("Title", "Detail");
+    for ([_]enum { context, subtitles, none }{ .context, .subtitles, .none }) |menu| {
+        switch (menu) {
+            .context => f.state.overlay.openContextMenu(.{ .x = 200, .y = 100 }),
+            .subtitles => f.state.overlay.toggleTrackMenu(.subtitle),
+            .none => {},
+        }
+        f.t.settle(0.5);
+        try expectScale(&f.t);
+        f.state.overlay.context_menu = false;
+        f.state.overlay.track_menu = null;
+    }
+    for (std.enums.values(app.Section)) |section| {
+        f.state.settings_window.show(section);
+        f.settings.settle(0.5);
+        try expectScale(&f.settings);
+    }
 }

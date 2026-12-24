@@ -27,6 +27,12 @@ pub fn stage(c: *const ui.Context, s: *const State) ui.Rect {
     return .{ .y = top, .w = w, .h = @max(0, c.size.h - top) };
 }
 
+/// What it has under its title and buttons, when it covers `under`.
+pub fn list(under: ui.Rect) ui.Rect {
+    const y = @min(playlist.header_height, under.h);
+    return .{ .x = under.x, .y = under.y + y, .w = under.w, .h = under.h - y };
+}
+
 pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors) void {
     const open = zeno_ui.motion.reveal(c, "side-panel", s.overlay.playlist) orelse return;
     const w = width(c);

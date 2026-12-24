@@ -10,6 +10,7 @@ const message = @import("message.zig");
 const side_panel = @import("side_panel.zig");
 const stage = @import("stage.zig");
 const unlock = @import("unlock.zig");
+const warnings = @import("warnings.zig");
 
 const ui = nanoui.ui;
 const State = app.State;
@@ -43,7 +44,7 @@ pub fn window(s: *State, c: *ui.Context) void {
     last_call.draw(c, s, k, video);
     side_panel.draw(c, s, k);
     context_menu.draw(c, s, k);
-    s.notices.toaster.view(c);
+    warnings.draw(c, s, k, if (side_panel.covers(c, s)) side_panel.list(video) else video);
     s.script_fonts.prepare(c);
 
     s.screen.hidePointer(!up and s.activity.left() == 0 and c.input.mouse.x < video.w);
