@@ -13,7 +13,7 @@ pub fn load(io: std.Io, scratch: std.mem.Allocator, at: Folders) Settings {
 }
 
 pub fn save(io: std.Io, at: Folders, s: *const Settings) !void {
-    var text: [2048]u8 = undefined;
+    var text: [4096]u8 = undefined;
     var w: std.Io.Writer = .fixed(&text);
     try s.write(&w);
 

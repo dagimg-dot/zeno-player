@@ -3,6 +3,7 @@ const toml = @import("toml.zig");
 const language = @import("tracks/language.zig");
 const SubtitleStyle = @import("tracks/SubtitleStyle.zig");
 const Text = @import("text.zig").Text;
+const Timer = @import("playback/Timer.zig");
 
 pub const Appearance = enum { system, light, dark };
 
@@ -10,6 +11,9 @@ pub const Appearance = enum { system, light, dark };
 pub const ThemeId = Text(64);
 /// A language's code as files carry it, such as "eng" or "pt-BR"; "" for none.
 pub const Language = Text(16);
+
+/// What a shell is given; "" for none.
+pub const Command = Text(200);
 
 pub const Settings = struct {
     appearance: Appearance = .dark,
@@ -20,6 +24,11 @@ pub const Settings = struct {
     subtitles: SubtitleStyle = .default,
     subtitle_language: Language = .{},
     audio_language: Language = .{},
+    /// What was last set. Whether it runs is never kept.
+    timer: Timer.Plan = .{},
+    /// Run in place of asking the system.
+    sleep_command: Command = .{},
+    shut_down_command: Command = .{},
 
     /// Settings from a file's text. Anything missing or unreadable keeps its default.
     pub fn parse(scratch: std.mem.Allocator, text: []const u8) Settings {
@@ -40,6 +49,12 @@ pub const Settings = struct {
         look.restyle = boolean(entries, "subtitles.restyle_ass") orelse look.restyle;
         if (toml.getString(entries, "languages.subtitles")) |v| if (language.isCode(v)) s.subtitle_language.set(v);
         if (toml.getString(entries, "languages.audio")) |v| if (language.isCode(v)) s.audio_language.set(v);
+        if (toml.getString(entries, "timer.when")) |v| s.timer.when = std.meta.stringToEnum(Timer.When, v) orelse s.timer.when;
+        s.timer.minutes = whole(entries, "timer.minutes", Timer.least_minutes, Timer.most_minutes) orelse s.timer.minutes;
+        if (toml.getString(entries, "timer.action")) |v| s.timer.action = std.meta.stringToEnum(Timer.Action, v) orelse s.timer.action;
+        // One cut short could do something else.
+        if (toml.getString(entries, "timer.sleep_command")) |v| if (v.len <= s.sleep_command.buf.len) s.sleep_command.set(v);
+        if (toml.getString(entries, "timer.shut_down_command")) |v| if (v.len <= s.shut_down_command.buf.len) s.shut_down_command.set(v);
         return s;
     }
 
@@ -68,11 +83,19 @@ pub const Settings = struct {
             \\subtitles = "{s}"
             \\audio = "{s}"
             \\
+            \\[timer]
+            \\when = "{t}"
+            \\minutes = {d}
+            \\action = "{t}"
+            \\sleep_command = {f}
+            \\shut_down_command = {f}
+            \\
         , .{
-            s.appearance,             s.dark_theme.slice(), s.light_theme.slice(), s.volume,
-            s.subtitles.size,         s.subtitles.position, s.subtitles.color,     s.subtitles.font,
-            s.subtitles.edge,         s.subtitles.bold,     s.subtitles.restyle,   s.subtitle_language.slice(),
-            s.audio_language.slice(),
+            s.appearance,                           s.dark_theme.slice(),                       s.light_theme.slice(), s.volume,
+            s.subtitles.size,                       s.subtitles.position,                       s.subtitles.color,     s.subtitles.font,
+            s.subtitles.edge,                       s.subtitles.bold,                           s.subtitles.restyle,   s.subtitle_language.slice(),
+            s.audio_language.slice(),               s.timer.when,                               s.timer.minutes,       s.timer.action,
+            toml.inQuotes(s.sleep_command.slice()), toml.inQuotes(s.shut_down_command.slice()),
         });
     }
 };
@@ -109,8 +132,8 @@ test "settings round-trip through their file" {
         .bold = true,
         .edge = .box,
         .restyle = true,
-    }, .subtitle_language = .init("amh"), .audio_language = .init("pt-BR") };
-    var buf: [1024]u8 = undefined;
+    }, .subtitle_language = .init("amh"), .audio_language = .init("pt-BR"), .timer = .{ .when = .playlist, .minutes = 45, .action = .shut_down }, .sleep_command = .init("notify \"Good night\" && systemctl hibernate") };
+    var buf: [2048]u8 = undefined;
     var w: std.Io.Writer = .fixed(&buf);
     try s.write(&w);
     const back = Settings.parse(arena.allocator(), w.buffered());
@@ -121,6 +144,9 @@ test "settings round-trip through their file" {
     try std.testing.expectEqual(s.subtitles, back.subtitles);
     try std.testing.expectEqualStrings("amh", back.subtitle_language.slice());
     try std.testing.expectEqualStrings("pt-BR", back.audio_language.slice());
+    try std.testing.expectEqual(s.timer, back.timer);
+    try std.testing.expectEqualStrings(s.sleep_command.slice(), back.sleep_command.slice());
+    try std.testing.expectEqualStrings("", back.shut_down_command.slice());
 }
 
 test "a broken or strange file keeps the defaults it can't read" {
@@ -139,11 +165,18 @@ test "a broken or strange file keeps the defaults it can't read" {
         \\bold = "yes"
         \\[languages]
         \\subtitles = "en-,sid=no"
+        \\[timer]
+        \\when = "tomorrow"
+        \\minutes = 1
+        \\action = "format"
     );
     try std.testing.expectEqual(Appearance.dark, s.appearance);
     try std.testing.expectEqualStrings("graphite-dark", s.dark_theme.slice());
     try std.testing.expectEqual(100, s.volume);
     try std.testing.expectEqual(SubtitleStyle.default, s.subtitles);
     try std.testing.expectEqualStrings("", s.subtitle_language.slice());
+    try std.testing.expectEqual(Timer.Plan{}, s.timer);
+    const long = try std.fmt.allocPrint(arena.allocator(), "[timer]\nsleep_command = \"{s}\"", .{@as([201]u8, @splat('x'))});
+    try std.testing.expectEqualStrings("", Settings.parse(arena.allocator(), long).sleep_command.slice());
     try std.testing.expectEqual(100, Settings.parse(arena.allocator(), "[sound\nvolume = 5").volume);
 }

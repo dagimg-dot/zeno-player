@@ -137,6 +137,22 @@ fn unescape(a: std.mem.Allocator, s: []const u8) error{ Invalid, OutOfMemory }![
     return out.items;
 }
 
+/// `text` as a file holds it, in quotes.
+pub fn inQuotes(text: []const u8) std.fmt.Alt([]const u8, writeQuoted) {
+    return .{ .data = text };
+}
+
+fn writeQuoted(text: []const u8, w: *std.Io.Writer) std.Io.Writer.Error!void {
+    try w.writeByte('"');
+    for (text) |char| switch (char) {
+        '\n' => try w.writeAll("\\n"),
+        '\t' => try w.writeAll("\\t"),
+        '"', '\\' => try w.writeAll(&.{ '\\', char }),
+        else => try w.writeByte(char),
+    };
+    try w.writeByte('"');
+}
+
 fn stripComment(line: []const u8) []const u8 {
     var quoted = false;
     var i: usize = 0;
@@ -211,4 +227,14 @@ test "escapes in strings" {
     var problem: Problem = .{};
     const entries = try parse(arena.allocator(), "description = \"Say \\\"hi\\\"\"\n", &problem);
     try std.testing.expectEqualStrings("Say \"hi\"", getString(entries, "description").?);
+}
+
+test "text comes back from quotes as it went in" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const text = "sh -c \"echo \\\"a\\\" # b\"\n\t'c'";
+    var buf: [80]u8 = undefined;
+    var problem: Problem = .{};
+    const entries = try parse(arena.allocator(), try std.fmt.bufPrint(&buf, "command = {f}", .{inQuotes(text)}), &problem);
+    try std.testing.expectEqualStrings(text, getString(entries, "command").?);
 }
