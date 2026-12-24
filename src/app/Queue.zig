@@ -1,6 +1,7 @@
 const std = @import("std");
 const core = @import("zeno-core");
 const system = @import("zeno-system");
+const Thumbnails = @import("zeno-player").Thumbnails;
 const Memory = @import("Memory.zig");
 const Notices = @import("Notices.zig");
 const Playback = @import("Playback.zig");
@@ -20,12 +21,14 @@ tracks: *Tracks,
 playback: *Playback,
 opened: core.Callback,
 playlist: core.Playlist,
+thumbnails: Thumbnails,
 /// To be taken out before the next frame.
 removing: ?usize = null,
 failures: u8 = 0,
 files_opened: u32 = 0,
 
 pub fn deinit(q: *Queue) void {
+    q.thumbnails.deinit();
     q.playlist.deinit();
 }
 

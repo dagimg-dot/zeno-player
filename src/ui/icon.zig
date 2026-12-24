@@ -12,6 +12,7 @@ pub const Name = enum {
     choose,
     close,
     documentation,
+    film,
     forward,
     fullscreen,
     github,

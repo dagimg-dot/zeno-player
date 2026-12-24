@@ -16,6 +16,7 @@ const Fixture = @This();
 pub const clip = "src/tests/fixtures/clip.mkv";
 /// 200 seconds, with chapters at 0, 60 and 130: Opening, The middle, Credits.
 pub const long = "src/tests/fixtures/long.mkv";
+pub const song = "src/tests/fixtures/song.mp3";
 pub const subtitle = "src/tests/fixtures/clip.fr.srt";
 
 const Key = std.meta.Child(@FieldType(@FieldType(nanoui.ui.Context, "input"), "key"));

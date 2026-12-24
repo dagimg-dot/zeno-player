@@ -120,7 +120,7 @@ test "the desktop is told a song's own name, but a video's file name" {
     defer f.deinit();
     const s = &f.state;
     // It brings the rest of its folder, of its own kind.
-    s.queue.open(&.{"src/tests/fixtures/song.mp3"}, .replace);
+    s.queue.open(&.{Fixture.song}, .replace);
     try f.wait(struct {
         fn done(x: *Fixture) bool {
             return x.player.tags.title.len > 0;

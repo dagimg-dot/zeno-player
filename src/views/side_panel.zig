@@ -7,6 +7,7 @@ const playlist = @import("playlist.zig");
 const ui = nanoui.ui;
 
 const wide = 340;
+const edge = 1;
 /// The least of the video worth showing beside the panel.
 const least_stage = 300;
 
@@ -49,12 +50,12 @@ pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors) void {
     const panel = ui.div(c).fixed().offset(c.size.w - w * open, top).size(w, h).layer(5).row().bg(k.page).clip();
     defer panel.end();
     _ = panel.interaction();
-    _ = c.leaf(.{ .width = .{ .px = 1 }, .height = .fill, .background = k.separator }, .none, null);
+    _ = c.leaf(.{ .width = .{ .px = edge }, .height = .fill, .background = k.separator }, .none, null);
 
     ui.key(c, "playlist");
     const content = ui.div(c).column().grow().w(0).hFull();
     defer content.end();
     const under = stage(c, s);
     const foot = if (covers(c, s) and s.player.open) under.y + under.h - controls_bar.place(under).y else 0;
-    playlist.draw(c, s, k, content, foot);
+    playlist.draw(c, s, k, content, w - edge, foot);
 }

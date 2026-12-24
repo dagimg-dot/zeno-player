@@ -12,6 +12,7 @@ test {
     _ = @import("resume.zig");
     _ = @import("scripts.zig");
     _ = @import("seek_preview.zig");
+    _ = @import("thumbnails.zig");
     _ = @import("settings.zig");
     _ = @import("start.zig");
     _ = @import("subtitle_look.zig");

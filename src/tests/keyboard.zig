@@ -157,7 +157,7 @@ test "the playlist follows the keyboard, and Delete takes a file out of it" {
         f.t.settle(0.1);
         const on = f.t.ctx.rects.get(f.t.ctx.focus).?;
         // Its rows are as wide as the panel lets them.
-        if (on.w < 300 or on.h != 40 or f.t.ctx.focus == last) continue;
+        if (on.w < 300 or on.h != 54 or f.t.ctx.focus == last) continue;
         last = f.t.ctx.focus;
         seen += 1;
         try std.testing.expect(on.y >= 56 and on.y + on.h <= 700);

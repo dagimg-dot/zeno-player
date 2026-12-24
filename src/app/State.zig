@@ -73,6 +73,7 @@ pub fn init(s: *State, gpa: std.mem.Allocator, io: std.Io, player: *Player, scre
         .playback = &s.playback,
         .opened = .of(s, fileOpened),
         .playlist = .init(gpa),
+        .thumbnails = .init(gpa, io),
     };
     s.timer = .{ .gpa = gpa, .io = io, .screen = screen, .notices = &s.notices, .memory = &s.memory, .player = player, .save = .of(s, close) };
     s.timer.init();
@@ -102,6 +103,7 @@ pub fn deinit(s: *State) void {
 pub fn listen(s: *State) void {
     s.player.listen(s.listener(), screen_layer.onMain(s.player, Player.drain));
     s.playback.previews.ready = screen_layer.onMain(s.screen, Screen.redraw);
+    s.queue.thumbnails.ready = s.playback.previews.ready;
     s.script_fonts.ready = screen_layer.onMain(s.screen, Screen.redrawAll);
     s.script_fonts.start();
     s.timer.computer = .{ .obey = system.power.obey, .heard = screen_layer.onMain(&s.timer, Timer.hear) };
