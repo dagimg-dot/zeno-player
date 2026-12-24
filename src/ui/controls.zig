@@ -60,19 +60,25 @@ fn activeFill(k: theme.Colors) ui.Color {
 }
 
 pub fn button(c: *ui.Context, k: theme.Colors, label: []const u8) bool {
-    return textButton(c, k, label, 34, .medium);
+    return textButton(c, k, label, 34, .medium, false);
+}
+
+/// For the one most likely to be wanted of those side by side.
+pub fn mainButton(c: *ui.Context, k: theme.Colors, label: []const u8) bool {
+    return textButton(c, k, label, 34, .semibold, true);
 }
 
 /// For what is seldom wanted, beside a title.
 pub fn smallButton(c: *ui.Context, k: theme.Colors, label: []const u8) bool {
-    return textButton(c, k, label, 28, .regular);
+    return textButton(c, k, label, 28, .regular, false);
 }
 
-fn textButton(c: *ui.Context, k: theme.Colors, label: []const u8, height: f32, weight: ui.Weight) bool {
+fn textButton(c: *ui.Context, k: theme.Colors, label: []const u8, height: f32, weight: ui.Weight, filled: bool) bool {
     ui.key(c, label);
-    const b = ui.div(c).row().h(height).px(height / 2 - 1).itemsCenter().rounded(scale.round.control).border(k.border).hover(k.hover).control();
+    const b = ui.div(c).row().h(height).px(height / 2 - 1).itemsCenter().rounded(scale.round.control).control();
     defer b.end();
-    ui.text(c, label, .{ .size = scale.text.body, .weight = weight, .color = k.text });
+    _ = if (filled) b.bg(k.accent).hover(k.accent.mix(k.page, 0.15)) else b.border(k.border).hover(k.hover);
+    ui.text(c, label, .{ .size = scale.text.body, .weight = weight, .color = if (filled) k.accent_text else k.text });
     return press(c, b, .{ .label = label });
 }
 

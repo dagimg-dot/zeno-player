@@ -104,8 +104,8 @@ fn welcome(c: *ui.Context, s: *State, k: zeno_ui.Colors, stage: ui.Div, seconds:
     {
         const row = ui.div(c).row().gap(10);
         defer row.end();
-        if (last and controls.button(c, k, "Continue")) s.queue.togglePause();
-        if (controls.button(c, k, "Open files")) s.picker.show(.open_files);
+        if (last and controls.mainButton(c, k, "Continue")) s.queue.togglePause();
+        if (if (last) controls.button(c, k, "Open files") else controls.mainButton(c, k, "Open files")) s.picker.show(.open_files);
     }
     if (last) ui.text(c, hint, .{ .size = zeno_ui.text_size.body, .color = k.secondary });
 }
