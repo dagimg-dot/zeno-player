@@ -25,7 +25,9 @@ fn plan(p: Page) void {
         g.pick(name(.then), Timer.Action, &wanted.action, &.{ "Pause", "Close Zeno", "Sleep", "Shut down" });
         if (!std.meta.eql(wanted, t.plan())) t.setPlan(wanted);
         if (app.Timer.moveOf(wanted.action)) |move| {
-            if (g.entry(name(.command), t.typed.getPtr(move), "Leave empty to ask the system")) t.commandTyped(move);
+            const command = t.typed.getPtr(move);
+            // Not before its letters are known.
+            if (p.s.script_fonts.covers(p.c, command.text()) and g.entry(name(.command), command, "Leave empty to ask the system")) t.commandTyped(move);
         }
     }
     obstacle(p);

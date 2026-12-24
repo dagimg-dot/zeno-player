@@ -99,7 +99,7 @@ pub fn deinit(s: *State) void {
 pub fn listen(s: *State) void {
     s.player.listen(s.listener(), screen_layer.onMain(s.player, Player.drain));
     s.playback.previews.ready = screen_layer.onMain(s.screen, Screen.redraw);
-    s.script_fonts.ready = screen_layer.onMain(s.screen, Screen.redraw);
+    s.script_fonts.ready = screen_layer.onMain(s.screen, Screen.redrawAll);
     s.script_fonts.start();
     s.timer.computer = .{ .obey = system.power.obey, .heard = screen_layer.onMain(&s.timer, Timer.hear) };
     s.remote = system.Remote.start(s.queue.gpa, s.queue.io, desktop.media_types, screen_layer.onMain(s, desktop.obey)) catch |e| none: {

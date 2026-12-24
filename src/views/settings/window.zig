@@ -44,6 +44,7 @@ pub fn window(s: *State, c: *ui.Context) void {
     defer keys.handle(c, s, typing, w.keyboard, escape);
     if (c.shortcut(.{ .key = ui.Shortcut.left, .alt = true })) w.back();
     if (c.shortcut(.{ .key = ui.Shortcut.right, .alt = true })) w.forward();
+    s.script_fonts.begin(c);
     const k = frame.begin(c, s, w.keyboard);
     if (c.input.pressed and c.hot == 0 and c.scrollbar_drag == null) {
         // Many desktops draw no title bar to hold it by.
@@ -51,6 +52,7 @@ pub fn window(s: *State, c: *ui.Context) void {
         c.input.down = false;
     }
 
+    defer s.script_fonts.prepare(c);
     const root = ui.div(c).sizeFull().row().bg(k.page);
     defer root.end();
     sidebar.draw(c, s, k);

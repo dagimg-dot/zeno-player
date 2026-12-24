@@ -54,7 +54,26 @@ test "a name waits blank for its font, and never holds the window up" {
     try expect(f.t.hasText("ድራማ ክፍል 1"));
     // Half a second in a debug build on a busy machine; it was over four.
     try expect(first < 0.5);
-    // nanoui never looks by itself: it was told of every character.
-    var chars = f.t.text.db.found.keyIterator();
-    while (chars.next()) |char| try expect(f.state.script_fonts.told.contains(char.*));
+    // nanoui never looks by itself: that opens one font after another.
+    try expect(f.t.text.db.loaded.count() < 15);
+}
+
+test "the settings window has the same letters, and waits as little" {
+    if (!hasEthiopic()) return error.SkipZigTest;
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    f.state.script_fonts.start();
+    try f.wait(fontsKnown);
+    // The player's window knows the letter first.
+    try expect(f.state.script_fonts.covers(&f.t.ctx, "ፊ"));
+    f.state.settings_window.show(.timer);
+    f.state.timer.setPlan(.{ .action = .sleep });
+    f.state.timer.typed.getPtr(.sleep).set("ፊልም");
+    f.settings.settle(0.3);
+    try f.settings.clickText("ፊልም");
+    f.settings.typeText("ኛ");
+    f.settings.settle(0.3);
+    for ([_]u21{ 'ፊ', 'ኛ' }) |char| try expect(f.settings.text.db.found.get(char).? != null);
+    try expect(f.settings.text.db.loaded.count() < 15);
 }

@@ -20,7 +20,6 @@ thread: ?std.Thread = null,
 /// Set by the thread, last: `catalog` is the main thread's after it.
 known: std.atomic.Value(bool) = .init(false),
 catalog: ?system.fonts.Catalog = null,
-told: std.AutoHashMapUnmanaged(u21, void) = .empty,
 
 pub fn init(gpa: std.mem.Allocator) ScriptFonts {
     return .{ .gpa = gpa };
@@ -29,7 +28,6 @@ pub fn init(gpa: std.mem.Allocator) ScriptFonts {
 pub fn deinit(f: *ScriptFonts) void {
     if (f.thread) |thread| thread.join();
     if (f.catalog) |*catalog| catalog.deinit();
-    f.told.deinit(f.gpa);
 }
 
 /// `f` must stay where it is from here on.
@@ -46,6 +44,18 @@ fn find(f: *ScriptFonts) void {
     f.catalog = .read();
     f.known.store(true, .release);
     if (f.ready) |ready| ready.run();
+}
+
+/// To be called before a view with fields. A field measures what is typed as it
+/// takes it, and nanoui would then look for the letters itself, at length.
+pub fn begin(f: *ScriptFonts, c: *ui.Context) void {
+    f.start();
+    _ = f.covers(c, c.input.chars);
+    for (c.input.ops) |op| switch (op) {
+        .insert => |text| _ = f.covers(c, text),
+        .set_marked => |marked| _ = f.covers(c, marked.text),
+        else => {},
+    };
 }
 
 /// To be called once the view has made all its texts, before nanoui measures
@@ -80,19 +90,17 @@ pub fn covers(f: *ScriptFonts, c: *ui.Context, text: []const u8) bool {
 }
 
 fn coversChar(f: *ScriptFonts, c: *ui.Context, char: u21) bool {
-    if (f.told.contains(char)) return true;
+    // Every window has its own.
     const db = &c.text.db;
-    const own = if (db.family(fonts.family, 400, false)) |face| db.load(face) else null;
-    if (own == null or own.?.glyphIndex(char) == 0) {
-        if (!f.known.load(.acquire)) {
-            f.start();
-            return false;
-        }
-        // Null too: no font has it, and nanoui need not look for itself.
-        db.found.put(db.gpa, char, f.faceWith(db, char)) catch return true;
+    if (db.found.contains(char)) return true;
+    if (db.family(fonts.family, 400, false)) |face| if (db.load(face)) |own| if (own.glyphIndex(char) != 0) return true;
+    if (!f.known.load(.acquire)) {
+        f.start();
+        return false;
     }
-    // Without the memory to note it, it is looked up again.
-    f.told.put(f.gpa, char, {}) catch {};
+    // Null too: no font has it, and nanoui need not look for itself. Without
+    // the memory to note it, it is looked up again.
+    db.found.put(db.gpa, char, f.faceWith(db, char)) catch {};
     return true;
 }
 
