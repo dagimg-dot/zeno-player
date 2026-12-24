@@ -44,6 +44,8 @@ updated: bool = false,
 redraw: bool = false,
 quit: bool = false,
 started: ?anyerror!void = null,
+/// The compositor holds all buffers, and a picture waits for one.
+starving: bool = false,
 drawn: u64 = 0,
 starved: u64 = 0,
 /// `drawn` and `starved` when measuring began.
@@ -218,11 +220,13 @@ fn report(r: *Renderer, result: anyerror!void) void {
 
 const Turn = struct { updated: bool, redraw: bool, seen: bool };
 
-/// Waits for something to draw; null to quit.
+/// Waits for something to draw, and somewhere to; null to quit. mpv is heard
+/// even without a buffer: the main thread may wait for an answer from it, and
+/// only that thread gives buffers back.
 fn nextTurn(r: *Renderer) ?Turn {
     r.monitor.lock();
     defer r.monitor.unlock();
-    while (!r.updated and !r.redraw and !r.quit) r.monitor.wait();
+    while (!r.updated and !(r.redraw and r.hasRoom()) and !r.quit) r.monitor.wait();
     if (r.quit) return null;
 
     defer r.updated = false;
@@ -246,33 +250,36 @@ fn finish(r: *Renderer, slot: *Slot) void {
     r.ready.run();
 }
 
-/// A free buffer of the wanted size, waiting for one if the compositor holds
-/// them all. Null when quitting, or while there is no size yet.
+/// A free buffer of the wanted size. Null while there is no size yet, or when
+/// the compositor holds them all: then the picture is drawn once it lets go.
 fn acquire(r: *Renderer, gpu: *Gpu) ?*Slot {
     r.monitor.lock();
     defer r.monitor.unlock();
-    var waited = false;
-    while (!r.quit and r.width > 0 and r.height > 0) {
-        r.redraw = false;
-        if (r.fitting()) |s| {
-            s.state = .drawing;
-            return s;
-        }
-        if (r.spare()) |s| {
-            r.retire(gpu, s);
-            s.buffer = gpu.createBuffer(r.width, r.height) catch |e| {
-                std.log.err("video: no {d}x{d} buffer: {t}", .{ r.width, r.height, e });
-                return null;
-            };
-            s.state = .drawing;
-            return s;
-        }
-        if (!waited) r.starved += 1;
-        waited = true;
-        r.monitor.wait();
-    }
     r.redraw = false;
-    return null;
+    if (r.width == 0 or r.height == 0) return null;
+
+    const slot = r.fitting() orelse made: {
+        const s = r.spare() orelse {
+            if (!r.starving) r.starved += 1;
+            r.starving = true;
+            r.redraw = true;
+            return null;
+        };
+        r.retire(gpu, s);
+        s.buffer = gpu.createBuffer(r.width, r.height) catch |e| {
+            std.log.err("video: no {d}x{d} buffer: {t}", .{ r.width, r.height, e });
+            return null;
+        };
+        break :made s;
+    };
+    r.starving = false;
+    slot.state = .drawing;
+    return slot;
+}
+
+fn hasRoom(r: *const Renderer) bool {
+    for (&r.slots) |*s| if (s.state == .free or s.state == .empty) return true;
+    return false;
 }
 
 fn fitting(r: *Renderer) ?*Slot {
