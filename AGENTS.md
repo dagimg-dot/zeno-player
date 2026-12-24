@@ -41,7 +41,7 @@ src/tests/    the whole app, drawn offscreen
   - What several layers need is written once, in the lowest that can own it: times in `core.timecode`, the clock in `system.clock`, locks and waiting in `system.Monitor`, whole-file saving in `system/replace.zig`.
   - What Zeno needs from mpv goes through `mpv.Client`, in Zeno's words. No property name leaves `src/mpv`, except in `Bench.zig` and tests.
   - Views call what `src/app` offers, and don't change its fields, other than what is open in `Overlay`.
-- **Commands.** Everything with a key is a `Command` (`src/app/command.zig`): its name, key, when it is available and what it does, once for the keyboard, the menu, the buttons and their tooltips. A test keeps the README's table complete.
+- **Commands.** Everything with a key is a `Command` (`src/app/command.zig`): its name, key, when it is available and what it does, once for the keyboard, the menu, the buttons and their tooltips. A test keeps the README's table complete. The lock stops all of them in `Command.held`.
 - **Systems.** Code for one system lives in a `linux/` folder with a `dummy/` beside it, chosen in the folder's `root.zig`. Nothing else asks which system it is. `zig build check-cross` compiles all of it for Windows and macOS.
 - **Threads.** mpv's callbacks, the video, the previews and the fonts each have their own. Only the main thread touches the app: others wake it with `screen.onMain`.
 - **Frames.** mpv tells the time with every picture, but the window is drawn again only when what it shows changes (`Activity.shows`). The video never waits for the window.

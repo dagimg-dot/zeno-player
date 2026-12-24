@@ -33,6 +33,7 @@ pub const Command = enum {
     next_audio,
     save_picture,
     full_screen,
+    lock,
     playlist,
     subtitle_settings,
     picture_settings,
@@ -69,6 +70,7 @@ pub const Command = enum {
             .next_audio => "A",
             .save_picture => "K",
             .full_screen => "F",
+            .lock => "Shift L",
             .playlist => "L",
             .subtitle_settings => "U",
             .picture_settings => "I",
@@ -117,6 +119,7 @@ pub const Command = enum {
             .next_audio => "Audio track",
             .save_picture => "Save this picture",
             .full_screen => if (s.screen.isFullScreen()) "Leave full screen" else "Full screen",
+            .lock => if (s.overlay.locked) "Unlock" else "Lock controls",
             .playlist => "Playlist",
             .subtitle_settings => "Subtitle settings",
             .picture_settings => "Picture",
@@ -145,6 +148,7 @@ pub const Command = enum {
             .subtitles_later,
             .subtitles_on_time,
             .save_picture,
+            .lock,
             .add_subtitles,
             => s.player.open,
             else => true,
@@ -152,6 +156,7 @@ pub const Command = enum {
     }
 
     pub fn run(command: Command, s: *State) void {
+        if (command != .lock and held(s)) return;
         const p = s.player;
         switch (command) {
             .play => s.queue.togglePause(),
@@ -180,6 +185,7 @@ pub const Command = enum {
             .next_audio => s.tracks.cycle(.audio),
             .save_picture => s.playback.savePicture(),
             .full_screen => s.screen.setFullScreen(!s.screen.isFullScreen()),
+            .lock => toggleLock(s),
             .playlist => s.overlay.togglePanel(.playlist),
             .subtitle_settings => s.overlay.togglePanel(.subtitles),
             .picture_settings => s.overlay.togglePanel(.picture),
@@ -188,6 +194,25 @@ pub const Command = enum {
             .add_subtitles => s.picker.show(.add_subtitles),
             .quit => s.overlay.closing = true,
         }
+    }
+
+    fn toggleLock(s: *State) void {
+        if (s.overlay.locked) {
+            s.overlay.locked = false;
+            s.activity.stir();
+            s.notices.say("Unlocked", .{});
+        } else if (s.player.open) {
+            s.overlay.lock();
+            _ = held(s);
+        }
+    }
+
+    /// Whether the lock stops what a person is trying; if so it says how to
+    /// open it.
+    pub fn held(s: *State) bool {
+        if (!s.overlay.locked) return false;
+        s.notices.say("Locked. {s} unlocks", .{Command.key(.lock)});
+        return true;
     }
 };
 

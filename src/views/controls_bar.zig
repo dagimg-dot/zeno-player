@@ -76,6 +76,7 @@ fn buttons(c: *ui.Context, s: *State, k: zeno_ui.Colors, width: f32) void {
     if (p.trackCount(.audio) > 1) trackButton(c, s, k, .audio);
     if (width > 420) command_button.draw(c, s, k, .themes, .{ .icon = .themes, .active = s.overlay.panel == .themes });
     command_button.draw(c, s, k, .playlist, .{ .icon = .playlist, .active = s.overlay.panel == .playlist });
+    if (width > 460) command_button.draw(c, s, k, .lock, .{ .icon = .lock });
     command_button.draw(c, s, k, .full_screen, .{ .icon = if (s.screen.isFullScreen()) .windowed else .fullscreen });
 }
 

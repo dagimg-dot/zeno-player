@@ -22,6 +22,7 @@ pub fn handle(c: *nanoui.ui.Context, s: *State) void {
 }
 
 fn escape(s: *State) void {
+    if (Command.held(s)) return;
     // A menu closes itself.
     if (s.overlay.menuOpen()) return;
     if (s.overlay.panel != null) s.overlay.panel = null else if (s.screen.isFullScreen()) s.screen.setFullScreen(false);

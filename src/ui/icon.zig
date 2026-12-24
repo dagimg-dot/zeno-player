@@ -9,6 +9,7 @@ pub const Name = enum {
     check,
     close,
     fullscreen,
+    lock,
     muted,
     next,
     pause,

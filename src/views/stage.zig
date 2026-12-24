@@ -1,10 +1,11 @@
+const app = @import("zeno-app");
 const nanoui = @import("nanoui");
 const zeno_ui = @import("zeno-ui");
-const State = @import("zeno-app").State;
 const Trouble = @import("zeno-screen").Trouble;
 const side_panel = @import("side_panel.zig");
 
 const ui = nanoui.ui;
+const State = app.State;
 const controls = zeno_ui.controls;
 const drop_zone = zeno_ui.drop_zone;
 const logo = zeno_ui.logo;
@@ -26,7 +27,7 @@ pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, width: f32) void {
     ui.access.describe(c, stage.index, .{ .role = .group, .label = "Video" });
 
     // A panel that covers the stage takes the drops itself.
-    const takes_drops = !side_panel.covers(c, s);
+    const takes_drops = !side_panel.covers(c, s) and !s.overlay.locked;
     // Before anything is drawn: it frees the names of the last playlist.
     if (takes_drops) if (drop_zone.take(c, stage)) |links| s.queue.openLinks(links, .replace);
     const opening = motion.since(c, "start screen", !s.player.open);
@@ -46,6 +47,10 @@ pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, width: f32) void {
 
 fn pointer(c: *ui.Context, s: *State, stage: ui.Div) void {
     const it = stage.interaction();
+    if (s.overlay.locked) {
+        if (it.clicked or it.secondary_clicked) _ = app.Command.held(s);
+        return;
+    }
     if (it.double_clicked) {
         // The first click of the two paused it.
         s.queue.togglePause();

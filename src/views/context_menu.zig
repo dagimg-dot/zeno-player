@@ -26,6 +26,7 @@ pub fn draw(c: *nanoui.ui.Context, s: *State) void {
         .picture_settings,
         .themes,
         .full_screen,
+        .lock,
         null,
         .quit,
     };

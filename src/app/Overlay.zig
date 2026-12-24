@@ -16,6 +16,8 @@ seeking: ?f32 = null,
 find_playing: bool = false,
 keyboard: bool = false,
 closing: bool = false,
+/// Nothing but unlocking works, so that no stray key or click disturbs a film.
+locked: bool = false,
 
 pub fn togglePanel(o: *Overlay, panel: Panel) void {
     if (o.panel == panel) o.panel = null else o.openPanel(panel);
@@ -35,6 +37,15 @@ pub fn openContextMenu(o: *Overlay, at: nanoui.ui.Point) void {
     o.track_menu = null;
     o.context_menu = true;
     o.context_at = .{ .x = at.x, .y = at.y, .w = 0, .h = 0 };
+}
+
+pub fn lock(o: *Overlay) void {
+    o.panel = null;
+    o.track_menu = null;
+    o.context_menu = false;
+    o.seeking = null;
+    o.keyboard = false;
+    o.locked = true;
 }
 
 pub fn menuOpen(o: *const Overlay) bool {

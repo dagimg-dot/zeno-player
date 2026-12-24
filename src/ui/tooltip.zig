@@ -39,7 +39,7 @@ fn draw(tip: *const Tip, c: *ui.Context) void {
     if (tip.key.len > 0) keycap(c, tip.k, tip.key);
 }
 
-fn keycap(c: *ui.Context, k: theme.Colors, label: []const u8) void {
+pub fn keycap(c: *ui.Context, k: theme.Colors, label: []const u8) void {
     const cap = ui.div(c).row().h(20).minW(20).px(6).itemsCenter().justifyCenter().rounded(5)
         .bg(k.stripe).border(k.border).shadow(.{ .color = k.border, .blur = 0, .y = 1 });
     defer cap.end();
