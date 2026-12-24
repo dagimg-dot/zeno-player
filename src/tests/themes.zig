@@ -46,6 +46,7 @@ test "every size of window keeps its controls inside it" {
         try f.shoot(try std.fmt.bufPrint(&name, "size-{d}", .{size[0]}));
     }
 }
+
 test "a theme of one's own that can't be read is told of, with the line, and the others work" {
     var folder: Folder = .init();
     defer folder.deinit();
