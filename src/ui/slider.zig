@@ -5,7 +5,9 @@ const theme = @import("theme.zig");
 
 const ui = nanoui.ui;
 
-const knob: f32 = 13;
+/// Across, and while the pointer or the keyboard is on it.
+const knob: f32 = 10;
+const lively_knob: f32 = 13;
 
 pub const Slider = struct {
     interaction: ui.Interaction,
@@ -59,11 +61,10 @@ pub fn draw(c: *ui.Context, k: theme.Colors, width: ui.Length, height: f32, valu
         line(c, w * span.from, 3, height, 14, k.text);
         if (span.to) |to| line(c, w * to, 3, height, 14, k.text);
     }
-    if (lively) {
-        const x = std.math.clamp(filled - knob / 2, 0, @max(0, w - knob));
-        const dot = ui.div(c).absolute().offset(x, (height - knob) / 2).size(knob, knob).roundedFull().bg(k.accent).shadowSm();
-        dot.end();
-    }
+    const across = if (lively) lively_knob else knob;
+    const x = std.math.clamp(filled - across / 2, 0, @max(0, w - across));
+    const dot = ui.div(c).absolute().offset(x, (height - across) / 2).size(across, across).roundedFull().bg(k.accent).shadowSm();
+    dot.end();
     return .{
         .interaction = it,
         .pointer = if (w > 0) std.math.clamp((c.input.mouse.x - it.rect.?.x - inset) / w, 0, 1) else null,
@@ -83,11 +84,13 @@ test "the knob is where the track is filled to, with and without room for a ring
         var t: ui.Tester = undefined;
         try t.init(std.testing.allocator, .init(&case, Case.view), .{ .width = 200, .height = 24 });
         defer t.deinit();
-        t.moveTo(100, 12);
-        for (0..3) |_| t.frame();
-        const dot = for (t.ctx.nodes.items) |n| {
-            if (n.rect.w == knob) break n.rect;
-        } else return error.NoKnob;
-        try std.testing.expectApproxEqAbs(100, dot.x + dot.w / 2, 0.51);
+        for ([_]f32{ knob, lively_knob }) |across| {
+            for (0..3) |_| t.frame();
+            const dot = for (t.ctx.nodes.items) |n| {
+                if (n.rect.w == across) break n.rect;
+            } else return error.NoKnob;
+            try std.testing.expectApproxEqAbs(100, dot.x + dot.w / 2, 0.51);
+            t.moveTo(100, 12);
+        }
     }
 }
