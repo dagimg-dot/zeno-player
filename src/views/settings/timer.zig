@@ -25,8 +25,6 @@ fn plan(p: Page) void {
         g.pick(name(.then), Timer.Action, &wanted.action, &.{ "Pause", "Close Zeno", "Sleep", "Shut down" });
         if (!std.meta.eql(wanted, t.plan())) t.setPlan(wanted);
         if (app.Timer.moveOf(wanted.action)) |move| {
-            // Each keeps its own caret.
-            ui.key(p.c, @tagName(move));
             if (g.entry(name(.command), t.typed.getPtr(move), "Leave empty to ask the system")) t.commandTyped(move);
         }
     }

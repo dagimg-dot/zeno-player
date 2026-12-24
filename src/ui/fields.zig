@@ -148,7 +148,8 @@ pub const Group = struct {
     pub fn entry(g: *Group, name: []const u8, value: *ui.TextBuffer, placeholder: []const u8) bool {
         const d = g.row(name, "");
         defer d.end();
-        ui.key(g.c, "text");
+        // Each has its own caret, and its own way back with Ctrl Z.
+        ui.key(g.c, g.c.print("text-{x}", .{@intFromPtr(value)}));
         return ui.textField(g.c, value, .{ .width = .{ .px = 240 }, .size = 13, .placeholder = placeholder }).changed;
     }
 };

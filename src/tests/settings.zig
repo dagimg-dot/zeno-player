@@ -420,3 +420,21 @@ test "a page is scrolled by its bar without moving the window" {
     try expect(ctx.input.down and ctx.scrollbar_drag != null);
     f.settings.up();
 }
+
+test "Ctrl Z in one command doesn't bring back what was typed in the other" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    f.state.settings_window.show(.timer);
+    f.state.timer.setPlan(.{ .action = .sleep });
+    f.settings.settle(0.5);
+    try f.settings.clickText("Leave empty to ask the system");
+    f.settings.typeText("nap");
+    f.state.timer.setPlan(.{ .action = .shut_down });
+    f.settings.settle(0.5);
+    try f.settings.clickText("Leave empty to ask the system");
+    _ = f.settings.shortcut(.{ .key = 'z', .cmd = true });
+    f.settings.settle(0.2);
+    try std.testing.expectEqualStrings("", f.state.timer.typed.getPtr(.shut_down).text());
+    try std.testing.expectEqualStrings("nap", f.state.timer.typed.getPtr(.sleep).text());
+}
