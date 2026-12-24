@@ -131,7 +131,12 @@ pub fn look(t: *Timer, at: f64) void {
     const p = t.player;
     switch (timer.look(at, p.open and !p.paused and !p.ended)) {
         .none => {},
-        .changed => t.screen.redrawAll(),
+        .changed => {
+            t.player.setGain(timer.gain());
+            // It may wait for an end again, and its last minute is new then.
+            if (timer.due == null) t.warned = false;
+            t.screen.redrawAll();
+        },
         .last_call => {
             t.player.setGain(timer.gain());
             t.warn(timer.plan.action);

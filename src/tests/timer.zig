@@ -155,7 +155,10 @@ test "a timer for this file stops before the next, and one for the playlist afte
     f.t.settle(0.5);
     try expect(f.t.containsText("Closing Zeno in "));
 
-    // Whoever plays on isn't thrown out.
+    pass(&f, 30);
+    try std.testing.expect(f.player.gain < 0);
+
+    // Whoever plays on isn't thrown out, and hears the film as loud as before.
     f.player.setPaused(false);
     try f.wait(struct {
         fn done(x: *Fixture) bool {
@@ -164,6 +167,8 @@ test "a timer for this file stops before the next, and one for the playlist afte
     }.done);
     pass(&f, 5);
     try expect(!f.state.timer.running.?.isLastCall());
+    try f.expectOption("volume-gain", "0.000000");
+    try expect(!f.state.timer.warned);
 }
 
 test "a last file that can't be played ends the playlist too" {
