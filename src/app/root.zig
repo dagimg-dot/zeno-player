@@ -1,0 +1,8 @@
+pub const Command = @import("command.zig").Command;
+pub const Overlay = @import("Overlay.zig");
+pub const State = @import("State.zig");
+
+test {
+    @import("std").testing.refAllDecls(@This());
+    _ = @import("Message.zig");
+}

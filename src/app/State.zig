@@ -1,0 +1,128 @@
+const std = @import("std");
+const core = @import("zeno-core");
+const player_layer = @import("zeno-player");
+const screen_layer = @import("zeno-screen");
+const system = @import("zeno-system");
+const Activity = @import("Activity.zig");
+const Look = @import("Look.zig");
+const Memory = @import("Memory.zig");
+const Notices = @import("Notices.zig");
+const Overlay = @import("Overlay.zig");
+const Picker = @import("Picker.zig");
+const Playback = @import("Playback.zig");
+const Queue = @import("Queue.zig");
+const Tracks = @import("Tracks.zig");
+
+const Player = player_layer.Player;
+const Screen = screen_layer.Screen;
+const ScriptFonts = @import("zeno-ui").ScriptFonts;
+
+/// The parts of the app, each knowing only those above it here, and how the
+/// player's news reaches them.
+const State = @This();
+
+player: *Player,
+screen: *Screen,
+notices: Notices,
+memory: Memory,
+look: Look,
+activity: Activity,
+tracks: Tracks,
+playback: Playback,
+queue: Queue,
+picker: Picker,
+overlay: Overlay,
+script_fonts: ScriptFonts,
+frames: u64,
+
+/// `s` must stay where it is until `deinit`. Without `folders` nothing is
+/// saved.
+pub fn init(s: *State, gpa: std.mem.Allocator, io: std.Io, player: *Player, screen: *Screen, folders: ?system.Folders) void {
+    s.player = player;
+    s.screen = screen;
+    s.notices = .init(gpa, screen);
+    s.memory = .init(gpa, io, &s.notices, folders);
+    s.look = .init(gpa, &s.memory);
+    s.activity = .{ .io = io };
+    s.tracks = .{ .gpa = gpa, .player = player, .notices = &s.notices, .memory = &s.memory };
+    s.playback = .{
+        .gpa = gpa,
+        .io = io,
+        .player = player,
+        .notices = &s.notices,
+        .memory = &s.memory,
+        .tracks = &s.tracks,
+        .activity = &s.activity,
+        .previews = .init(gpa, io),
+    };
+    s.queue = .{
+        .gpa = gpa,
+        .io = io,
+        .notices = &s.notices,
+        .memory = &s.memory,
+        .tracks = &s.tracks,
+        .playback = &s.playback,
+        .opened = .of(s, fileOpened),
+        .playlist = .init(gpa),
+    };
+    s.picker = .{ .gpa = gpa, .notices = &s.notices, .tracks = &s.tracks, .queue = &s.queue };
+    s.overlay = .{};
+    s.script_fonts = .init(gpa);
+    s.frames = 0;
+
+    player.setVolume(@floatFromInt(s.memory.settings.volume));
+    player.setSubtitleStyle(s.memory.settings.subtitles);
+}
+
+pub fn deinit(s: *State) void {
+    s.script_fonts.deinit();
+    s.queue.deinit();
+    s.playback.deinit();
+    s.look.deinit();
+    s.notices.deinit();
+}
+
+pub fn listen(s: *State) void {
+    s.player.listen(s.listener(), screen_layer.onMain(s.player, Player.drain));
+    s.playback.previews.ready = screen_layer.onMain(s.screen, Screen.redraw);
+    s.script_fonts.ready = screen_layer.onMain(s.screen, Screen.redraw);
+    s.script_fonts.start();
+}
+
+pub fn listener(s: *State) Player.Listener {
+    return .{ .ctx = s, .changed = onChanged, .finished = onFinished, .picture_saved = onPictureSaved };
+}
+
+fn onChanged(ctx: *anyopaque) void {
+    const s: *State = @ptrCast(@alignCast(ctx));
+    if (s.player.duration > 0) s.queue.failures = 0;
+    s.screen.keepAwake(s.player.open and !s.player.paused);
+    s.playback.rememberSometimes();
+    // mpv tells the time for every picture; the window follows only what shows.
+    if (s.activity.shows(s.player)) s.screen.redraw();
+}
+
+fn onFinished(ctx: *anyopaque, how: Player.Finish) void {
+    const s: *State = @ptrCast(@alignCast(ctx));
+    switch (how) {
+        .ended => s.queue.next(),
+        .failed => |why| s.queue.failed(why),
+    }
+}
+
+fn onPictureSaved(ctx: *anyopaque, saved: bool) void {
+    const s: *State = @ptrCast(@alignCast(ctx));
+    s.playback.pictureSaved(saved);
+}
+
+fn fileOpened(s: *State) void {
+    s.overlay.fileOpened();
+    s.screen.setTitle(s.queue.title());
+    s.screen.redraw();
+}
+
+pub fn close(s: *State) void {
+    s.playback.remember();
+    if (s.queue.playlist.paths.items.len > 0) s.memory.saveSession(&s.queue.playlist);
+    s.memory.saveSettings();
+}
