@@ -53,9 +53,8 @@ test "a pointer at rest on the seek bar changes nothing, with a menu or the play
         const stage: f32 = if (f.state.overlay.playlist) 840 else 1180;
         const bar = controls_bar.place(.{ .w = stage, .h = 700 });
         f.t.moveTo(bar.x + bar.w * 0.6, bar.y + 10 + 9);
-        // Until its picture is there, and the message gone.
-        try rest(&f, 60);
-        const made = f.state.playback.previews.latest().?.serial;
+        const made = try lastPicture(&f);
+        // Until the message is gone.
         f.t.advance(3);
         const before = try f.t.render(std.testing.allocator);
         defer std.testing.allocator.free(before.bytes);
@@ -65,6 +64,22 @@ test "a pointer at rest on the seek bar changes nothing, with a menu or the play
         defer std.testing.allocator.free(after.bytes);
         try expect(std.mem.eql(u8, before.bytes, after.bytes));
     }
+}
+
+/// Waits until no new one has come for a while: the file's first may come
+/// before the one that was asked for.
+fn lastPicture(f: *Fixture) !u64 {
+    var last: u64 = 0;
+    var quiet: usize = 0;
+    const until = Fixture.now() + 15;
+    while (Fixture.now() < until) {
+        try rest(f, 1);
+        const picture_now = f.state.playback.previews.latest() orelse continue;
+        quiet = if (picture_now.serial == last) quiet + 1 else 0;
+        last = picture_now.serial;
+        if (quiet == 100) return last;
+    }
+    return error.NeverQuiet;
 }
 
 fn rest(f: *Fixture, frames: usize) !void {
@@ -101,4 +116,17 @@ test "the pointer over the seek bar shows the moment under it" {
 
     f.t.click(590, seekBarY());
     try std.testing.expectApproxEqAbs(5, f.player.time, 0.3);
+}
+
+test "a picture being drawn outlives the file it is of, but no longer" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    const previews = &f.state.playback.previews;
+    previews.setFile(Fixture.clip);
+    const hash = try picture(previews, 5, 0);
+    const shown = previews.latest().?.pixels.bytes;
+    previews.setFile(Fixture.long);
+    try expectEqual(hash, std.hash.Wyhash.hash(0, shown));
+    try expectEqual(null, previews.latest());
 }

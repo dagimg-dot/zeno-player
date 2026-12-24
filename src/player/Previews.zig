@@ -24,6 +24,9 @@ gpa: std.mem.Allocator,
 ready: ?core.Callback = null,
 /// What the main thread is drawing; the worker never touches it.
 shown: ?Picture = null,
+/// `shown` is of the file before, and only the frame being drawn may still
+/// need it.
+outdated: bool = false,
 thread: ?std.Thread = null,
 
 /// Guards all below.
@@ -72,7 +75,7 @@ pub fn setFile(p: *Previews, path: ?[]const u8) void {
     p.wanted = null;
     p.asked = null;
     p.drop(&p.fresh);
-    p.drop(&p.shown);
+    p.outdated = true;
     p.monitor.signal();
 }
 
@@ -107,10 +110,11 @@ pub fn request(p: *Previews, seconds: f64) void {
 pub fn latest(p: *Previews) ?Picture {
     p.monitor.lock();
     defer p.monitor.unlock();
-    if (p.fresh) |picture| {
+    if (p.fresh != null or p.outdated) {
         p.drop(&p.shown);
-        p.shown = picture;
+        p.shown = p.fresh;
         p.fresh = null;
+        p.outdated = false;
     }
     return p.shown;
 }
