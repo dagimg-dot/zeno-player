@@ -22,6 +22,11 @@ pub fn adopt(b: *Backend, window: *nanoui.Window) void {
     _ = .{ b, window };
 }
 
+/// These draw a title bar to hold it by.
+pub fn move(b: *Backend, window: *nanoui.Window) void {
+    _ = .{ b, window };
+}
+
 pub fn placeVideo(b: *Backend, width: f32) void {
     _ = .{ b, width };
 }

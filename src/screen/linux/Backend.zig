@@ -77,6 +77,11 @@ pub fn adopt(b: *Backend, window: *nanoui.Window) void {
     d.flush();
 }
 
+pub fn move(b: *Backend, window: *nanoui.Window) void {
+    _ = b;
+    window.startMove();
+}
+
 pub fn placeVideo(b: *Backend, width: f32) void {
     if (b.trouble == null) b.layer.place(width);
 }

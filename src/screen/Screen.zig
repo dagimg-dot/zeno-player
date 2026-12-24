@@ -63,6 +63,12 @@ pub fn closeDialog(s: *Screen) void {
     s.dialog.close();
 }
 
+/// The second window goes with the pointer for as long as the button now down
+/// is held. The desktop does it, and keeps the release to itself.
+pub fn moveDialog(s: *Screen) void {
+    if (s.dialog.window) |window| s.backend.move(window);
+}
+
 pub fn setTitle(s: *Screen, title: []const u8) void {
     if (s.window) |window| window.setTitle(title);
 }

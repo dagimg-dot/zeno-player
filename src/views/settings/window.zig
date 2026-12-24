@@ -45,6 +45,11 @@ pub fn window(s: *State, c: *ui.Context) void {
     if (c.shortcut(.{ .key = ui.Shortcut.left, .alt = true })) w.back();
     if (c.shortcut(.{ .key = ui.Shortcut.right, .alt = true })) w.forward();
     const k = frame.begin(c, s, w.keyboard);
+    if (c.input.pressed and c.hot == 0 and c.scrollbar_drag == null) {
+        // Many desktops draw no title bar to hold it by.
+        s.screen.moveDialog();
+        c.input.down = false;
+    }
 
     const root = ui.div(c).sizeFull().row().bg(k.page);
     defer root.end();

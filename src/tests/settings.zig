@@ -357,3 +357,66 @@ test "Ctrl and a comma open and close the settings, from a field too" {
     try expect(!w.open);
     try expect(!f.t.shortcut(.{ .key = 'n', .ctrl = true }));
 }
+
+test "the settings window is moved by any part of it that isn't a control" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    f.state.settings_window.show(.subtitles);
+    f.settings.settle(0.5);
+    for ([_][]const u8{ "Text", "Size", "Place and time" }) |name| try expect(moves(&f, centre(f.settings.findText(name).?)));
+    // The empty end of the sidebar, and the bar at the top.
+    try expect(moves(&f, .{ 100, 560 }) and moves(&f, .{ 600, 28 }));
+    for ([_][]const u8{ "Search", "Serif", "Bold", "Themes" }) |name| try expect(!moves(&f, centre(f.settings.findText(name).?)));
+
+    // The desktop keeps the release, so an open list closes on the press.
+    f.state.settings_window.go(.timer);
+    f.settings.settle(0.5);
+    try f.settings.clickText("After a while");
+    f.settings.settle(0.5);
+    try expect(f.settings.hasText("This file ends"));
+    f.settings.down(600, 600);
+    f.settings.settle(0.5);
+    try expect(!f.settings.hasText("This file ends"));
+    f.settings.up();
+
+    f.state.settings_window.go(.subtitles);
+    f.settings.settle(0.5);
+    const size = f.settings.findText("Size").?;
+    const number = f.settings.findText("100%").?;
+    try expect(!moves(&f, .{ number.x - 100, size.y + size.h / 2 }));
+    try expect(f.state.memory.settings.subtitles.size > 100);
+}
+
+/// Whether the desktop is given the button that goes down there.
+fn moves(f: *Fixture, at: [2]f32) bool {
+    f.settings.down(at[0], at[1]);
+    f.settings.frame();
+    const given = !f.settings.ctx.input.down;
+    f.settings.up();
+    f.settings.settle(0.3);
+    return given;
+}
+
+fn centre(r: anytype) [2]f32 {
+    return .{ r.x + r.w / 2, r.y + r.h / 2 };
+}
+
+test "a page is scrolled by its bar without moving the window" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    f.state.settings_window.show(.shortcuts);
+    f.settings.settle(0.5);
+    // It shows for a while after a scroll.
+    f.settings.scroll(600, 300, -60);
+    f.settings.frame();
+    const ctx = &f.settings.ctx;
+    var bars = ctx.scrollbars.valueIterator();
+    const bar = while (bars.next()) |b| {
+        if (b.track_x > ctx.size.w / 2) break b.*;
+    } else return error.NoScrollBar;
+    f.settings.down(bar.track_x + 5, bar.thumb_y + bar.thumb_h / 2);
+    try expect(ctx.input.down and ctx.scrollbar_drag != null);
+    f.settings.up();
+}
