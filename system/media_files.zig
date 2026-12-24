@@ -90,14 +90,19 @@ const Finder = struct {
     }
 
     fn addFolder(f: *Finder, dir: std.Io.Dir, path: []const u8) !void {
-        var walker = try dir.walk(f.a);
+        var walker = try dir.walkSelectively(f.a);
         defer walker.deinit();
         while (f.left > 0 and f.media.items.len < max_files) {
             f.left -= 1;
             // A folder that can't be read is passed over, not the rest.
             const entry = (walker.next(f.io) catch continue) orelse return;
-            // Hidden files, among them the "._" ones macOS leaves beside each video.
-            if (entry.kind == .directory or entry.basename[0] == '.') continue;
+            // Among the hidden are the "._" files macOS leaves beside each
+            // video, and the folders a drive keeps what was deleted in.
+            if (entry.basename[0] == '.') continue;
+            if (entry.kind == .directory) {
+                walker.enter(f.io, entry) catch {}; // Passed over too.
+                continue;
+            }
             const kind = core.media.kindOf(entry.basename);
             // A folder's subtitles belong to its videos, which find their own.
             if (!kind.plays()) continue;
@@ -175,11 +180,13 @@ test "files dropped in any order play sorted, with subtitles set apart" {
 }
 
 test "a folder gives its videos, folders inside it too, and nothing hidden" {
-    var fx: Fixture = try .init(&.{ "Show/S2/E1.mkv", "Show/S1/E2.mkv", "Show/S1/._E2.mkv", "Show/S1/E2.srt", "Show/info.txt" });
+    var fx: Fixture = try .init(&.{ "Show/S2/E1.mkv", "Show/S1/E2.mkv", "Show/S1/._E2.mkv", "Show/S1/E2.srt", "Show/info.txt", "Show/.Trash-1000/files/E3.mkv" });
     defer fx.deinit();
     const found = try fx.find(&.{"Show"});
     try fx.expect(&.{ "Show/S1/E2.mkv", "Show/S2/E1.mkv" }, found.media);
     try testing.expectEqual(0, found.subtitles.len);
+    // Named outright, it is meant.
+    try fx.expect(&.{"Show/.Trash-1000/files/E3.mkv"}, (try fx.find(&.{"Show/.Trash-1000"})).media);
 }
 
 test "a path is made absolute, a link is not touched" {
