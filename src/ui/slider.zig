@@ -43,6 +43,10 @@ pub fn draw(c: *ui.Context, k: theme.Colors, width: ui.Length, height: f32, valu
     // How wide it is shows only in the next frame, which nothing else may ask for.
     if (it.rect == null) c.animationFrame();
     const filled = w * std.math.clamp(value, 0, 1);
+    if (opts.span) |span| if (span.to) |to| {
+        // Wider than the track, or an accent like the text would hide it.
+        line(c, w * span.from, w * (to - span.from), height, 12, k.text.alpha(0.3));
+    };
     {
         const track = ui.div(c).row().wFull().h(thickness).roundedFull().bg(k.border).clip();
         defer track.end();
@@ -52,12 +56,8 @@ pub fn draw(c: *ui.Context, k: theme.Colors, width: ui.Length, height: f32, valu
     }
     for (opts.ticks) |at| line(c, w * at, 2, height, thickness, k.panel);
     if (opts.span) |span| {
-        const from = w * span.from;
-        line(c, from, 3, height, 14, k.text);
-        if (span.to) |to| {
-            line(c, from, w * to - from, height, 2, k.text);
-            line(c, w * to, 3, height, 14, k.text);
-        }
+        line(c, w * span.from, 3, height, 14, k.text);
+        if (span.to) |to| line(c, w * to, 3, height, 14, k.text);
     }
     if (lively) {
         const x = std.math.clamp(filled - knob / 2, 0, @max(0, w - knob));

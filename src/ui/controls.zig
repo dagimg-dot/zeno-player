@@ -43,14 +43,20 @@ pub fn iconButton(c: *ui.Context, k: theme.Colors, opts: IconButton) bool {
     var b = ui.div(c).size(opts.size, opts.size).center().rounded(scale.round.control).control();
     b = tooltip.show(c, b, k, opts.label, opts.key);
     defer b.end();
+    // Many themes have an accent that can't be told from their text.
+    if (opts.active) _ = b.bg(activeFill(k));
     const ink = if (opts.disabled) k.tertiary.alpha(0.5) else if (opts.active) k.accent else k.text;
     icon.draw(c, opts.icon, opts.icon_size, ink);
     if (opts.disabled) {
         ui.access.describe(c, b.index, .{ .label = opts.label, .enabled = false });
         return false;
     }
-    _ = b.hover(k.hover);
+    if (!opts.active) _ = b.hover(k.hover);
     return press(c, b, .{ .label = opts.label, .selected = opts.active });
+}
+
+fn activeFill(k: theme.Colors) ui.Color {
+    return k.text.alpha(0.16);
 }
 
 pub fn button(c: *ui.Context, k: theme.Colors, label: []const u8) bool {
@@ -120,4 +126,19 @@ pub fn segmented(c: *ui.Context, k: theme.Colors, key: []const u8, options: []co
         ui.text(c, label, .{ .size = scale.text.body, .weight = if (on) .semibold else .regular, .color = if (on) k.text else k.secondary });
     }
     return changed;
+}
+
+test "what is on can be told from what is off, in every theme" {
+    const core = @import("zeno-core");
+    var lib: core.themes.Library = .init(std.testing.allocator);
+    defer lib.deinit();
+    core.themes.builtin.addAll(&lib);
+    lib.resolveAll();
+    for (lib.themes.items) |*t| {
+        const panel = t.color(.panel);
+        const fill = t.color(.foreground).withAlpha(activeFill(theme.colors(t)).a).over(panel);
+        const contrast = core.themes.Rgba.contrast(fill, panel);
+        errdefer std.debug.print("{s}: {d:.2}\n", .{ t.name, contrast });
+        try std.testing.expect(contrast >= 1.2);
+    }
 }
