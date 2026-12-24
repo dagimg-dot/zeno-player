@@ -307,3 +307,18 @@ test "the menu's mark follows a choice made elsewhere, also while paused" {
     // It asks for a frame, though nothing else moves.
     try expect(f.state.activity.shows(&f.player));
 }
+
+test "the audio menu goes away with a file that has only one track" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    f.state.queue.open(&.{ Fixture.clip, Fixture.long }, .replace);
+    try f.wait(Fixture.playing);
+    f.state.overlay.toggleTrackMenu(.audio);
+    f.t.settle(0.3);
+    try expect(f.state.overlay.menuOpen());
+    f.state.queue.next();
+    try f.wait(Fixture.playing);
+    f.t.settle(0.3);
+    try expect(!f.state.overlay.menuOpen());
+}

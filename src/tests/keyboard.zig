@@ -122,3 +122,18 @@ test "Tab moves between controls, and Space presses the one it is on" {
     f.settings.typeText(" ");
     try f.expectOption("pause", "no");
 }
+
+test "Escape works again after the desktop stops a file whose menu was open" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    f.state.queue.open(&.{Fixture.clip}, .replace);
+    try f.wait(Fixture.opened);
+    f.screen.setFullScreen(true);
+    f.state.overlay.toggleTrackMenu(.subtitle);
+    f.t.settle(0.3);
+    f.state.playback.stop();
+    f.t.settle(0.3);
+    f.t.key(.escape);
+    try std.testing.expect(!f.screen.isFullScreen());
+}

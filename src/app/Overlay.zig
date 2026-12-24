@@ -40,6 +40,13 @@ pub fn lock(o: *Overlay) void {
     o.locked = true;
 }
 
+/// What is about an open file goes with it.
+pub fn fileClosed(o: *Overlay) void {
+    o.track_menu = null;
+    o.seeking = null;
+    o.locked = false;
+}
+
 pub fn menuOpen(o: *const Overlay) bool {
     return o.track_menu != null or o.context_menu;
 }
