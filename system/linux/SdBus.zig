@@ -41,8 +41,9 @@ pub const Entry = extern struct {
     pub const start: Entry = .{ .head = .{ .kind = '<' }, .of = .{ .start = .{ .entry_size = @sizeOf(Entry) } } };
     pub const end: Entry = .{ .head = .{ .kind = '>' }, .of = .{ .start = .{ .entry_size = 0 } } };
 
-    pub fn method(name: [*:0]const u8, takes: [*:0]const u8, handler: Handler) Entry {
-        return .{ .head = .{ .kind = 'M' }, .of = .{ .method = .{ .name = name, .takes = takes, .gives = "", .handler = handler } } };
+    /// Its answer must be of the types it `gives`.
+    pub fn method(name: [*:0]const u8, takes: [*:0]const u8, gives: [*:0]const u8, handler: Handler) Entry {
+        return .{ .head = .{ .kind = 'M' }, .of = .{ .method = .{ .name = name, .takes = takes, .gives = gives, .handler = handler } } };
     }
 
     pub fn signal(name: [*:0]const u8, holds: [*:0]const u8) Entry {

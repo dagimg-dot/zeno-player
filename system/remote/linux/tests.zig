@@ -1,5 +1,6 @@
 const std = @import("std");
 const SdBus = @import("../../linux/SdBus.zig");
+const TestBus = @import("../../linux/TestBus.zig");
 const Remote = @import("../root.zig").Remote;
 
 const check = SdBus.check;
@@ -8,8 +9,6 @@ const expect = std.testing.expect;
 const expectEqual = std.testing.expectEqual;
 const expectEqualStrings = std.testing.expectEqualStrings;
 
-extern "c" fn setenv(name: [*:0]const u8, value: [*:0]const u8, overwrite: c_int) c_int;
-
 const app = "org.mpris.MediaPlayer2";
 const player = "org.mpris.MediaPlayer2.Player";
 const second = std.time.us_per_s;
@@ -17,7 +16,7 @@ const second = std.time.us_per_s;
 /// A desktop of our own: a bus nothing else is on, Zeno's service, and an app
 /// that controls players as playerctl does.
 const Desktop = struct {
-    daemon: std.process.Child,
+    private: TestBus,
     lib: SdBus,
     bus: *SdBus.Bus,
     remote: *Remote,
@@ -34,25 +33,11 @@ const Desktop = struct {
     const gpa = std.testing.allocator;
 
     fn open(d: *Desktop) !void {
-        const lib = SdBus.load() catch return error.SkipZigTest;
-        var buf: [64]u8 = undefined;
-        const address = try std.fmt.bufPrintSentinel(&buf, "unix:abstract=zeno-test-{d}", .{std.os.linux.getpid()}, 0);
-        var option: [80]u8 = undefined;
-        const daemon = std.process.spawn(io, .{
-            .argv = &.{ "dbus-daemon", "--session", "--nofork", try std.fmt.bufPrint(&option, "--address={s}", .{address}) },
-            .stdout = .ignore,
-            .stderr = .ignore,
-        }) catch return error.SkipZigTest;
-        d.* = .{ .daemon = daemon, .lib = lib, .bus = undefined, .remote = undefined };
-        errdefer d.daemon.kill(io);
-        _ = setenv("DBUS_SESSION_BUS_ADDRESS", address, 1);
-
-        var opened: ?*SdBus.Bus = null;
-        for (0..500) |_| {
-            if (lib.sd_bus_open_user(&opened) >= 0) break;
-            try io.sleep(.fromMilliseconds(10), .awake);
-        }
-        d.bus = opened orelse return error.NoBus;
+        const private: TestBus = try .start();
+        const lib = private.lib;
+        d.* = .{ .private = private, .lib = lib, .bus = undefined, .remote = undefined };
+        errdefer d.private.stop();
+        d.bus = try d.private.connect();
         errdefer _ = lib.sd_bus_flush_close_unref(d.bus);
         try check(lib.sd_bus_match_signal(d.bus, null, zeno, object, properties, "PropertiesChanged", onChanged, d));
         try check(lib.sd_bus_match_signal(d.bus, null, zeno, object, player, "Seeked", onSeeked, d));
@@ -70,7 +55,7 @@ const Desktop = struct {
         d.remote.end();
         d.news.deinit(gpa);
         _ = d.lib.sd_bus_flush_close_unref(d.bus);
-        d.daemon.kill(io);
+        d.private.stop();
     }
 
     fn count(d: *Desktop) void {

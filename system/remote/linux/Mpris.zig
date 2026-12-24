@@ -68,7 +68,7 @@ const Method = enum {
             .SetPosition => "ox",
             .OpenUri => "s",
             else => "",
-        }, onCall);
+        }, "", onCall);
     }
 };
 
