@@ -285,6 +285,7 @@ test "a timer that finds the last command still running says so" {
     Computer.plugIn(&f);
     f.state.memory.settings.sleep_command = .init("wait-for-ever");
     Computer.busy.store(true, .release);
+    defer Computer.busy.store(false, .release);
     f.state.timer.setPlan(.{ .action = .sleep });
     for (0..2) |_| {
         f.state.timer.start();
