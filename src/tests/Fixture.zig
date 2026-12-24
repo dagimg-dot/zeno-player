@@ -25,6 +25,9 @@ t: nanoui.ui.Tester,
 /// Takes the video's pictures, when `watch` was called.
 drawing: ?mpv.Drawing,
 
+/// Once for all tests: there is room for only so many.
+var has_font = false;
+
 /// `f` must stay where it is until `deinit`.
 pub fn init(f: *Fixture, width: f32, height: f32) !void {
     return f.initAt(width, height, null);
@@ -32,7 +35,8 @@ pub fn init(f: *Fixture, width: f32, height: f32) !void {
 
 /// With somewhere to save settings and positions.
 pub fn initAt(f: *Fixture, width: f32, height: f32, folders: ?system.Folders) !void {
-    try std.testing.expect(zeno_ui.fonts.register());
+    if (!has_font) try std.testing.expect(zeno_ui.fonts.register());
+    has_font = true;
     f.drawing = null;
     f.screen = .{};
     f.player = try .init(std.testing.allocator, .{ .silent = true, .hwdec = "no" });
