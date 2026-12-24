@@ -42,7 +42,7 @@ pub fn window(s: *State, c: *ui.Context) void {
     message.draw(c, s, k, video);
     last_call.draw(c, s, k, video);
     side_panel.draw(c, s, k);
-    context_menu.draw(c, s);
+    context_menu.draw(c, s, k);
     s.notices.toaster.view(c);
     s.script_fonts.prepare(c);
 

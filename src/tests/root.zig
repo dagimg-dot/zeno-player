@@ -1,6 +1,7 @@
 test {
     _ = @import("icons.zig");
     _ = @import("keyboard.zig");
+    _ = @import("layout.zig");
     _ = @import("lock.zig");
     _ = @import("media_keys.zig");
     _ = @import("memory.zig");
