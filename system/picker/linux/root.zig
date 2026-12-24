@@ -22,6 +22,8 @@ const Answer = struct {
     bus: SdBus,
     paths: std.ArrayList([]const u8) = .empty,
     answered: bool = false,
+    /// The desktop's file chooser went away without an answer.
+    gone: bool = false,
 
     fn wait(r: *Answer, options: Options) !void {
         var opened: ?*SdBus.Bus = null;
@@ -35,9 +37,11 @@ const Answer = struct {
         const token = try std.fmt.bufPrintSentinel(&token_buf, "zeno{d}", .{std.os.linux.gettid()}, 0);
         const path = try r.responsePath(b, token);
         try check(r.bus.sd_bus_match_signal(b, null, destination, path, "org.freedesktop.portal.Request", "Response", onResponse, r));
+        try check(r.bus.sd_bus_match_signal(b, null, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameOwnerChanged", onOwnerChanged, r));
         try ask(&r.bus, b, options, token);
 
         while (!r.answered) {
+            if (r.gone) return error.FileChooserGone;
             const did = r.bus.sd_bus_process(b, null);
             try check(did);
             if (did == 0) try check(r.bus.sd_bus_wait(b, forever));
@@ -56,6 +60,17 @@ const Answer = struct {
         const r: *Answer = @ptrCast(@alignCast(ctx));
         r.answered = true;
         r.read(m) catch |e| std.log.warn("file picker's answer: {t}", .{e});
+        return 0;
+    }
+
+    /// Of any name on the bus. The one that comes to answer had no owner.
+    fn onOwnerChanged(m: *SdBus.Message, ctx: ?*anyopaque, _: *SdBus.Error) callconv(.c) c_int {
+        const r: *Answer = @ptrCast(@alignCast(ctx));
+        var name: ?[*:0]const u8 = null;
+        var old: ?[*:0]const u8 = null;
+        var new: ?[*:0]const u8 = null;
+        if (r.bus.sd_bus_message_read(m, "sss", &name, &old, &new) < 0) return 0;
+        if (std.mem.eql(u8, std.mem.span(name.?), destination) and old.?[0] != 0) r.gone = true;
         return 0;
     }
 
@@ -129,4 +144,8 @@ fn appendFilter(bus: *const SdBus, m: *SdBus.Message, f: Options.Filter) !void {
         try check(bus.sd_bus_message_append(m, "(us)", glob, @as([*:0]const u8, @ptrCast(&capital))));
     }
     for (0..5) |_| try check(bus.sd_bus_message_close_container(m)); // (us) list, group, list, variant, entry
+}
+
+test {
+    _ = @import("tests.zig");
 }
