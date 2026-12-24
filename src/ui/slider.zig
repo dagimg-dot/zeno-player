@@ -1,0 +1,62 @@
+const std = @import("std");
+const nanoui = @import("nanoui");
+const theme = @import("theme.zig");
+
+const ui = nanoui.ui;
+
+const knob: f32 = 13;
+
+pub const Slider = struct {
+    interaction: ui.Interaction,
+    /// Where along the track the pointer is, 0 to 1; null before the first layout.
+    pointer: ?f32,
+};
+
+fn line(c: *ui.Context, x: f32, w: f32, box_height: f32, h: f32, color: ui.Color) void {
+    const d = ui.div(c).absolute().offset(x, (box_height - h) / 2).size(@max(0, w), h).bg(color);
+    d.end();
+}
+
+/// Each place 0 to 1.
+pub const Marks = struct {
+    ticks: []const f32 = &.{},
+    /// A stretch, or only its start.
+    span: ?struct { from: f32, to: ?f32 } = null,
+};
+
+/// Draws the track in a box `width` wide and `height` tall, filled to `value`.
+pub fn draw(c: *ui.Context, k: theme.Colors, width: ui.Length, height: f32, value: f32, marks: Marks, desc: ui.access.Describe) Slider {
+    const box = ui.div(c).row().h(height).itemsCenter().control();
+    defer box.end();
+    c.node(box.index).style.width = width;
+    const it = box.interaction();
+    ui.access.describe(c, box.index, desc);
+    const lively = it.hovered or it.pressed;
+    const thickness: f32 = if (lively) 6 else 4;
+    const w = if (it.rect) |r| r.w else 0;
+    const filled = w * std.math.clamp(value, 0, 1);
+    {
+        const track = ui.div(c).row().wFull().h(thickness).roundedFull().bg(k.border).clip();
+        defer track.end();
+        const fill = ui.div(c).w(filled).hFull().bg(k.accent);
+        fill.end();
+    }
+    for (marks.ticks) |at| line(c, w * at, 2, height, thickness, k.panel);
+    if (marks.span) |span| {
+        const from = w * span.from;
+        line(c, from, 3, height, 14, k.text);
+        if (span.to) |to| {
+            line(c, from, w * to - from, height, 2, k.text);
+            line(c, w * to, 3, height, 14, k.text);
+        }
+    }
+    if (lively) {
+        const x = std.math.clamp(filled - knob / 2, 0, @max(0, w - knob));
+        const dot = ui.div(c).absolute().offset(x, (height - knob) / 2).size(knob, knob).roundedFull().bg(k.accent).shadowSm();
+        dot.end();
+    }
+    return .{
+        .interaction = it,
+        .pointer = if (w > 0) std.math.clamp((c.input.mouse.x - it.rect.?.x) / w, 0, 1) else null,
+    };
+}
