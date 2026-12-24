@@ -24,14 +24,23 @@ pub const Remote = struct {
         previous,
         /// Seconds from the start.
         go_to: f64,
+        /// Times the usual one.
+        set_speed: f64,
+        /// 0 to 1.
+        set_volume: f64,
+        set_full_screen: bool,
+        open: Facts.Path,
+        quit,
     };
 
-    /// A time this far from where playback should be was jumped to. Seconds.
+    /// A time this far from where it is taken to be was jumped to. Seconds.
     const jump = 1;
 
     gpa: std.mem.Allocator,
     /// Run on the thread when there is something for `next`.
     asked: core.Callback,
+    /// The MIME types of what can be opened, with semicolons between.
+    media_types: []const u8,
     link: platform.Link,
     thread: std.Thread,
 
@@ -39,16 +48,19 @@ pub const Remote = struct {
     monitor: Monitor,
     facts: Facts = .{},
     told_at: f64 = 0,
+    /// Where the desktop takes playback to be at `told_at`: it hears of jumps
+    /// only, and counts on from them by itself.
+    believed: f64 = 0,
     news: News = .{},
     requests: [16]Request = undefined,
     waiting: usize = 0,
 
     pub const News = struct { changed: bool = false, jumped: bool = false, closing: bool = false };
 
-    pub fn start(gpa: std.mem.Allocator, io: std.Io, asked: core.Callback) !*Remote {
+    pub fn start(gpa: std.mem.Allocator, io: std.Io, media_types: []const u8, asked: core.Callback) !*Remote {
         const r = try gpa.create(Remote);
         errdefer gpa.destroy(r);
-        r.* = .{ .gpa = gpa, .asked = asked, .link = try .init(), .thread = undefined, .monitor = .{ .io = io } };
+        r.* = .{ .gpa = gpa, .asked = asked, .media_types = media_types, .link = try .init(), .thread = undefined, .monitor = .{ .io = io } };
         errdefer r.link.deinit();
         r.thread = try std.Thread.spawn(.{ .stack_size = 1 << 20 }, serve, .{r});
         return r;
@@ -74,7 +86,10 @@ pub const Remote = struct {
         const at = clock.now(r.monitor.io);
         r.monitor.lock();
         const changed = facts.differs(r.facts);
-        const jumped = facts.file == r.facts.file and @abs(facts.time - r.facts.timeAfter(at - r.told_at)) > jump;
+        // A file is taken to begin at its start.
+        const believed = if (facts.file == r.facts.file) r.facts.timeAfter(r.believed, at - r.told_at) else 0;
+        const jumped = facts.state != .stopped and @abs(facts.time - believed) > jump;
+        r.believed = if (jumped) facts.time else believed;
         r.facts = facts;
         r.told_at = at;
         r.news.changed = r.news.changed or changed;
@@ -111,7 +126,7 @@ pub const Remote = struct {
         r.monitor.lock();
         defer r.monitor.unlock();
         var facts = r.facts;
-        facts.time = facts.timeAfter(clock.now(r.monitor.io) - r.told_at);
+        facts.time = facts.timeAfter(facts.time, clock.now(r.monitor.io) - r.told_at);
         return facts;
     }
 

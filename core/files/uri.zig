@@ -39,6 +39,31 @@ pub fn filePath(a: std.mem.Allocator, link: []const u8) error{OutOfMemory}!?[]u8
     return try a.dupe(u8, decoded);
 }
 
+/// The link to the file at `path`, any bytes in it encoded.
+pub fn writeFileLink(w: *std.Io.Writer, path: []const u8) std.Io.Writer.Error!void {
+    try w.writeAll("file://");
+    try std.Uri.Component.percentEncode(w, path, isPlain);
+}
+
+fn isPlain(ch: u8) bool {
+    return switch (ch) {
+        'A'...'Z', 'a'...'z', '0'...'9', '-', '.', '_', '~', '/' => true,
+        else => false,
+    };
+}
+
+test "a path becomes a link that leads back to it" {
+    const a = std.testing.allocator;
+    const path = "/v/My Film #1 100% \u{12A0}\xff.mkv";
+    var buf: [128]u8 = undefined;
+    var w: std.Io.Writer = .fixed(&buf);
+    try writeFileLink(&w, path);
+    try std.testing.expectEqualStrings("file:///v/My%20Film%20%231%20100%25%20%E1%8A%A0%FF.mkv", w.buffered());
+    const back = (try filePath(a, w.buffered())).?;
+    defer a.free(back);
+    try std.testing.expectEqualStrings(path, back);
+}
+
 test "a list's comments and blank lines are skipped" {
     var it = lines("# from Files\r\nfile:///a.mkv\r\n\r\nfile:///b.mkv\r\n");
     try std.testing.expectEqualStrings("file:///a.mkv", it.next().?);

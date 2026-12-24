@@ -50,6 +50,11 @@ pub fn setFullScreen(s: *Screen, full: bool) void {
     if (s.window) |window| window.setFullScreen(full);
 }
 
+/// For when no frame may come to close it in: none does out of sight.
+pub fn close(s: *Screen) void {
+    if (s.window) |window| window.close();
+}
+
 pub fn placeVideo(s: *Screen, width: f32) void {
     if (s.window != null) s.backend.placeVideo(width);
 }

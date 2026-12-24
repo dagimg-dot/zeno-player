@@ -21,7 +21,7 @@ core/         zeno-core: plain data and its rules. No OS calls, no nanoui, no mp
   tracks/       audio and subtitle tracks, languages, how subtitles look
   themes/       the theme model, its files
 system/       zeno-system: the machine. Settings, history, media files, the clock.
-  folders/ picker/ fonts/ remote/   what differs between systems, in linux/ and dummy/. remote/ is media keys (MPRIS)
+  folders/ picker/ fonts/ remote/   what differs between systems, in linux/ and dummy/. remote/ is what desktops see and control (MPRIS)
 src/mpv/      zeno-mpv: the only code that knows mpv. Client.zig (one mpv), Drawing.zig (its picture)
 src/player/   zeno-player: the file playing, and the seek previews
 src/screen/   zeno-screen: the window and the video under it, in linux/ and dummy/

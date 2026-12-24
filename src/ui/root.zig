@@ -9,6 +9,9 @@ pub const slider = @import("slider.zig");
 pub const theme = @import("theme.zig");
 pub const tooltip = @import("tooltip.zig");
 
+/// What launchers and desktops know of Zeno.
+pub const desktop_entry = @embedFile("assets/app/zeno-player.desktop");
+
 pub const Colors = theme.Colors;
 pub const ScriptFonts = @import("ScriptFonts.zig");
 

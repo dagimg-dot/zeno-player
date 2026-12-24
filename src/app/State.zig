@@ -92,7 +92,7 @@ pub fn listen(s: *State) void {
     s.playback.previews.ready = screen_layer.onMain(s.screen, Screen.redraw);
     s.script_fonts.ready = screen_layer.onMain(s.screen, Screen.redraw);
     s.script_fonts.start();
-    s.remote = system.Remote.start(s.queue.gpa, s.queue.io, screen_layer.onMain(s, desktop.obey)) catch |e| none: {
+    s.remote = system.Remote.start(s.queue.gpa, s.queue.io, desktop.media_types, screen_layer.onMain(s, desktop.obey)) catch |e| none: {
         std.log.warn("media keys: {t}", .{e});
         break :none null;
     };

@@ -93,6 +93,8 @@ Settings are saved in `~/.config/zeno-player/settings.toml`, positions and the l
 
 A click on the video plays or pauses, a double click goes full screen, the wheel changes the volume, and a right click opens the menu.
 
+Zeno follows MPRIS, the standard for media controls on Linux. The player in your desktop's panel, headphones and tools like `playerctl -p zeno` show what plays, and can pause, skip, seek, set the volume and the speed, and open files.
+
 ## Development
 
 ```sh

@@ -106,6 +106,15 @@ pub fn previous(q: *Queue) void {
     if (q.playlist.previous()) |i| q.play(i);
 }
 
+/// The next or previous file as the desktop asks for it: what is paused stays
+/// so, unless the end paused it.
+pub fn skip(q: *Queue, to: ?usize) void {
+    const player = q.playback.player;
+    const paused = player.paused and !player.ended;
+    q.play(to orelse return);
+    if (paused) player.setPaused(true);
+}
+
 pub fn canPlay(q: *const Queue) bool {
     return q.playback.player.open or q.playlist.current != null or q.playlist.next() != null;
 }
