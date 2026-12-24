@@ -2,33 +2,9 @@ const std = @import("std");
 const toml = @import("toml.zig");
 const language = @import("tracks/language.zig");
 const SubtitleStyle = @import("tracks/SubtitleStyle.zig");
+const Text = @import("text.zig").Text;
 
 pub const Appearance = enum { system, light, dark };
-
-fn Text(comptime capacity: u8) type {
-    return struct {
-        buf: [capacity]u8 = undefined,
-        len: u8 = 0,
-
-        const Self = @This();
-
-        pub fn init(text: []const u8) Self {
-            var t: Self = .{};
-            t.set(text);
-            return t;
-        }
-
-        pub fn set(t: *Self, text: []const u8) void {
-            const n: u8 = @intCast(@min(text.len, t.buf.len));
-            @memcpy(t.buf[0..n], text[0..n]);
-            t.len = n;
-        }
-
-        pub fn slice(t: *const Self) []const u8 {
-            return t.buf[0..t.len];
-        }
-    };
-}
 
 /// A theme's file name without .toml.
 pub const ThemeId = Text(64);

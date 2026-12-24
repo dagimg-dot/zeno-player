@@ -18,6 +18,7 @@ pub const Positions = @import("playlist/Positions.zig");
 pub const Settings = settings.Settings;
 pub const Speed = @import("playback/Speed.zig");
 pub const SubtitleStyle = @import("tracks/SubtitleStyle.zig");
+pub const Text = @import("text.zig").Text;
 pub const Track = @import("tracks/Track.zig");
 
 test {
