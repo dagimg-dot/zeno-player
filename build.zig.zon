@@ -1,0 +1,14 @@
+.{
+    .name = .zeno_player,
+    .version = "0.0.1",
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .nanoui = .{
+            // The branch with the Wayland backend, until it is released.
+            .url = "https://github.com/dagimg-dot/nanoui/archive/88011ea248ed873471641e8bd18edf14d70cb99d.tar.gz",
+            .hash = "nanoui-0.14.6-we0KMWgpRgCcO9hRJZs6TRuzpVDEZ0X-XcCZvdsbBs5i",
+        },
+    },
+    .fingerprint = 0x21e8de162547cb74,
+    .paths = .{ "build.zig", "build.zig.zon", "core", "system", "src", "README.md", "THEMES.md", "LICENSE" },
+}
