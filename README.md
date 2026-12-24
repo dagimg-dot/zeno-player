@@ -39,7 +39,7 @@ mpv plays the files. The window is drawn natively in Zig, over the video.</p>
 
 ## Install
 
-Zeno has no releases yet. Build it with Zig 0.17.0. It needs a Wayland desktop, and these libraries with their development files: mpv 0.39 or newer, EGL, GBM and fontconfig. The file picker, the media keys and the timer's sleep and shut down use libsystemd, elogind or basu when one is there.
+There are no ready-made packages yet, so build Zeno with Zig 0.17.0. It needs a Wayland desktop, and these libraries with their development files: mpv 0.39 or newer, EGL, GBM and fontconfig. The file picker, the media keys and the timer's sleep and shut down use libsystemd, elogind or basu when one is there.
 
 | | |
 |---|---|
