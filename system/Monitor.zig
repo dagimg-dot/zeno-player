@@ -24,8 +24,8 @@ pub fn wait(m: *Monitor) void {
 }
 
 /// False when `seconds` went by without a signal.
-pub fn waitFor(m: *Monitor, seconds: i64) bool {
-    m.condition.waitTimeout(m.io, &m.mutex, .{ .duration = .{ .raw = .fromSeconds(seconds), .clock = .awake } }) catch |e| switch (e) {
+pub fn waitFor(m: *Monitor, seconds: f64) bool {
+    m.condition.waitTimeout(m.io, &m.mutex, .{ .duration = .{ .raw = .fromNanoseconds(@intFromFloat(seconds * std.time.ns_per_s)), .clock = .awake } }) catch |e| switch (e) {
         error.Timeout => return false,
         error.Canceled => return true,
     };

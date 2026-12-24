@@ -8,6 +8,7 @@ const Client = @import("Client.zig");
 const Drawing = @This();
 
 context: *c.RenderContext,
+client: Client,
 
 pub const Framebuffer = struct { id: u32, width: u32, height: u32 };
 
@@ -50,7 +51,7 @@ pub fn software(client: Client) error{NoMpvRenderer}!Drawing {
 fn create(client: Client, params: [*]const c.RenderParam) error{NoMpvRenderer}!Drawing {
     var context: ?*c.RenderContext = null;
     if (c.mpv_render_context_create(&context, client.handle, params) < 0) return error.NoMpvRenderer;
-    return .{ .context = context.? };
+    return .{ .context = context.?, .client = client };
 }
 
 pub fn deinit(d: Drawing) void {
@@ -69,9 +70,36 @@ pub fn due(d: Drawing) bool {
 
 /// Whether the picture due is one not drawn before.
 pub fn hasNew(d: Drawing) bool {
+    const info = d.next() orelse return false;
+    return !info.flags.redrawn;
+}
+
+/// How many seconds before its time the picture due would be seen now.
+pub fn early(d: Drawing) f64 {
+    const info = d.next() orelse return 0;
+    if (info.flags.redrawn or info.target_time == 0) return 0;
+    return secondsUntil(info.target_time, c.mpv_get_time_us(d.client.handle));
+}
+
+/// `target` is in microseconds by mpv's manual, but in nanoseconds since mpv
+/// counts in those itself (seen in 0.42). Only one of them can be near `now`.
+fn secondsUntil(target: i64, now: i64) f64 {
+    const left = if (target - now < std.time.us_per_s) target - now else @divTrunc(target - now * std.time.ns_per_us, std.time.ns_per_us);
+    return @max(0, @as(f64, @floatFromInt(left)) / std.time.us_per_s);
+}
+
+test "a picture's time is understood in either unit mpv gives it in" {
+    const now = 9_000_000;
+    try std.testing.expectEqual(0.04, secondsUntil(now + 40_000, now));
+    try std.testing.expectEqual(0.04, secondsUntil((now + 40_000) * std.time.ns_per_us, now));
+    try std.testing.expectEqual(0, secondsUntil(now - 5, now));
+    try std.testing.expectEqual(0, secondsUntil((now - 5) * std.time.ns_per_us, now));
+}
+
+fn next(d: Drawing) ?c.FrameInfo {
     var info: c.FrameInfo = undefined;
-    if (c.mpv_render_context_get_info(d.context, .{ .kind = .next_frame_info, .data = &info }) < 0) return false;
-    return info.flags.present and !info.flags.redrawn;
+    if (c.mpv_render_context_get_info(d.context, .{ .kind = .next_frame_info, .data = &info }) < 0) return null;
+    return if (info.flags.present) info else null;
 }
 
 pub fn draw(d: Drawing, into: Framebuffer) void {

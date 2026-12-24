@@ -131,6 +131,7 @@ pub const Wakeup = ?*const fn (ctx: ?*anyopaque) callconv(.c) void;
 
 pub extern "c" fn mpv_client_api_version() c_ulong;
 pub extern "c" fn mpv_error_string(code: c_int) [*:0]const u8;
+pub extern "c" fn mpv_get_time_us(h: *Handle) i64;
 pub extern "c" fn mpv_free(data: ?*anyopaque) void;
 pub extern "c" fn mpv_create() ?*Handle;
 pub extern "c" fn mpv_initialize(h: *Handle) c_int;
