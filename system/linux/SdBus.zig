@@ -1,0 +1,83 @@
+const std = @import("std");
+
+/// D-Bus through sd-bus. It is looked for while Zeno runs, not when it is
+/// built: systems without systemd have the same library under another name,
+/// or none, and then only the file picker is missing.
+const Library = @This();
+
+const names = [_][:0]const u8{ "libsystemd.so.0", "libelogind.so.0", "libbasu.so.0" };
+
+pub const Bus = opaque {};
+pub const Message = opaque {};
+pub const Slot = opaque {};
+
+pub const Error = extern struct {
+    name: ?[*:0]const u8 = null,
+    message: ?[*:0]const u8 = null,
+    need_free: c_int = 0,
+};
+
+pub const Handler = *const fn (m: *Message, ctx: ?*anyopaque, err: *Error) callconv(.c) c_int;
+
+sd_bus_open_user: *const fn (bus: *?*Bus) callconv(.c) c_int,
+sd_bus_flush_close_unref: *const fn (bus: ?*Bus) callconv(.c) ?*Bus,
+sd_bus_get_unique_name: *const fn (bus: *Bus, name: *?[*:0]const u8) callconv(.c) c_int,
+sd_bus_match_signal: *const fn (bus: *Bus, slot: ?*?*Slot, sender: [*:0]const u8, path: [*:0]const u8, interface: [*:0]const u8, member: [*:0]const u8, handler: Handler, ctx: ?*anyopaque) callconv(.c) c_int,
+sd_bus_process: *const fn (bus: *Bus, m: ?*?*Message) callconv(.c) c_int,
+sd_bus_wait: *const fn (bus: *Bus, timeout_usec: u64) callconv(.c) c_int,
+sd_bus_call: *const fn (bus: *Bus, m: *Message, timeout_usec: u64, err: ?*Error, reply: ?*?*Message) callconv(.c) c_int,
+sd_bus_error_free: *const fn (err: *Error) callconv(.c) void,
+
+sd_bus_message_new_method_call: *const fn (bus: *Bus, m: *?*Message, destination: [*:0]const u8, path: [*:0]const u8, interface: [*:0]const u8, member: [*:0]const u8) callconv(.c) c_int,
+sd_bus_message_unref: *const fn (m: ?*Message) callconv(.c) ?*Message,
+sd_bus_message_append: *const fn (m: *Message, types: [*:0]const u8, ...) callconv(.c) c_int,
+sd_bus_message_open_container: *const fn (m: *Message, kind: u8, contents: [*:0]const u8) callconv(.c) c_int,
+sd_bus_message_close_container: *const fn (m: *Message) callconv(.c) c_int,
+sd_bus_message_read: *const fn (m: *Message, types: [*:0]const u8, ...) callconv(.c) c_int,
+sd_bus_message_skip: *const fn (m: *Message, types: ?[*:0]const u8) callconv(.c) c_int,
+sd_bus_message_enter_container: *const fn (m: *Message, kind: u8, contents: [*:0]const u8) callconv(.c) c_int,
+sd_bus_message_exit_container: *const fn (m: *Message) callconv(.c) c_int,
+
+pub fn check(result: c_int) error{Bus}!void {
+    if (result < 0) return error.Bus;
+}
+
+/// For what answers 0 at the end of a list.
+pub fn more(result: c_int) error{Bus}!bool {
+    try check(result);
+    return result > 0;
+}
+
+/// It stays loaded from then on.
+pub fn load() error{NoDBusLibrary}!Library {
+    return loadFirst(&names);
+}
+
+fn loadFirst(of: []const [:0]const u8) error{NoDBusLibrary}!Library {
+    for (of) |name| {
+        var file = std.DynLib.openZ(name) catch continue;
+        return functions(&file) orelse {
+            file.close();
+            continue;
+        };
+    }
+    return error.NoDBusLibrary;
+}
+
+fn functions(file: *std.DynLib) ?Library {
+    var library: Library = undefined;
+    inline for (@typeInfo(Library).@"struct".field_names) |name| {
+        @field(library, name) = file.lookup(@FieldType(Library, name), name) orelse return null;
+    }
+    return library;
+}
+
+test "a system without the library, or with another under its name, is told apart" {
+    try std.testing.expectError(error.NoDBusLibrary, loadFirst(&.{"libzeno-has-no-such.so.0"}));
+    try std.testing.expectError(error.NoDBusLibrary, loadFirst(&.{"libc.so.6"}));
+}
+
+test "the library is found under any of its names" {
+    _ = load() catch return error.SkipZigTest;
+    _ = try loadFirst(&(.{"libzeno-has-no-such.so.0"} ++ names));
+}

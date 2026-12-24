@@ -4,6 +4,7 @@ pub const folders = @import("folders/root.zig");
 pub const fonts = @import("fonts/root.zig");
 pub const history = @import("history.zig");
 pub const media_files = @import("media_files.zig");
+pub const picker = @import("picker/root.zig");
 pub const settings = @import("settings.zig");
 pub const subtitles = @import("subtitles.zig");
 
