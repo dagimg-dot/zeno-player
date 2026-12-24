@@ -279,6 +279,24 @@ pub fn tracks(client: Client, a: std.mem.Allocator) error{OutOfMemory}![]const c
     return (lists.Tracks{ .node = &node }).read(a);
 }
 
+/// What a file says of itself, "" where it says nothing.
+pub const Tags = struct {
+    title: []const u8 = "",
+    artist: []const u8 = "",
+    album: []const u8 = "",
+};
+
+pub fn tags(client: Client, a: std.mem.Allocator) error{OutOfMemory}!Tags {
+    var found: Tags = .{};
+    inline for (@typeInfo(Tags).@"struct".field_names) |name| {
+        if (c.mpv_get_property_string(client.handle, "metadata/by-key/" ++ name)) |own| {
+            defer c.mpv_free(own);
+            @field(found, name) = try a.dupe(u8, std.mem.span(own));
+        }
+    }
+    return found;
+}
+
 /// The size the video is meant to be seen at, or zeros before there is one.
 pub fn displaySize(client: Client) [2]i64 {
     return .{ client.int("dwidth"), client.int("dheight") };

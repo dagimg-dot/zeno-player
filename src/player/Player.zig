@@ -49,6 +49,8 @@ tracks_arena: std.heap.ArenaAllocator,
 tracks: []const core.Track = &.{},
 chapters_arena: std.heap.ArenaAllocator,
 chapters: []const core.Chapter = &.{},
+tags_arena: std.heap.ArenaAllocator,
+tags: mpv.Client.Tags = .{},
 
 /// Where subtitles sit when nothing covers the picture there, and the lowest
 /// they may go now, in percent down its height.
@@ -75,6 +77,7 @@ pub fn init(gpa: std.mem.Allocator, options: Options) mpv.Client.InitError!Playe
         }),
         .tracks_arena = .init(gpa),
         .chapters_arena = .init(gpa),
+        .tags_arena = .init(gpa),
     };
 }
 
@@ -82,6 +85,7 @@ pub fn deinit(p: *Player) void {
     p.client.deinit();
     p.tracks_arena.deinit();
     p.chapters_arena.deinit();
+    p.tags_arena.deinit();
 }
 
 /// `wake` is called on any thread when `drain` is to be called on the main one.
@@ -94,7 +98,11 @@ pub fn drain(p: *Player) void {
     var changed = false;
     while (p.client.next()) |event| {
         switch (event) {
-            .loaded => p.preferLanguage(),
+            .loaded => {
+                p.preferLanguage();
+                p.tags = p.client.tags(p.tags_arena.allocator()) catch .{};
+                changed = true;
+            },
             .arrived => {
                 p.loading = false;
                 changed = true;
@@ -171,6 +179,8 @@ pub fn load(p: *Player, path: [:0]const u8, options: LoadOptions) void {
     p.time = options.start;
     p.duration = 0;
     p.ended = false;
+    p.tags = .{};
+    _ = p.tags_arena.reset(.retain_capacity);
     p.subtitle_language = .init(if (options.subtitles_off) "" else options.subtitle_language);
     p.setSubtitleDelay(0);
     p.loop = .{};
