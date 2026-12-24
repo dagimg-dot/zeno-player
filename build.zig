@@ -128,6 +128,10 @@ const Layers = struct {
         }
         behaviour.addImport("zeno-mpv", mpv);
 
+        const about = b.addOptions();
+        about.addOption([]const u8, "version", @import("build.zig.zon").version);
+        main.addImport("about", about.createModule());
+
         return .{
             .core = core,
             .system = system,

@@ -1,4 +1,5 @@
 const std = @import("std");
+const about = @import("about");
 const nanoui = @import("nanoui");
 const system = @import("zeno-system");
 const zeno_ui = @import("zeno-ui");
@@ -16,6 +17,7 @@ pub fn main(init: std.process.Init) !void {
         std.debug.print("{s}", .{Args.usage});
         std.process.exit(2);
     };
+    if (args.version) return std.Io.File.stdout().writeStreamingAll(init.io, "zeno-player " ++ about.version ++ "\n");
 
     const app = try nanoui.App.create(init, .{ .name = "zeno-player" });
     defer app.destroy();

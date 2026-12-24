@@ -8,6 +8,7 @@ pub const usage =
     \\  --hwdec MODE      how mpv decodes with the GPU (auto-safe)
     \\  --bench SECONDS   play this long, print what was shown, and quit
     \\  --bar             keep the controls up
+    \\  --version         print which version this is, and quit
     \\
 ;
 
@@ -16,6 +17,7 @@ full_screen: bool = false,
 hwdec: [:0]const u8 = "auto-safe",
 bench: ?u32 = null,
 pin_controls: bool = false,
+version: bool = false,
 
 /// `args` come after the program's name. What it returns lives in `a`.
 pub fn parse(a: std.mem.Allocator, args: []const [:0]const u8) error{ OutOfMemory, Usage }!Args {
@@ -28,6 +30,8 @@ pub fn parse(a: std.mem.Allocator, args: []const [:0]const u8) error{ OutOfMemor
             out.full_screen = true;
         } else if (std.mem.eql(u8, arg, "--bar")) {
             out.pin_controls = true;
+        } else if (std.mem.eql(u8, arg, "--version")) {
+            out.version = true;
         } else if (std.mem.eql(u8, arg, "--bench")) {
             i += 1;
             if (i == args.len) return error.Usage;
@@ -54,6 +58,11 @@ test "options and files in any order; after -- everything is a file" {
     try std.testing.expect(got.full_screen);
     try std.testing.expectEqual(8, got.bench.?);
     try std.testing.expectEqualDeep(&[_][]const u8{ "a.mkv", "b.mkv", "--odd.mkv" }, got.paths);
+}
+
+test "the version can be asked for" {
+    const got = try parse(std.testing.allocator, &.{"--version"});
+    try std.testing.expect(got.version);
 }
 
 test "an unknown option or a missing value is refused" {
