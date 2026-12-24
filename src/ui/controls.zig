@@ -1,3 +1,4 @@
+const std = @import("std");
 const nanoui = @import("nanoui");
 const icon = @import("icon.zig");
 const theme = @import("theme.zig");
@@ -12,6 +13,16 @@ pub fn press(c: *ui.Context, d: ui.Div, desc: ui.access.Describe) bool {
     ui.access.describe(c, d.index, desc);
     if (it.clicked) c.changed = true;
     return it.clicked;
+}
+
+/// Whether `key` was pressed; it then goes no further. nanoui offers some keys
+/// as shortcuts first, and the others only as keys.
+pub fn takeKey(c: *ui.Context, comptime key: @EnumLiteral()) bool {
+    if (c.shortcut(.{ .key = @field(ui.Shortcut, @tagName(key)) })) return true;
+    if (c.input.key != key) return false;
+    c.input.key = null;
+    c.changed = true;
+    return true;
 }
 
 pub const IconButton = struct {
@@ -41,19 +52,51 @@ pub fn iconButton(c: *ui.Context, k: theme.Colors, opts: IconButton) bool {
 }
 
 pub fn button(c: *ui.Context, k: theme.Colors, label: []const u8) bool {
+    return textButton(c, k, label, 34, .medium);
+}
+
+/// For what is seldom wanted, beside a title.
+pub fn smallButton(c: *ui.Context, k: theme.Colors, label: []const u8) bool {
+    return textButton(c, k, label, 28, .regular);
+}
+
+fn textButton(c: *ui.Context, k: theme.Colors, label: []const u8, height: f32, weight: ui.Weight) bool {
     ui.key(c, label);
-    const b = ui.div(c).row().h(34).px(16).itemsCenter().rounded(9).border(k.border).hover(k.hover).control();
+    const b = ui.div(c).row().h(height).px(height / 2 - 1).itemsCenter().rounded(9).border(k.border).hover(k.hover).control();
     defer b.end();
-    ui.text(c, label, .{ .size = 13, .weight = .medium, .color = k.text });
+    ui.text(c, label, .{ .size = 13, .weight = weight, .color = k.text });
     return press(c, b, .{ .label = label });
+}
+
+pub const Way = enum { back, forward };
+
+/// Back and forward in one, as browsers have them.
+pub fn backForward(c: *ui.Context, k: theme.Colors, can: std.EnumArray(Way, bool)) ?Way {
+    const pill = ui.div(c).row().size(69, 30).itemsCenter().roundedFull().clip().bg(k.text.alpha(0.055)).border(k.text.alpha(0.06));
+    defer pill.end();
+    var pressed: ?Way = null;
+    for (std.enums.values(Way)) |way| {
+        if (way == .forward) _ = c.leaf(.{ .width = .{ .px = 1 }, .height = .{ .px = 16 }, .background = k.text.alpha(0.13) }, .none, null);
+        const label = if (way == .back) "Back" else "Forward";
+        ui.key(c, label);
+        var half = ui.div(c).grow().w(0).hFull().center();
+        defer half.end();
+        const on = can.get(way);
+        icon.draw(c, if (way == .back) .back else .forward, 18, k.text.alpha(if (on) 1 else 0.3));
+        if (on) {
+            half = tooltip.show(c, half.hover(k.text.alpha(0.07)).control(), k, label, if (way == .back) "Alt Left" else "Alt Right");
+            if (press(c, half, .{ .label = label })) pressed = way;
+        } else ui.access.describe(c, half.index, .{ .label = label, .enabled = false });
+    }
+    return pressed;
 }
 
 /// A switch, only drawn: the row that holds it is what is pressed.
 pub fn switchLook(c: *ui.Context, k: theme.Colors, on: bool) void {
-    const track = ui.div(c).row().size(40, 24).rounded(12).p(3).itemsCenter().bg(if (on) k.accent else k.border);
+    const track = ui.div(c).row().size(36, 20).rounded(10).p(3).itemsCenter().bg(if (on) k.accent else k.border);
     defer track.end();
     if (on) _ = track.justifyEnd();
-    const knob = ui.div(c).size(18, 18).roundedFull().bg(if (on) k.accent_text else k.page).shadowSm();
+    const knob = ui.div(c).size(14, 14).roundedFull().bg(if (on) k.accent_text else if (k.dark) k.text.mix(k.page, 0.15) else k.page).shadowSm();
     knob.end();
 }
 
@@ -67,7 +110,7 @@ pub fn segmented(c: *ui.Context, k: theme.Colors, key: []const u8, options: []co
         const on = selected.* == i;
         const seg = ui.div(c).row().grow().w(0).h(28).itemsCenter().justifyCenter().rounded(7).control();
         defer seg.end();
-        if (on) _ = seg.bg(k.page).shadowSm() else _ = seg.hover(k.hover);
+        _ = if (!on) seg.hover(k.hover) else if (k.dark) seg.bg(k.text.alpha(0.14)) else seg.bg(k.page).border(k.text.alpha(0.25)).shadowSm();
         if (press(c, seg, .{ .role = .radio_button, .label = label, .selected = on }) and !on) {
             selected.* = i;
             changed = true;
