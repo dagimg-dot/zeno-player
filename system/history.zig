@@ -11,7 +11,8 @@ const session_file = "last.m3u8";
 pub fn position(io: std.Io, gpa: std.mem.Allocator, dir: []const u8, path: []const u8) ?f64 {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
-    const positions = Positions.parse(arena.allocator(), read(io, arena.allocator(), dir, positions_file)) catch return null;
+    const text = read(io, arena.allocator(), dir, positions_file) catch return null;
+    const positions = Positions.parse(arena.allocator(), text) catch return null;
     return positions.find(path);
 }
 
@@ -19,7 +20,8 @@ pub fn setPosition(io: std.Io, gpa: std.mem.Allocator, dir: []const u8, path: []
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
-    var positions: Positions = try .parse(a, read(io, a, dir, positions_file));
+    // Unread, all the others would be written over.
+    var positions: Positions = try .parse(a, try read(io, a, dir, positions_file));
     if (seconds == null and positions.find(path) == null) return;
     try positions.set(a, path, seconds);
     var out: std.Io.Writer.Allocating = .init(a);
@@ -28,7 +30,7 @@ pub fn setPosition(io: std.Io, gpa: std.mem.Allocator, dir: []const u8, path: []
 }
 
 pub fn session(io: std.Io, a: std.mem.Allocator, dir: []const u8) Session {
-    return core.session.parse(a, read(io, a, dir, session_file)) catch .{};
+    return core.session.parse(a, read(io, a, dir, session_file) catch return .{}) catch .{};
 }
 
 pub fn saveSession(io: std.Io, gpa: std.mem.Allocator, dir: []const u8, paths: []const [:0]const u8, current: ?usize) !void {
@@ -39,9 +41,13 @@ pub fn saveSession(io: std.Io, gpa: std.mem.Allocator, dir: []const u8, paths: [
     try write(io, arena.allocator(), dir, session_file, out.written());
 }
 
-fn read(io: std.Io, a: std.mem.Allocator, dir: []const u8, name: []const u8) []const u8 {
-    const path = std.fs.path.join(a, &.{ dir, name }) catch return "";
-    return std.Io.Dir.cwd().readFileAlloc(io, path, a, .limited(16 << 20)) catch "";
+/// "" when there is no such file yet.
+fn read(io: std.Io, a: std.mem.Allocator, dir: []const u8, name: []const u8) ![]const u8 {
+    const path = try std.fs.path.join(a, &.{ dir, name });
+    return std.Io.Dir.cwd().readFileAlloc(io, path, a, .limited(16 << 20)) catch |e| switch (e) {
+        error.FileNotFound => "",
+        else => e,
+    };
 }
 
 fn write(io: std.Io, a: std.mem.Allocator, dir: []const u8, name: []const u8, text: []const u8) !void {
@@ -64,6 +70,23 @@ test "a position is kept until it is forgotten, beside the others" {
     try setPosition(io, gpa, dir, "/a.mkv", null);
     try testing.expectEqual(null, position(io, gpa, dir, "/a.mkv"));
     try testing.expectEqual(200, position(io, gpa, dir, "/b.mkv").?);
+}
+
+test "positions that can't be read now are not written over" {
+    if (!std.Io.File.Permissions.has_executable_bit) return error.SkipZigTest;
+    const io = testing.io;
+    const gpa = testing.allocator;
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var buf: [128]u8 = undefined;
+    const dir = try std.fmt.bufPrint(&buf, ".zig-cache/tmp/{s}", .{tmp.sub_path});
+    try setPosition(io, gpa, dir, "/a.mkv", 100);
+    const file = try tmp.dir.openFile(io, positions_file, .{});
+    defer file.close(io);
+    try file.setPermissions(io, .fromMode(0));
+    try testing.expectError(error.AccessDenied, setPosition(io, gpa, dir, "/b.mkv", 200));
+    try file.setPermissions(io, .fromMode(0o644));
+    try testing.expectEqual(100, position(io, gpa, dir, "/a.mkv").?);
 }
 
 test "the last playlist comes back" {
