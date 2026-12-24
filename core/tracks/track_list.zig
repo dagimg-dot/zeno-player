@@ -29,18 +29,18 @@ pub fn arrange(a: std.mem.Allocator, tracks: []const Track, kind: Track.Kind, fi
             .full = try describe(a, t, if (t.file.len > 0) std.fs.path.basename(t.file) else t.title, true),
         });
     }
-    const leader = language.name(first) orelse "";
+    const leader = language.name(first) orelse first;
     const sorted = try gather(a, rows.items, leader);
     try number(a, sorted);
     return sorted;
 }
 
 pub fn inLanguage(tracks: []const Track, kind: Track.Kind, code: []const u8) ?i64 {
-    const wanted = language.name(code) orelse return null;
+    if (code.len == 0) return null;
     var forced: ?i64 = null;
     var full: ?i64 = null;
     for (tracks) |t| {
-        if (t.kind != kind or !std.mem.eql(u8, language.name(t.lang) orelse continue, wanted)) continue;
+        if (t.kind != kind or !language.same(t.lang, code)) continue;
         if (t.selected) return null;
         const slot = if (t.forced) &forced else &full;
         if (slot.* == null) slot.* = t.id;

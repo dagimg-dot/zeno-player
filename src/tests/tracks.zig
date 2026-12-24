@@ -191,3 +191,22 @@ test "a picked language is saved at once, not only on quitting" {
     try std.testing.expectEqualStrings("amh", saved.subtitle_language.slice());
     try std.testing.expectEqualStrings("jpn", saved.audio_language.slice());
 }
+test "a language Zeno has no name for is remembered too" {
+    var tracks = [_]core.Track{
+        .{ .id = 1, .kind = .subtitle, .lang = "eng" },
+        .{ .id = 2, .kind = .subtitle, .lang = "nah" },
+    };
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    const own = f.player.tracks;
+    defer f.player.tracks = own;
+    f.player.tracks = &tracks;
+    f.state.tracks.select(.subtitle, 2);
+    try std.testing.expectEqualStrings("nah", f.state.memory.settings.subtitle_language.slice());
+    try expectEqual(2, core.track_list.inLanguage(&tracks, .subtitle, "nah").?);
+    f.state.tracks.renew();
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    try expectEqual(2, (try f.state.tracks.rows(arena.allocator(), .subtitle))[0].id);
+}
