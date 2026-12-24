@@ -5,6 +5,8 @@ const command_button = @import("command_button.zig");
 
 const ui = nanoui.ui;
 
+pub const slider_width = 84;
+
 pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, with_slider: bool) void {
     const p = s.player;
     const silent = p.muted or p.volume == 0;
@@ -12,7 +14,7 @@ pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, with_slider: bool) voi
     if (!with_slider) return;
 
     ui.key(c, "volume");
-    const bar = zeno_ui.slider.draw(c, k, .{ .px = 84 }, 24, if (p.muted) 0 else @floatCast(p.volume / 100), .{}, .{
+    const bar = zeno_ui.slider.draw(c, k, .{ .px = slider_width }, 24, if (p.muted) 0 else @floatCast(p.volume / 100), .{}, .{
         .role = .slider,
         .label = "Volume",
         .value = c.print("{d:.0}%", .{p.volume}),

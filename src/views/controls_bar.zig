@@ -14,6 +14,11 @@ const State = app.State;
 
 const height = 84;
 const margin = 12;
+const inset = 14;
+const gap = 2;
+/// Of a button, and of whatever else is pressed here.
+const button = 34;
+const least_title = 120;
 const radius = zeno_ui.round.large;
 /// How much of the blurred video the bar covers: enough to read by over a
 /// white picture.
@@ -45,7 +50,7 @@ pub fn topPercent(stage: ui.Rect) u8 {
 pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, stage: ui.Rect, shown: f32) void {
     const at = place(stage);
     ui.key(c, "controls");
-    const bar = ui.div(c).fixed().offset(at.x, at.y).size(at.w, at.h).layer(10).column().px(14).pt(10).pb(8).gap(4)
+    const bar = ui.div(c).fixed().offset(at.x, at.y).size(at.w, at.h).layer(10).column().px(inset).pt(10).pb(8).gap(4)
         .rounded(radius).bg(k.panel.alpha(cover)).border(k.separator).opacity(shown);
     defer bar.end();
     s.screen.blur(.{ .at = at, .radius = radius, .strength = shown, .light = !k.dark });
@@ -53,69 +58,119 @@ pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, stage: ui.Rect, shown:
     _ = bar.interaction();
     ui.access.describe(c, bar.index, .{ .role = .group, .label = "Playback" });
     seek_bar.draw(c, s, k, stage.w);
-    buttons(c, s, k, at.w);
+    buttons(c, s, k, at.w - 2 * inset);
 }
 
-/// On a narrow window the least needed go first.
+const Room = struct {
+    left: f32,
+
+    fn take(r: *Room, width: f32) bool {
+        if (r.left < width + gap) return false;
+        r.left -= width + gap;
+        return true;
+    }
+};
+
+const bold: ui.TextStyle = .{ .size = zeno_ui.text_size.body, .weight = .medium, .tabular = true };
+const plain: ui.TextStyle = .{ .size = zeno_ui.text_size.body, .tabular = true };
+
 fn buttons(c: *ui.Context, s: *State, k: zeno_ui.Colors, width: f32) void {
+    const p = s.player;
+    const time = if (s.overlay.seeking) |at| at * p.duration else p.time;
+    var buf: [16]u8 = undefined;
+    const now = c.print("{s}", .{core.timecode.write(&buf, time, p.duration)});
+    const total = c.print("/ {s}", .{core.timecode.write(&buf, p.duration, p.duration)});
+    const rate = c.print("{f}x", .{p.speed});
+    const countdown = if (s.timer.running) |running| timeLeft(c, running) else "";
+
+    // What there is room for, the most needed first. The rest have keys, and
+    // are in the menu.
+    var room: Room = .{ .left = width + gap };
+    const always = 4 * (button + gap) + gap;
+    room.left -= always + clock_inset + c.text.width(now, bold) + gap;
+    const with_total = room.take(clock_gap + c.text.width(total, plain) - gap);
+    const with_mute = room.take(button);
+    const with_skips = s.queue.playlist.paths.items.len > 1 and room.take(2 * button + gap);
+    const with_audio = p.trackCount(.audio) > 1 and room.take(button);
+    const with_speed = !p.speed.isUsual() and room.take(chip_inset + c.text.width(rate, bold));
+    const with_settings = room.take(button);
+    const with_timer = s.timer.running != null and room.take(chip_inset + timer_icon + if (countdown.len > 0) chip_gap + c.text.width(countdown, bold) else 0);
+    const with_slider = with_mute and room.take(volume.slider_width);
+    const with_title = room.take(least_title);
+
     // Known by name: the seek preview comes and goes before it, and a menu
     // opened as it goes needs its button's place from the frame before.
     ui.key(c, "buttons");
-    const row = ui.div(c).row().wFull().grow().itemsCenter().gap(2);
+    const row = ui.div(c).row().wFull().grow().itemsCenter().gap(gap);
     defer row.end();
-    const p = s.player;
     command_button.draw(c, s, k, .play, .{ .icon = if (p.paused) .play else .pause, .icon_size = 21 });
-    if (width > 380 and s.queue.playlist.paths.items.len > 1) {
+    if (with_skips) {
         command_button.draw(c, s, k, .previous, .{ .icon = .previous });
         command_button.draw(c, s, k, .next, .{ .icon = .next });
     }
-    if (width > 340) volume.draw(c, s, k, width > 560);
-    clock(c, s, k);
-    if (!p.speed.isUsual()) speed(c, s, k);
-    name(c, s, k, width > 640);
-    if (s.timer.running) |running| if (width > 420) timer(c, s, k, running);
+    if (with_mute) volume.draw(c, s, k, with_slider);
+    clock(c, k, now, if (with_total) total else "");
+    if (with_speed) speed(c, s, k, rate);
+    name(c, s, k, with_title);
+    if (with_timer) timer(c, s, k, s.timer.running.?, countdown);
 
     trackButton(c, s, k, .subtitle);
-    if (p.trackCount(.audio) > 1) trackButton(c, s, k, .audio) else if (s.overlay.track_menu == .audio) s.overlay.track_menu = null;
+    if (with_audio) trackButton(c, s, k, .audio) else if (s.overlay.track_menu == .audio) s.overlay.track_menu = null;
     command_button.draw(c, s, k, .playlist, .{ .icon = .playlist, .active = s.overlay.playlist });
-    if (width > 420) command_button.draw(c, s, k, .settings, .{ .icon = .settings, .active = s.settings_window.open });
+    if (with_settings) command_button.draw(c, s, k, .settings, .{ .icon = .settings, .active = s.settings_window.open });
     command_button.draw(c, s, k, .full_screen, .{ .icon = if (s.screen.isFullScreen()) .windowed else .fullscreen });
 }
 
-fn clock(c: *ui.Context, s: *State, k: zeno_ui.Colors) void {
-    const p = s.player;
-    const time = if (s.overlay.seeking) |at| at * p.duration else p.time;
-    var now: [16]u8 = undefined;
-    var total: [16]u8 = undefined;
-    const r = ui.div(c).row().px(8).gap(5).itemsCenter();
+const clock_inset = 16;
+const clock_gap = 5;
+
+fn clock(c: *ui.Context, k: zeno_ui.Colors, now: []const u8, total: []const u8) void {
+    const r = ui.div(c).row().px(clock_inset / 2).gap(clock_gap).itemsCenter();
     defer r.end();
-    ui.text(c, c.print("{s}", .{core.timecode.write(&now, time, p.duration)}), .{ .size = zeno_ui.text_size.body, .weight = .medium, .tabular = true, .color = k.text });
-    ui.text(c, c.print("/ {s}", .{core.timecode.write(&total, p.duration, p.duration)}), .{ .size = zeno_ui.text_size.body, .tabular = true, .color = k.secondary });
+    text(c, now, bold, k.text);
+    if (total.len > 0) text(c, total, plain, k.secondary);
 }
 
-fn speed(c: *ui.Context, s: *State, k: zeno_ui.Colors) void {
+fn text(c: *ui.Context, words: []const u8, style: ui.TextStyle, color: ui.Color) void {
+    var look = style;
+    look.color = color;
+    ui.text(c, words, look);
+}
+
+const chip_inset = 16;
+const chip_gap = 6;
+const timer_icon = 19;
+
+/// What is on, and can be pressed.
+fn chip(c: *ui.Context, k: zeno_ui.Colors, key: []const u8) ui.Div {
+    ui.key(c, key);
+    return ui.div(c).row().h(button).px(chip_inset / 2).gap(chip_gap).itemsCenter().rounded(zeno_ui.round.control).hover(k.hover).control();
+}
+
+fn speed(c: *ui.Context, s: *State, k: zeno_ui.Colors, rate: []const u8) void {
     const usual: app.Command = .usual_speed;
-    ui.key(c, "speed");
-    var b = ui.div(c).row().h(28).px(8).itemsCenter().rounded(zeno_ui.round.control).hover(k.hover).control();
-    b = zeno_ui.tooltip.show(c, b, k, usual.label(s), usual.key());
+    const b = zeno_ui.tooltip.show(c, chip(c, k, "speed"), k, usual.label(s), usual.key());
     defer b.end();
-    const text = c.print("{f}x", .{s.player.speed});
-    ui.text(c, text, .{ .size = zeno_ui.text_size.body, .weight = .medium, .tabular = true, .color = k.accent });
-    if (zeno_ui.controls.press(c, b, .{ .label = usual.label(s), .value = text })) usual.run(s);
+    text(c, rate, bold, k.accent);
+    if (zeno_ui.controls.press(c, b, .{ .label = usual.label(s), .value = rate })) usual.run(s);
 }
 
-fn timer(c: *ui.Context, s: *State, k: zeno_ui.Colors, running: core.Timer) void {
+fn timer(c: *ui.Context, s: *State, k: zeno_ui.Colors, running: core.Timer, countdown: []const u8) void {
     const command: app.Command = .timer;
-    ui.key(c, "timer");
-    var b = ui.div(c).row().h(34).px(8).gap(6).itemsCenter().rounded(zeno_ui.round.control).hover(k.hover).control();
-    b = zeno_ui.tooltip.show(c, b, k, c.print("{f}", .{running}), command.key());
+    const words = c.print("{f}", .{running});
+    const b = zeno_ui.tooltip.show(c, chip(c, k, "timer"), k, words, command.key());
     defer b.end();
-    zeno_ui.icon.draw(c, .timer, 19, k.accent);
+    zeno_ui.icon.draw(c, .timer, timer_icon, k.accent);
+    if (countdown.len > 0) text(c, countdown, bold, k.accent);
+    if (zeno_ui.controls.press(c, b, .{ .label = command.label(s), .value = words })) command.run(s);
+}
+
+/// Empty when it waits for a file to end.
+fn timeLeft(c: *ui.Context, running: core.Timer) []const u8 {
     var buf: [16]u8 = undefined;
     var left: std.Io.Writer = .fixed(&buf);
     running.writeLeft(&left) catch {}; // It always fits.
-    if (left.end > 0) ui.text(c, c.print("{s}", .{left.buffered()}), .{ .size = zeno_ui.text_size.body, .weight = .medium, .tabular = true, .color = k.accent });
-    if (zeno_ui.controls.press(c, b, .{ .label = command.label(s), .value = c.print("{f}", .{running}) })) command.run(s);
+    return c.print("{s}", .{left.buffered()});
 }
 
 fn name(c: *ui.Context, s: *State, k: zeno_ui.Colors, shown: bool) void {
