@@ -69,6 +69,8 @@ fn controlsUp(c: *ui.Context, s: *const State, stage_width: f32) bool {
     const over = controls_bar.contains(c, stage_width);
     if (s.overlay.locked) return over and left > 0;
 
-    if (p.paused or s.activity.pinned or s.overlay.menuOpen() or s.overlay.seeking != null) return true;
+    // What is set in the other window is to be seen on the whole picture.
+    const paused = p.paused and !s.settings_window.open;
+    if (paused or s.activity.pinned or s.overlay.menuOpen() or s.overlay.seeking != null) return true;
     return over or left > 0 or (s.overlay.keyboard and c.focus != 0);
 }

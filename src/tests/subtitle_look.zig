@@ -82,6 +82,31 @@ test "a sample shows on the subtitles page, but not over a real subtitle" {
     try expect(!f.player.subtitle_sample.shown);
 }
 
+test "a place low on a paused video shows, though the controls were over it" {
+    var f: Fixture = undefined;
+    try f.init(1280, 720);
+    defer f.deinit();
+    f.state.queue.open(&.{Fixture.clip}, .replace);
+    try f.wait(Fixture.opened);
+    f.player.setPaused(true);
+    try f.wait(stopped);
+    // Long after the pointer last moved.
+    f.state.activity.moved_at = -1000;
+    f.t.settle(0.5);
+    f.state.tracks.setStyle(.{ .position = 95 });
+    try f.expectOption("sub-pos", "83.000000");
+    f.state.settings_window.show(.subtitles);
+    f.t.settle(0.5);
+    try f.expectOption("sub-pos", "95.000000");
+    f.state.settings_window.close();
+    f.t.settle(0.5);
+    try f.expectOption("sub-pos", "83.000000");
+}
+
+fn stopped(f: *Fixture) bool {
+    return f.player.paused;
+}
+
 fn subtitled(f: *Fixture) bool {
     return f.player.subtitle_sample.real;
 }
