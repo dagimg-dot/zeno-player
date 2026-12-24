@@ -9,6 +9,7 @@ pub const theme = @import("theme.zig");
 pub const tooltip = @import("tooltip.zig");
 
 pub const Colors = theme.Colors;
+pub const ScriptFonts = @import("ScriptFonts.zig");
 
 test {
     @import("std").testing.refAllDecls(@This());
