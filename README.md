@@ -21,6 +21,12 @@ mpv plays the files. The window is drawn natively in Zig, over the video.</p>
 <a href="#credits">Credits</a>
 </p>
 
+<img src="screenshots/dark.webp" alt="Zeno in Graphite Dark: a sunset over a mountain lake with a subtitle, and the controls over it. The pointer is on the seek bar, and a small picture above it shows the same lake at night, with the chapter's name, Stars, and the time" width="800">
+<br><sub>Graphite Dark. Hovering over the seek bar shows the picture at that moment and the chapter it is in.</sub>
+<br><br>
+<img src="screenshots/light.webp" alt="Zeno in Graphite Light: the lake by day with a subtitle, and beside the video the playlist, with the nine files of the folder" width="800">
+<br><sub>Graphite Light. Opening one video brings the rest of its folder into the playlist.</sub>
+
 </div>
 
 ## Features
