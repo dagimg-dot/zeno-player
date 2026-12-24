@@ -7,7 +7,6 @@ const Gpu = @This();
 
 /// DRM_FORMAT_XRGB8888
 pub const format: u32 = 0x34325258;
-const modifier_invalid: u64 = 0x00ffffffffffffff;
 
 pub const texture_2d = 0x0DE1;
 pub const framebuffer = 0x8D40;

@@ -1,6 +1,5 @@
 pub const controls = @import("controls.zig");
 pub const drop_zone = @import("drop_zone.zig");
-pub const dropdown = @import("dropdown.zig");
 pub const fields = @import("fields.zig");
 pub const fonts = @import("fonts.zig");
 pub const icon = @import("icon.zig");
