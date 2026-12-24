@@ -5,11 +5,35 @@ const replace = @import("replace.zig");
 
 const Settings = core.settings.Settings;
 const settings_file = "settings.toml";
+pub const old_file = "settings.toml.old";
 
-pub fn load(io: std.Io, scratch: std.mem.Allocator, at: Folders) Settings {
-    const path = std.fs.path.join(scratch, &.{ at.settings, settings_file }) catch return .{};
-    const text = std.Io.Dir.cwd().readFileAlloc(io, path, scratch, .limited(64 << 10)) catch return .{};
-    return .parse(scratch, text);
+pub const Loaded = union(enum) {
+    settings: Settings,
+    missing,
+    /// There, but not understood. Without a line it couldn't be read at all.
+    broken: core.settings.Problem,
+};
+
+pub fn load(io: std.Io, scratch: std.mem.Allocator, at: Folders) Loaded {
+    var problem: core.settings.Problem = .{};
+    return .{ .settings = read(io, scratch, at, &problem) catch |e| return switch (e) {
+        error.FileNotFound => .missing,
+        else => .{ .broken = problem },
+    } };
+}
+
+fn read(io: std.Io, scratch: std.mem.Allocator, at: Folders, problem: *core.settings.Problem) !Settings {
+    const path = try std.fs.path.join(scratch, &.{ at.settings, settings_file });
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, path, scratch, .limited(64 << 10));
+    return .parse(scratch, text, problem);
+}
+
+/// Keeps what is in the file beside it, for when it is about to be replaced
+/// without having been understood.
+pub fn keepOld(io: std.Io, at: Folders) !void {
+    var dir = try std.Io.Dir.cwd().openDir(io, at.settings, .{});
+    defer dir.close(io);
+    try dir.copyFile(settings_file, dir, old_file, io, .{});
 }
 
 pub fn save(io: std.Io, at: Folders, s: *const Settings) !void {
@@ -63,10 +87,10 @@ test "settings saved are the settings loaded, and nothing saved means the defaul
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const at = try testFolders(arena.allocator(), &tmp);
-    try testing.expectEqual(100, load(testing.io, arena.allocator(), at).volume);
+    try testing.expectEqual(.missing, load(testing.io, arena.allocator(), at));
     try save(testing.io, at, &.{ .volume = 20 });
     try save(testing.io, at, &.{ .volume = 40 }); // a second save replaces the first
-    try testing.expectEqual(40, load(testing.io, arena.allocator(), at).volume);
+    try testing.expectEqual(40, load(testing.io, arena.allocator(), at).settings.volume);
 }
 
 test "a linked settings file is saved through the link, which stays a link" {
@@ -83,7 +107,7 @@ test "a linked settings file is saved through the link, which stays a link" {
     try save(io, at, &.{ .volume = 15 });
     var buf: [256]u8 = undefined;
     _ = try tmp.dir.readLink(io, "config/" ++ settings_file, &buf);
-    try testing.expectEqual(15, load(io, arena.allocator(), at).volume);
+    try testing.expectEqual(15, load(io, arena.allocator(), at).settings.volume);
 }
 
 test "a person's themes are the folder's .toml files with sound names" {

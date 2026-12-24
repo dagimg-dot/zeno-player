@@ -5,6 +5,8 @@ const SubtitleStyle = @import("tracks/SubtitleStyle.zig");
 const Text = @import("text.zig").Text;
 const Timer = @import("playback/Timer.zig");
 
+pub const Problem = toml.Problem;
+
 pub const Appearance = enum { system, light, dark };
 
 /// A theme's file name without .toml.
@@ -30,11 +32,11 @@ pub const Settings = struct {
     sleep_command: Command = .{},
     shut_down_command: Command = .{},
 
-    /// Settings from a file's text. Anything missing or unreadable keeps its default.
-    pub fn parse(scratch: std.mem.Allocator, text: []const u8) Settings {
+    /// Settings from a file's text. A value that is missing or makes no sense
+    /// keeps its default.
+    pub fn parse(scratch: std.mem.Allocator, text: []const u8, problem: *Problem) toml.Error!Settings {
         var s: Settings = .{};
-        var problem: toml.Problem = .{};
-        const entries = toml.parse(scratch, text, &problem) catch return s;
+        const entries = try toml.parse(scratch, text, problem);
         if (toml.getString(entries, "appearance.mode")) |v| s.appearance = std.meta.stringToEnum(Appearance, v) orelse s.appearance;
         if (toml.getString(entries, "appearance.dark_theme")) |v| if (validId(v)) s.dark_theme.set(v);
         if (toml.getString(entries, "appearance.light_theme")) |v| if (validId(v)) s.light_theme.set(v);
@@ -56,6 +58,26 @@ pub const Settings = struct {
         if (toml.getString(entries, "timer.sleep_command")) |v| if (v.len <= s.sleep_command.buf.len) s.sleep_command.set(v);
         if (toml.getString(entries, "timer.shut_down_command")) |v| if (v.len <= s.shut_down_command.buf.len) s.shut_down_command.set(v);
         return s;
+    }
+
+    /// Takes from `new` what differs there from `old`. True when anything did.
+    pub fn takeChanges(s: *Settings, old: *const Settings, new: *const Settings) bool {
+        var any = false;
+        inline for (comptime std.meta.fieldNames(Settings)) |name| {
+            if (!same(@field(old, name), @field(new, name))) {
+                @field(s, name) = @field(new, name);
+                any = true;
+            }
+        }
+        return any;
+    }
+
+    fn same(a: anytype, b: @TypeOf(a)) bool {
+        return switch (@TypeOf(a)) {
+            // What lies in the buffer after the text is no part of it.
+            ThemeId, Language, Command => std.mem.eql(u8, a.slice(), b.slice()),
+            else => std.meta.eql(a, b),
+        };
     }
 
     pub fn write(s: *const Settings, out: *std.Io.Writer) std.Io.Writer.Error!void {
@@ -136,7 +158,8 @@ test "settings round-trip through their file" {
     var buf: [2048]u8 = undefined;
     var w: std.Io.Writer = .fixed(&buf);
     try s.write(&w);
-    const back = Settings.parse(arena.allocator(), w.buffered());
+    var problem: Problem = .{};
+    const back = try Settings.parse(arena.allocator(), w.buffered(), &problem);
     try std.testing.expectEqual(Appearance.light, back.appearance);
     try std.testing.expectEqualStrings("nord", back.dark_theme.slice());
     try std.testing.expectEqualStrings("nord-light", back.light_theme.slice());
@@ -149,10 +172,11 @@ test "settings round-trip through their file" {
     try std.testing.expectEqualStrings("", back.shut_down_command.slice());
 }
 
-test "a broken or strange file keeps the defaults it can't read" {
+test "a strange value keeps its default, and a broken line is told" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
-    const s = Settings.parse(arena.allocator(),
+    var problem: Problem = .{};
+    const s = try Settings.parse(arena.allocator(),
         \\[appearance]
         \\mode = "sepia"
         \\dark_theme = "../../etc/passwd"
@@ -169,7 +193,7 @@ test "a broken or strange file keeps the defaults it can't read" {
         \\when = "tomorrow"
         \\minutes = 1
         \\action = "format"
-    );
+    , &problem);
     try std.testing.expectEqual(Appearance.dark, s.appearance);
     try std.testing.expectEqualStrings("graphite-dark", s.dark_theme.slice());
     try std.testing.expectEqual(100, s.volume);
@@ -177,6 +201,22 @@ test "a broken or strange file keeps the defaults it can't read" {
     try std.testing.expectEqualStrings("", s.subtitle_language.slice());
     try std.testing.expectEqual(Timer.Plan{}, s.timer);
     const long = try std.fmt.allocPrint(arena.allocator(), "[timer]\nsleep_command = \"{s}\"", .{@as([201]u8, @splat('x'))});
-    try std.testing.expectEqualStrings("", Settings.parse(arena.allocator(), long).sleep_command.slice());
-    try std.testing.expectEqual(100, Settings.parse(arena.allocator(), "[sound\nvolume = 5").volume);
+    try std.testing.expectEqualStrings("", (try Settings.parse(arena.allocator(), long, &problem)).sleep_command.slice());
+    try std.testing.expectError(error.Invalid, Settings.parse(arena.allocator(), "[sound]\nvolume = 5\nmute = 'no'", &problem));
+    try std.testing.expectEqual(3, problem.line);
+}
+
+test "only what was changed is taken over" {
+    const old: Settings = .{ .volume = 50, .audio_language = .init("eng") };
+    var new = old;
+    new.volume = 60;
+    // The same word again, with another behind its end.
+    new.audio_language.set("english");
+    new.audio_language.set("eng");
+    var elsewhere: Settings = .{ .volume = 10, .appearance = .light, .audio_language = .init("amh") };
+    try std.testing.expect(elsewhere.takeChanges(&old, &new));
+    try std.testing.expectEqual(60, elsewhere.volume);
+    try std.testing.expectEqual(Appearance.light, elsewhere.appearance);
+    try std.testing.expectEqualStrings("amh", elsewhere.audio_language.slice());
+    try std.testing.expect(!elsewhere.takeChanges(&new, &new));
 }

@@ -13,22 +13,55 @@ io: std.Io,
 notices: *Notices,
 folders: ?system.Folders,
 settings: core.Settings,
+/// As last read or saved here: what differs from it was changed in this window.
+saved: core.Settings = .{},
 
 pub fn init(gpa: std.mem.Allocator, io: std.Io, notices: *Notices, folders: ?system.Folders) Memory {
     var scratch: std.heap.ArenaAllocator = .init(gpa);
     defer scratch.deinit();
-    return .{
-        .gpa = gpa,
-        .io = io,
-        .notices = notices,
-        .folders = folders,
-        .settings = if (folders) |at| system.settings.load(io, scratch.allocator(), at) else .{},
+    var m: Memory = .{ .gpa = gpa, .io = io, .notices = notices, .folders = folders, .settings = .{} };
+    if (folders) |at| switch (system.settings.load(io, scratch.allocator(), at)) {
+        .settings => |s| m.settings = s,
+        .missing => {},
+        .broken => |problem| m.tellBroken(problem),
     };
+    m.saved = m.settings;
+    return m;
 }
 
+fn tellBroken(m: *const Memory, problem: core.settings.Problem) void {
+    var buf: [256]u8 = undefined;
+    const what = if (problem.line == 0)
+        std.fmt.bufPrint(&buf, "Zeno starts with its own. If you change one, your file is kept as {s}.", .{system.settings.old_file})
+    else
+        std.fmt.bufPrint(&buf, "Line {d} of settings.toml should be {s}. Zeno starts with its own settings. If you change one, your file is kept as {s}.", .{ problem.line, problem.message, system.settings.old_file });
+    m.notices.warnUntilSeen("Your settings couldn't be read", what catch "");
+}
+
+/// Saves what was changed in this window. Another may have saved since, so
+/// the rest stays as the file has it.
 pub fn saveSettings(m: *Memory) void {
     const at = m.folders orelse return;
-    system.settings.save(m.io, at, &m.settings) catch |e| m.notices.warn("Couldn't save your settings", @errorName(e));
+    m.saveChanges(at) catch |e| m.notices.warn("Couldn't save your settings", @errorName(e));
+}
+
+fn saveChanges(m: *Memory, at: system.Folders) !void {
+    var scratch: std.heap.ArenaAllocator = .init(m.gpa);
+    defer scratch.deinit();
+    var whole = m.settings;
+    if (!whole.takeChanges(&m.saved, &m.settings)) return;
+
+    switch (system.settings.load(m.io, scratch.allocator(), at)) {
+        .settings => |s| {
+            whole = s;
+            _ = whole.takeChanges(&m.saved, &m.settings);
+        },
+        .missing => {},
+        // Without the copy the only one would be lost, so then nothing is saved.
+        .broken => try system.settings.keepOld(m.io, at),
+    }
+    try system.settings.save(m.io, at, &whole);
+    m.saved = m.settings;
 }
 
 pub fn position(m: *Memory, path: []const u8) f64 {

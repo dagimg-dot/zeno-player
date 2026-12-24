@@ -187,7 +187,7 @@ test "a picked language is saved at once, not only on quitting" {
     try f.wait(Fixture.opened);
     f.state.tracks.select(.subtitle, 2);
     f.state.tracks.select(.audio, 2);
-    const saved = system.settings.load(std.testing.io, folder.arena.allocator(), at);
+    const saved = system.settings.load(std.testing.io, folder.arena.allocator(), at).settings;
     try std.testing.expectEqualStrings("amh", saved.subtitle_language.slice());
     try std.testing.expectEqualStrings("jpn", saved.audio_language.slice());
 }

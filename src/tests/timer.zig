@@ -267,7 +267,7 @@ test "a command of one's own is typed in the settings and run in place of asking
     try std.testing.expectEqualStrings("b q 5", orders[before + 1].run.command.slice());
 
     // Kept, and running is not.
-    const saved = system.settings.load(std.testing.io, folder.arena.allocator(), home);
+    const saved = system.settings.load(std.testing.io, folder.arena.allocator(), home).settings;
     try std.testing.expectEqualStrings("b q 5", saved.sleep_command.slice());
     try std.testing.expectEqualStrings("", saved.shut_down_command.slice());
     try expectEqual(.sleep, saved.timer.action);

@@ -3,6 +3,7 @@ test {
     _ = @import("keyboard.zig");
     _ = @import("lock.zig");
     _ = @import("media_keys.zig");
+    _ = @import("memory.zig");
     _ = @import("picture.zig");
     _ = @import("playback.zig");
     _ = @import("playlist.zig");
