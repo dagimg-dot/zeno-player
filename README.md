@@ -100,10 +100,12 @@ It runs in `/bin/sh`, with your rights. When it ends with an error, Zeno says so
 | `Shift L` | Lock or unlock the controls: while locked, no other key or click does anything. The pointer brings up a button at the bottom that unlocks them too |
 | `L` | Playlist |
 | `F5` | Settings, in a window of their own |
+| `Ctrl F` | In the settings: search them all, themes and shortcuts too. `Up`, `Down` and `Enter` open what was found |
+| `Alt Left`, `Alt Right` | In the settings: back to the last page, and forward again |
 | `U`, `I`, `B`, `T`, `?` | Straight to the subtitle settings, the picture, the timer, the themes, or this list |
 | `O` | Open files |
 | `Q` | Quit |
-| `Tab` | Move between controls |
+| `Tab` | Move between controls. The arrows then move the slider it is on |
 | `Escape` | Close the menu, the playlist or the settings, or leave full screen |
 | Media keys | Play, pause, stop, next and previous file, from the desktop too (MPRIS) |
 
