@@ -2,9 +2,14 @@ pub const language = @import("tracks/language.zig");
 pub const m3u = @import("files/m3u.zig");
 pub const media = @import("files/media.zig");
 pub const natural = @import("files/natural.zig");
+pub const timecode = @import("playback/timecode.zig");
 pub const track_list = @import("tracks/track_list.zig");
 pub const uri = @import("files/uri.zig");
 
+pub const Adjustments = @import("playback/Adjustments.zig");
+pub const Chapter = @import("playback/Chapter.zig");
+pub const Loop = @import("playback/Loop.zig");
+pub const Speed = @import("playback/Speed.zig");
 pub const SubtitleStyle = @import("tracks/SubtitleStyle.zig");
 pub const Track = @import("tracks/Track.zig");
 
