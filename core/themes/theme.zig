@@ -204,8 +204,10 @@ pub const Library = struct {
             for (0..count) |k| t.palette[k] = lib.resolve(i, @fromBackingInt(@intCast(k)), 0);
             t.palette[@backingInt(Token.accent_fg)] = lib.readableOn(i, .accent_fg, .accent);
             t.palette[@backingInt(Token.selection_fg)] = lib.readableOn(i, .selection_fg, .selection_bg);
-            // Quiet text stays readable on the page and on panels: secondary
-            // text at body-text contrast (WCAG AA, 4.5:1), the quietest at 3:1.
+            // Text stays readable on the page and on panels: secondary text at
+            // body-text contrast (WCAG AA, 4.5:1), the main text clearly
+            // above it, the quietest at 3:1.
+            t.palette[@backingInt(Token.foreground)] = lib.atLeast(i, .foreground, 5.5);
             t.palette[@backingInt(Token.muted)] = lib.atLeast(i, .muted, 4.5);
             t.palette[@backingInt(Token.placeholder)] = lib.atLeast(i, .placeholder, 3.0);
             t.dark = t.color(.background).luminance() < 0.4;
@@ -273,7 +275,9 @@ pub const Library = struct {
         return switch (tok) {
             .muted => r(lib, i, .foreground, depth).withAlpha(0.7).over(bg),
             .placeholder => r(lib, i, .foreground, depth).withAlpha(0.5).over(bg),
-            .hairline => Rgba.mix(r(lib, i, .border, depth), bg, 0.5),
+            // Of the text, not the border, which is as strong as text in some
+            // themes and as faint as their panels in others.
+            .hairline => r(lib, i, .foreground, depth).withAlpha(0.1),
             .selection_bg => r(lib, i, .panel, depth),
             .selection_fg => r(lib, i, .foreground, depth),
             .hover => blk: {
@@ -391,6 +395,22 @@ test "text on the accent is readable even when the theme's own choice is not" {
     lib.resolveAll();
     const t = lib.find("t").?;
     try std.testing.expect(Rgba.contrast(t.color(.accent_fg), t.color(.accent)) >= 3);
+}
+
+test "in every theme text is readable on panels, more so than quiet text, and lines show" {
+    var lib: Library = .init(std.testing.allocator);
+    defer lib.deinit();
+    @import("builtin.zig").addAll(&lib);
+    lib.resolveAll();
+    for (lib.themes.items) |*t| {
+        errdefer std.debug.print("{s}\n", .{t.name});
+        for ([_]Rgba{ t.color(.background), t.color(.panel) }) |under| {
+            const text = Rgba.contrast(t.color(.foreground), under);
+            try std.testing.expect(text >= 5.5);
+            try std.testing.expect(text > Rgba.contrast(t.color(.muted), under));
+            try std.testing.expect(Rgba.contrast(t.color(.hairline).over(under), under) >= 1.1);
+        }
+    }
 }
 
 test "dark or light comes from the background, not the declared variant" {
