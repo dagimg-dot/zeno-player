@@ -69,12 +69,13 @@ Settings are saved in `~/.config/zeno-player/settings.toml`, positions and the l
 |---|---|
 | `Space` | Play or pause |
 | `Left`, `Right` | Back or forward 5 seconds |
-| `Home` | Back to the start |
+| `0` to `9` | The start, 10%, 20% and so on to 90% |
+| `Home`, `End` | Back to the start, or to the last seconds |
 | `Up`, `Down` | Louder or quieter |
 | `M` | Mute |
 | `N`, `P` | Next or previous file |
 | `Shift N`, `Shift P` | Next or previous chapter |
-| `X`, `C`, `Z` | Slower, faster, normal speed |
+| `X` or `<`, `C` or `>`, `Z` | Slower, faster, normal speed |
 | `D`, `E` | Previous or next frame |
 | `[`, `]`, `\` | Repeat from here, up to here, stop repeating |
 | `S`, `A` | Next subtitles, next audio track |

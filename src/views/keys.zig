@@ -16,6 +16,7 @@ pub fn handle(c: *nanoui.ui.Context, s: *State) void {
     for (c.input.chars, 0..) |char, i| {
         // Space presses the control the keyboard is on, when it is on one.
         if (char == ' ' and s.overlay.keyboard and c.focus != 0) continue;
+        if (std.ascii.isDigit(char)) Command.goToTenth(s, char - '0');
         const name = if (char == ' ') "Space" else c.input.chars[i..][0..1];
         if (Command.forKey(name, c.input.shift)) |command| command.run(s);
     }

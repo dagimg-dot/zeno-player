@@ -3,6 +3,8 @@ const State = @import("State.zig");
 
 const volume_step = 5;
 const seek_seconds = 5;
+/// How far before the end `finish` goes.
+const last_seconds = 5;
 
 /// What a person can do from the keyboard, the right-click menu or a button:
 /// its name, its key and what it does, once for all three.
@@ -13,6 +15,7 @@ pub const Command = enum {
     back,
     forward,
     start,
+    finish,
     next_chapter,
     previous_chapter,
     slower,
@@ -50,6 +53,7 @@ pub const Command = enum {
             .back => "Left",
             .forward => "Right",
             .start => "Home",
+            .finish => "End",
             .next_chapter => "Shift N",
             .previous_chapter => "Shift P",
             .slower => "X",
@@ -81,10 +85,20 @@ pub const Command = enum {
         };
     }
 
+    /// A second key for the same, "" for most.
+    pub fn otherKey(command: Command) []const u8 {
+        return switch (command) {
+            .slower => "<",
+            .faster => ">",
+            else => "",
+        };
+    }
+
     /// The one for a key, by its name or its character. By the Shift key, not
     /// the letter's case, which Caps Lock turns too.
     pub fn forKey(name: []const u8, shift: bool) ?Command {
         for (std.enums.values(Command)) |command| {
+            if (std.mem.eql(u8, command.otherKey(), name)) return command;
             const plain = std.mem.cutPrefix(u8, command.key(), "Shift ");
             if (shift == (plain != null) and std.ascii.eqlIgnoreCase(plain orelse command.key(), name)) return command;
         }
@@ -99,6 +113,7 @@ pub const Command = enum {
             .back => "Back",
             .forward => "Forward",
             .start => "Back to the start",
+            .finish => "The last seconds",
             .next_chapter => "Next chapter",
             .previous_chapter => "Previous chapter",
             .slower => "Slower",
@@ -140,6 +155,7 @@ pub const Command = enum {
             .back,
             .forward,
             .start,
+            .finish,
             .frame_back,
             .frame_forward,
             .loop_begin,
@@ -165,6 +181,7 @@ pub const Command = enum {
             .back => s.playback.seekBy(-seek_seconds),
             .forward => s.playback.seekBy(seek_seconds),
             .start => s.playback.goTo(0),
+            .finish => s.playback.goTo(@max(0, p.duration - last_seconds)),
             .next_chapter => s.playback.nextChapter(),
             .previous_chapter => s.playback.previousChapter(),
             .slower => s.playback.setSpeed(p.speed.faster(-1)),
@@ -214,6 +231,12 @@ pub const Command = enum {
         s.notices.say("Locked. {s} unlocks", .{Command.key(.lock)});
         return true;
     }
+
+    /// The number keys: so many tenths of the way into the file.
+    pub fn goToTenth(s: *State, tenth: u8) void {
+        if (held(s) or s.player.duration <= 0) return;
+        s.playback.goTo(s.player.duration * @as(f64, @floatFromInt(tenth)) / 10);
+    }
 };
 
 test "a key is known by its character or name, and Shift only where it matters" {
@@ -224,6 +247,8 @@ test "a key is known by its character or name, and Shift only where it matters" 
     try expectEqual(.faster, Command.forKey("C", true));
     try expectEqual(.back, Command.forKey("left", false));
     try expectEqual(.play, Command.forKey("Space", false));
+    try expectEqual(.slower, Command.forKey("<", true));
+    try expectEqual(.faster, Command.forKey(">", false));
     try expectEqual(.subtitles_on_time, Command.forKey("/", false));
     try expectEqual(null, Command.forKey("7", false));
     try expectEqual(null, Command.forKey("escape", false));
@@ -232,6 +257,10 @@ test "a key is known by its character or name, and Shift only where it matters" 
 test "no two commands share a key" {
     const all = std.enums.values(Command);
     for (all, 0..) |a, i| for (all[i + 1 ..]) |b| {
-        if (a.key().len > 0) try std.testing.expect(!std.mem.eql(u8, a.key(), b.key()));
+        for ([_][]const u8{ a.key(), a.otherKey() }) |key| {
+            if (key.len == 0) continue;
+            try std.testing.expect(!std.mem.eql(u8, key, b.key()));
+            try std.testing.expect(!std.mem.eql(u8, key, b.otherKey()));
+        }
     };
 }

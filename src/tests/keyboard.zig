@@ -34,6 +34,44 @@ test "left and right seek, up and down change the volume" {
     try expectEqual(100, f.state.memory.settings.volume);
 }
 
+test "the number keys go to tenths of the file, and End to its last seconds" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    f.state.queue.open(&.{Fixture.long}, .replace);
+    f.t.typeText("5");
+    try expectEqual(0, f.player.time);
+    try f.wait(Fixture.playing);
+    f.state.queue.togglePause();
+
+    f.t.typeText("5");
+    try expectEqual(100, @round(f.player.time));
+    f.t.typeText("9");
+    try expectEqual(180, @round(f.player.time));
+    f.t.typeText("0");
+    try expectEqual(0, f.player.time);
+    f.t.key(.end);
+    try expectEqual(195, @round(f.player.time));
+    // Where mpv then is, not only what was asked of it.
+    try f.wait(struct {
+        fn done(x: *Fixture) bool {
+            return x.player.time > 194 and x.player.time < 196;
+        }
+    }.done);
+}
+
+test "< and > change the speed" {
+    var f: Fixture = undefined;
+    try f.init(1180, 700);
+    defer f.deinit();
+    f.state.queue.open(&.{Fixture.clip}, .replace);
+    try f.wait(Fixture.opened);
+    f.typeShifted(">>");
+    try expectEqual(12, f.player.speed.tenths);
+    f.typeShifted("<");
+    try expectEqual(11, f.player.speed.tenths);
+}
+
 test "the README names every key" {
     const a = std.testing.allocator;
     const readme = try std.Io.Dir.cwd().readFileAlloc(std.testing.io, "README.md", a, .limited(1 << 20));
