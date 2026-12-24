@@ -129,8 +129,7 @@ fn receive(drops: *Drops) void {
 }
 
 fn startReading(drops: *Drops, offer: u32) !void {
-    var fds: [2]linux.fd_t = undefined;
-    if (linux.errno(linux.pipe2(&fds, .{ .CLOEXEC = true, .NONBLOCK = true })) != .SUCCESS) return error.NoPipe;
+    const fds = try pipe();
     errdefer _ = linux.close(fds[0]);
     drops.display.request(offer, offer_request.receive, &.{ .{ .string = file_list }, .{ .fd = fds[1] } });
     drops.display.flush();
@@ -140,6 +139,19 @@ fn startReading(drops: *Drops, offer: u32) !void {
     r.* = .{ .drops = drops, .offer = offer, .at = drops.at, .fd = fds[0] };
     r.watch = try nanoui.fdwatch.readable(r.fd, r, onReadable);
     drops.reading = r;
+}
+
+/// Only the first end, the one read here, doesn't wait: the other app writes
+/// to the second as to any other, and may give up on one that is full.
+fn pipe() ![2]linux.fd_t {
+    var fds: [2]linux.fd_t = undefined;
+    if (linux.errno(linux.pipe2(&fds, .{ .CLOEXEC = true })) != .SUCCESS) return error.NoPipe;
+    errdefer for (fds) |fd| {
+        _ = linux.close(fd);
+    };
+    const flags: u32 = @bitCast(linux.O{ .NONBLOCK = true });
+    if (linux.errno(linux.fcntl(fds[0], linux.F.SETFL, flags)) != .SUCCESS) return error.NoPipe;
+    return fds;
 }
 
 fn onReadable(ctx: ?*anyopaque) callconv(.c) void {
@@ -182,4 +194,15 @@ fn close(drops: *Drops, r: *Reading) void {
     r.text.deinit(drops.gpa);
     drops.reading = null;
     drops.gpa.destroy(r);
+}
+
+test "the app files are dropped from can write as many as it likes" {
+    const fds = try pipe();
+    defer for (fds) |fd| {
+        _ = linux.close(fd);
+    };
+    for (fds, [_]bool{ true, false }) |fd, waits_not| {
+        const flags: linux.O = @bitCast(@as(u32, @intCast(linux.fcntl(fd, linux.F.GETFL, 0))));
+        try std.testing.expectEqual(waits_not, flags.NONBLOCK);
+    }
 }
