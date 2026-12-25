@@ -9,8 +9,8 @@ const Backend = @This();
 
 trouble: ?Trouble,
 
-pub fn init(b: *Backend, gpa: std.mem.Allocator, io: std.Io, window: *nanoui.Window, client: mpv.Client) error{}!void {
-    _ = .{ gpa, io, window, client };
+pub fn init(b: *Backend, io: std.Io, window: *nanoui.Window, client: mpv.Client) error{}!void {
+    _ = .{ io, window, client };
     b.trouble = .system;
 }
 
@@ -19,10 +19,6 @@ pub fn deinit(b: *Backend) void {
 }
 
 pub fn adopt(b: *Backend, window: *nanoui.Window) void {
-    _ = .{ b, window };
-}
-
-pub fn closing(b: *Backend, window: *nanoui.Window) void {
     _ = .{ b, window };
 }
 

@@ -31,8 +31,8 @@ without_window: struct {
 } = .{},
 
 /// `s` must stay where it is until `detach`.
-pub fn attach(s: *Screen, gpa: std.mem.Allocator, io: std.Io, window: *nanoui.Window, client: mpv.Client) !void {
-    try s.backend.init(gpa, io, window, client);
+pub fn attach(s: *Screen, io: std.Io, window: *nanoui.Window, client: mpv.Client) !void {
+    try s.backend.init(io, window, client);
     s.window = window;
     window.on_close = .{ .ctx = s, .func = onClose };
     s.trouble = s.backend.trouble;
@@ -47,7 +47,6 @@ pub fn detach(s: *Screen) void {
 
 fn onClose(ctx: *anyopaque, window: *nanoui.Window) void {
     const s: *Screen = @ptrCast(@alignCast(ctx));
-    s.backend.closing(window);
     if (window == s.dialog.window) s.dialog.gone() else s.dialog.close();
 }
 

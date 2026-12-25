@@ -4,22 +4,6 @@ pub fn isLink(path: []const u8) bool {
     return std.mem.indexOf(u8, path, "://") != null;
 }
 
-pub const Lines = struct {
-    it: std.mem.TokenIterator(u8, .any),
-
-    pub fn next(l: *Lines) ?[]const u8 {
-        while (l.it.next()) |raw| {
-            const line = std.mem.trim(u8, raw, " \t\x00");
-            if (line.len > 0 and line[0] != '#') return line;
-        }
-        return null;
-    }
-};
-
-pub fn lines(text: []const u8) Lines {
-    return .{ .it = std.mem.tokenizeAny(u8, text, "\r\n") };
-}
-
 pub fn filePath(a: std.mem.Allocator, link: []const u8) error{OutOfMemory}!?[]u8 {
     const rest = std.mem.cutPrefix(u8, link, "file:") orelse return null;
     // file:///path, file://localhost/path or file:/path
@@ -84,13 +68,6 @@ test "a link stays the link it is, in letters any program takes" {
     w.end = 0;
     try writeLink(&w, "https://example.com/\u{12A0} b");
     try std.testing.expectEqualStrings("https://example.com/%E1%8A%A0%20b", w.buffered());
-}
-
-test "a list's comments and blank lines are skipped" {
-    var it = lines("# from Files\r\nfile:///a.mkv\r\n\r\nfile:///b.mkv\r\n");
-    try std.testing.expectEqualStrings("file:///a.mkv", it.next().?);
-    try std.testing.expectEqualStrings("file:///b.mkv", it.next().?);
-    try std.testing.expectEqual(null, it.next());
 }
 
 test "a file link becomes its path, spaces and other scripts decoded" {

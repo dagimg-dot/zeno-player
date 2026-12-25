@@ -3,11 +3,9 @@ const mpv = @import("zeno-mpv");
 const nanoui = @import("nanoui");
 const system = @import("zeno-system");
 const Blurred = @import("../Blurred.zig");
-const Drops = @import("Drops.zig");
 const Globals = @import("Globals.zig");
 const KeepAwake = @import("KeepAwake.zig");
 const Layer = @import("Layer.zig");
-const Leftovers = @import("Leftovers.zig");
 const Pointer = @import("Pointer.zig");
 const RenderNodes = @import("RenderNodes.zig");
 const protocol = @import("protocol.zig");
@@ -25,25 +23,18 @@ trouble: ?Trouble,
 layer: Layer,
 renderer: Renderer,
 pointer: Pointer,
-drops: Drops,
 keep_awake: KeepAwake,
-leftovers: Leftovers,
 
-pub fn init(b: *Backend, gpa: std.mem.Allocator, io: std.Io, window: *nanoui.Window, client: mpv.Client) !void {
+pub fn init(b: *Backend, io: std.Io, window: *nanoui.Window, client: mpv.Client) !void {
     b.window = window;
     try b.globals.init(window.app);
     b.trouble = b.startVideo(io, window, client);
-    errdefer if (b.trouble == null) b.renderer.stop();
 
     b.pointer = .{ .window = window };
     b.keep_awake = .{ .window = window, .globals = &b.globals };
-    b.leftovers = .{ .gpa = gpa };
-    try b.drops.init(gpa, window);
 }
 
 pub fn deinit(b: *Backend) void {
-    b.leftovers.deinit();
-    b.drops.deinit();
     if (b.trouble == null) b.renderer.stop();
 }
 
@@ -79,11 +70,6 @@ pub fn adopt(b: *Backend, window: *nanoui.Window) void {
     const d = b.globals.display;
     d.request(window.toplevel, protocol.xdg_toplevel.set_parent, &.{.{ .object = b.window.toplevel }});
     d.flush();
-}
-
-/// `window`, the player's or its second, is closing.
-pub fn closing(b: *Backend, window: *nanoui.Window) void {
-    b.leftovers.keep(window);
 }
 
 pub fn move(b: *Backend, window: *nanoui.Window) void {
@@ -127,8 +113,6 @@ pub fn stats(b: *Backend) Stats {
 
 test {
     _ = @import("Blur.zig");
-    _ = @import("Drops.zig");
-    _ = @import("Leftovers.zig");
     _ = @import("RenderNodes.zig");
     _ = @import("Renderer.zig");
     _ = @import("Visibility.zig");

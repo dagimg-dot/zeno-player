@@ -65,33 +65,6 @@ pub const wl_pointer = struct {
     pub const set_cursor = 0;
 };
 
-pub const wl_data_device_manager = struct {
-    pub const get_data_device = 1;
-};
-
-pub const wl_data_device = struct {
-    pub const event = struct {
-        pub const data_offer = 0;
-        pub const enter = 1;
-        pub const leave = 2;
-        pub const motion = 3;
-        pub const drop = 4;
-        pub const selection = 5;
-    };
-};
-
-pub const wl_data_offer = struct {
-    pub const accept = 0;
-    pub const receive = 1;
-    pub const destroy = 2;
-    pub const finish = 3;
-    pub const set_actions = 4;
-    pub const copy = 1;
-    pub const event = struct {
-        pub const offer = 0;
-    };
-};
-
 pub const zwp_linux_dmabuf = struct {
     pub const create_params = 1;
     pub const get_default_feedback = 2;

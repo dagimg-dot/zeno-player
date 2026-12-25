@@ -51,7 +51,7 @@ pub fn main(init: std.process.Init) !void {
         },
         else => return e,
     };
-    try screen.attach(init.gpa, init.io, window, player.client);
+    try screen.attach(init.io, window, player.client);
     state.listen();
 
     if (args.paths.len > 0) {
