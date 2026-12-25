@@ -59,7 +59,7 @@ pub fn covers(f: *const ScriptFonts, c: *ui.Context, text: []const u8) bool {
 fn coversChar(f: *const ScriptFonts, c: *ui.Context, char: u21) bool {
     // Every window has its own.
     const db = &c.text.db;
-    if (db.found.contains(char)) return true;
+    if (db.found.contains(.{ .cp = char, .weight = 400 })) return true;
     if (db.family(c.theme.font.?, 400, false)) |face| if (db.load(face)) |own| if (own.glyphIndex(char) != 0) return true;
     if (!f.installed.known.load(.acquire)) {
         f.installed.start();
@@ -67,7 +67,11 @@ fn coversChar(f: *const ScriptFonts, c: *ui.Context, char: u21) bool {
     }
     // Null too: no font has it, and nanoui need not look for itself. Without
     // the memory to note it, it is looked up again.
-    db.found.put(db.gpa, char, f.faceWith(db, char)) catch {};
+    // Zeno brings its own font, for which nanoui no longer reads the system's.
+    db.scan();
+    const face = f.faceWith(db, char);
+    var weight: u16 = 100;
+    while (weight <= 900) : (weight += 100) db.found.put(db.gpa, .{ .cp = char, .weight = weight }, face) catch {};
     return true;
 }
 

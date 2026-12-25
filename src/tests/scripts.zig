@@ -28,7 +28,7 @@ test "names in Amharic are drawn in letters, not boxes" {
         const text = "ድራማክፍልየኢትዮጵያታሪክአዲስአበባሙዚቃ";
         if (i % 3 != 0) continue;
         const char = try std.unicode.utf8Decode(text[i..][0..3]);
-        const face = f.t.text.db.found.get(char).? orelse return error.NoFont;
+        const face = f.t.text.db.found.get(.{ .cp = char, .weight = 400 }).? orelse return error.NoFont;
         try expect(f.t.text.db.load(face).?.glyphIndex(char) != 0);
     }
 }
@@ -70,6 +70,6 @@ test "the settings window has the same letters, and waits as little" {
     try f.settings.clickText("ፊልም");
     f.settings.typeText("ኛ");
     f.settings.settle(0.3);
-    for ([_]u21{ 'ፊ', 'ኛ' }) |char| try expect(f.settings.text.db.found.get(char).? != null);
+    for ([_]u21{ 'ፊ', 'ኛ' }) |char| try expect(f.settings.text.db.found.get(.{ .cp = char, .weight = 400 }).? != null);
     try expect(f.settings.text.db.loaded.count() < 15);
 }

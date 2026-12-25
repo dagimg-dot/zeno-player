@@ -27,7 +27,7 @@ pub fn own(name: []const u8) ?[]const u8 {
 
 test "every font Zeno brings is found by its name" {
     try std.testing.expect(register());
-    var db: @FieldType(@FieldType(ui.Tester, "text"), "db") = .init(std.testing.allocator, std.testing.io);
+    var db: @FieldType(std.meta.Child(@FieldType(ui.Tester, "text")), "db") = .init(std.testing.allocator, std.testing.io);
     defer db.deinit();
     for (names) |name| {
         const face = db.family(name, 400, false) orelse return error.NotFound;
