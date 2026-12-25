@@ -24,8 +24,8 @@ const State = struct {
 };
 
 /// A drop-down for more than a list shows at once: what is typed narrows it
-/// down. The one picked, when one was: the list stays open, to try one after
-/// another.
+/// down. The one picked, when one was, be it the one `selected`: the list
+/// stays open, to try one after another.
 pub fn draw(c: *ui.Context, k: theme.Colors, label: []const u8, options: []const []const u8, selected: usize, query: *ui.TextBuffer) ?usize {
     const state = c.state(State, label);
     // One that went out of sight while open isn't open when it is back.
@@ -68,11 +68,11 @@ pub fn draw(c: *ui.Context, k: theme.Colors, label: []const u8, options: []const
         // A click took it from the field.
         query.focus();
         c.changed = true;
-        return if (hits[i] == selected) null else hits[i];
+        return hits[i];
     }
     if (state.open and hits.len > 0 and (field.submitted or controls.takeKey(c, .enter))) {
         c.changed = true;
-        return if (hits[state.at] == selected) null else hits[state.at];
+        return hits[state.at];
     }
     return null;
 }

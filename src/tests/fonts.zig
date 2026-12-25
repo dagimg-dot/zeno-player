@@ -110,6 +110,13 @@ test "a font that is gone leaves Zeno in its own, and stays chosen" {
     try expect(f.settings.hasText("Lexend"));
     // It may only be away for now.
     try std.testing.expectEqualStrings("No Such Font", f.state.look.font());
+
+    // Until Zeno's own is picked, which the list shows as chosen already.
+    try f.settings.clickText("Lexend");
+    f.settings.settle(0.5);
+    f.pressInSettings(.enter);
+    f.settings.settle(0.3);
+    try std.testing.expectEqualStrings("Lexend", f.state.look.font());
 }
 
 test "a font that can't be drawn leaves Zeno in its own, and is not offered again" {
