@@ -158,7 +158,7 @@ test "a font that can't be drawn leaves Zeno in its own, and is not offered agai
 
     f.state.look.setFont("Sound");
     f.dress();
-    for ([_]*nanoui.ui.Tester{ &f.t, &f.settings }) |t| try expect(std.mem.endsWith(u8, fileOf(t), "Sound.ttf"));
+    for ([_]*nanoui.ui.Tester{ &f.t, &f.settings }) |t| try expect(std.mem.endsWith(u8, fileOf(t), "Sound 400.ttf"));
 }
 
 test "only fonts Zeno can be read in are offered" {

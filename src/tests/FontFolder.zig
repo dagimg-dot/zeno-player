@@ -18,6 +18,10 @@ pub const Letters = enum {
     disputed,
     /// A keyboard's, and none beyond.
     keyboard,
+    /// Amharic's, and none of a keyboard's.
+    amharic,
+    /// Chinese ones, by the thousand.
+    chinese,
 };
 
 pub const Font = struct {
@@ -59,9 +63,18 @@ pub fn add(f: FontFolder, font: Font) !void {
         .all => {},
         .disputed => try replace(a, &file, "cmap", try characters(a, &.{ &.{.{ 0xf020, 0xf07e }}, &.{ .{ ' ', '~' }, .{ '…', '…' } } })),
         .keyboard => try replace(a, &file, "cmap", try characters(a, &.{&.{.{ ' ', '~' }}})),
+        .amharic => try replace(a, &file, "cmap", try characters(a, &.{&.{.{ 'ሀ', 'ፚ' }}})),
+        .chinese => try replace(a, &file, "cmap", try characters(a, &.{&chinese})),
     }
-    try f.folder.tmp.dir.writeFile(io, .{ .sub_path = try std.fmt.allocPrint(a, "fonts/{s}.ttf", .{font.name}), .data = file.items });
+    try f.folder.tmp.dir.writeFile(io, .{ .sub_path = try std.fmt.allocPrint(a, "fonts/{s} {d}.ttf", .{ font.name, font.weight }), .data = file.items });
 }
+
+/// In runs: a character without a glyph doesn't count, and there are only so many.
+const chinese = runs: {
+    var runs: [110][2]u16 = undefined;
+    for (&runs, 0..) |*run, i| run.* = .{ '一' + 100 * i, '一' + 100 * i + 99 };
+    break :runs runs;
+};
 
 const Table = struct { entry: usize, start: usize, len: usize };
 

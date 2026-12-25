@@ -1,6 +1,7 @@
 const std = @import("std");
 const nanoui = @import("nanoui");
 const system = @import("zeno-system");
+const font_files = @import("font_files.zig");
 const InstalledFonts = @import("InstalledFonts.zig");
 
 const ui = nanoui.ui;
@@ -67,29 +68,47 @@ fn coversChar(f: *const ScriptFonts, c: *ui.Context, char: u21) bool {
     }
     // Null too: no font has it, and nanoui need not look for itself. Without
     // the memory to note it, it is looked up again.
-    // Zeno brings its own font, for which nanoui no longer reads the system's.
-    db.scan();
-    const face = f.faceWith(db, char);
-    var weight: u16 = 100;
-    while (weight <= 900) : (weight += 100) db.found.put(db.gpa, .{ .cp = char, .weight = weight }, face) catch {};
+    for (f.facesWith(db, char), 1..) |face, n| db.found.put(db.gpa, .{ .cp = char, .weight = @intCast(100 * n) }, face) catch {};
     return true;
 }
 
-/// The number nanoui knows the best font with `char` by.
-fn faceWith(f: *const ScriptFonts, db: anytype, char: u21) ?u32 {
-    const catalog = f.installed.catalog orelse return null;
-    var it = catalog.holding(char);
-    while (it.next()) |font| {
+/// The numbers nanoui knows the best font with `char` by, for the weights 100
+/// to 900.
+fn facesWith(f: *const ScriptFonts, db: anytype, char: u21) [9]?u32 {
+    const catalog = f.installed.catalog orelse return @splat(null);
+    var fonts = catalog.holding(char);
+    while (fonts.next()) |font| {
         const face = faceOf(db, font) orelse continue;
         const loaded = db.load(face) orelse continue;
-        if (loaded.glyphIndex(char) != 0) return face;
+        if (loaded.glyphIndex(char) == 0) continue;
+
+        var faces: [9]?u32 = @splat(face);
+        var weights: [9]u16 = @splat(font.weight);
+        var others = fonts.weights();
+        // Their files are read once something is drawn in that weight.
+        while (others.next()) |other| {
+            const number = faceOf(db, other) orelse continue;
+            for (&faces, &weights, 1..) |*best, *weight, n| if (isNearer(other.weight, weight.*, @intCast(100 * n))) {
+                best.* = number;
+                weight.* = other.weight;
+            };
+        }
+        return faces;
     }
-    return null;
+    return @splat(null);
 }
 
-/// Null for a font nanoui can't read, such as a bitmap one.
+/// Between two as near, bold text gets the heavier, and other text the lighter.
+fn isNearer(weight: u16, than: u16, wanted: u16) bool {
+    const far = @abs(@as(i32, weight) - wanted);
+    const near = @abs(@as(i32, than) - wanted);
+    return far < near or (far == near and (weight > than) == (wanted > 500));
+}
+
+/// Null without the memory to add it.
 fn faceOf(db: anytype, font: system.fonts.Font) ?u32 {
     for (db.faces.items, 0..) |face, i|
         if (face.index == font.index and face.memory == null and std.mem.eql(u8, face.path, font.path)) return @intCast(i);
-    return null;
+    // Under no name: it is only ever found by its number.
+    return font_files.add(db, "", font) catch null;
 }

@@ -2,6 +2,7 @@ const std = @import("std");
 const core = @import("zeno-core");
 const nanoui = @import("nanoui");
 const system = @import("zeno-system");
+const font_files = @import("font_files.zig");
 const fonts = @import("fonts.zig");
 
 const ui = nanoui.ui;
@@ -106,23 +107,13 @@ fn give(f: *InstalledFonts, c: *ui.Context, family: Family) bool {
     const db = &c.text.db;
     if (db.family(family.id, 400, false) != null) return true;
     var faces = f.catalog.?.facesOf(family.name());
-    while (faces.next()) |font| add(db, family.id, font) catch |e| {
+    while (faces.next()) |font| _ = font_files.add(db, family.id, font) catch |e| {
         std.log.warn("the font {s}: {t}", .{ font.path, e });
     };
     const regular = db.family(family.id, 400, false) orelse return false;
     if (db.load(regular)) |font| if (font.glyphIndex('a') != 0) return true;
     std.log.warn("the font {s} can't be read", .{db.faces.items[regular].path});
     return false;
-}
-
-fn add(db: anytype, id: []const u8, font: system.fonts.Font) !void {
-    const Face = std.meta.Elem(@TypeOf(db.faces.items));
-    var style: @FieldType(Face, "style") = .{ .weight = font.weight };
-    @memcpy(style.family[0..id.len], id);
-    style.family_len = @intCast(id.len);
-    const path = try db.gpa.dupe(u8, font.path);
-    errdefer db.gpa.free(path);
-    try db.faces.append(db.gpa, .{ .path = path, .index = font.index, .style = style });
 }
 
 /// Frees the files of the fonts tried before, once no text is drawn with them.

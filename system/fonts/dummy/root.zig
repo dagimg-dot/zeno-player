@@ -34,5 +34,10 @@ pub const Catalog = struct {
             _ = fonts;
             return null;
         }
+
+        pub fn weights(fonts: *const Fonts) Faces {
+            _ = fonts;
+            return .{};
+        }
     };
 };

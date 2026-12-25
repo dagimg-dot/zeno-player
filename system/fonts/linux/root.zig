@@ -23,7 +23,7 @@ pub const Catalog = struct {
     /// The fonts with `char`, best first.
     pub fn holding(catalog: *const Catalog, char: u21) Fonts {
         const set = catalog.set orelse return .{ .left = &.{}, .char = char };
-        return .{ .left = set.fonts[0..@intCast(set.nfont)], .char = char };
+        return .{ .left = set.fonts[0..@intCast(set.nfont)], .char = char, .installed = catalog.installed };
     }
 
     /// The families a window's texts can be written in, by name; in `arena`.
@@ -56,9 +56,13 @@ pub const Catalog = struct {
     }
 
     pub const Faces = struct {
+        const none: Faces = .{ .left = &.{}, .family = "", .width = 0 };
+
         left: []const ?*c.FcPattern,
         family: []const u8,
         width: c_int,
+        /// What they are for, if not for all of a window's texts.
+        char: ?u21 = null,
 
         pub fn next(faces: *Faces) ?Font {
             while (faces.left.len > 0) {
@@ -70,7 +74,8 @@ pub const Catalog = struct {
         }
 
         fn isOf(faces: *const Faces, pattern: ?*c.FcPattern) bool {
-            return std.ascii.eqlIgnoreCase(familyOf(pattern) orelse return false, faces.family) and writes(pattern) and !isInstance(pattern);
+            if (!std.ascii.eqlIgnoreCase(familyOf(pattern) orelse return false, faces.family) or isInstance(pattern)) return false;
+            return if (faces.char) |char| isPlain(pattern) and holds(pattern, char) else writes(pattern);
         }
     };
 
@@ -105,14 +110,27 @@ pub const Catalog = struct {
     pub const Fonts = struct {
         left: []const ?*c.FcPattern,
         char: u21,
+        installed: []const ?*c.FcPattern = &.{},
+        /// The one given last.
+        last: ?*c.FcPattern = null,
 
         pub fn next(fonts: *Fonts) ?Font {
             while (fonts.left.len > 0) {
                 const pattern = fonts.left[0];
                 fonts.left = fonts.left[1..];
-                if (holds(pattern, fonts.char)) return describe(pattern) orelse continue;
+                if (!holds(pattern, fonts.char)) continue;
+                fonts.last = pattern;
+                return describe(pattern) orelse continue;
             }
             return null;
+        }
+
+        /// The upright fonts with the character in the family of the one given
+        /// last, one for each weight or more. None where it is too large.
+        pub fn weights(fonts: *const Fonts) Faces {
+            const pattern = fonts.last orelse return .none;
+            if (isLarge(pattern)) return .none;
+            return .{ .left = fonts.installed, .family = familyOf(pattern) orelse return .none, .width = widthOf(pattern), .char = fonts.char };
         }
     };
 };
@@ -135,15 +153,19 @@ fn all(config: *c.FcConfig) []const ?*c.FcPattern {
     return if (set.*.nfont > 0) set.*.fonts[0..@intCast(set.*.nfont)] else &.{};
 }
 
-/// Whether a window can be written in it: upright, with outlines nanoui reads
-/// and all that is on a keyboard.
-fn writes(pattern: ?*c.FcPattern) bool {
+/// Whether it is upright, with outlines nanoui reads.
+fn isPlain(pattern: ?*c.FcPattern) bool {
     // A variable font is there as a whole, and as each weight it names.
     if (boolean(pattern, c.FC_VARIABLE)) return false;
     if (integer(pattern, c.FC_SLANT, c.FC_SLANT_ROMAN) != c.FC_SLANT_ROMAN) return false;
     if (!boolean(pattern, c.FC_OUTLINE) or boolean(pattern, c.FC_COLOR)) return false;
     const format = string(pattern, c.FC_FONTFORMAT, 0) orelse return false;
-    if (!std.mem.eql(u8, format, "TrueType") and !std.mem.eql(u8, format, "CFF")) return false;
+    return std.mem.eql(u8, format, "TrueType") or std.mem.eql(u8, format, "CFF");
+}
+
+/// Whether a window can be written in it: it has all that is on a keyboard.
+fn writes(pattern: ?*c.FcPattern) bool {
+    if (!isPlain(pattern)) return false;
     var char: u21 = ' ';
     while (char <= '~') : (char += 1) if (!holds(pattern, char)) return false;
     // Zeno's own texts have it, and fonts of signs, which draw those for the
@@ -200,6 +222,13 @@ fn holds(pattern: ?*c.FcPattern, char: u21) bool {
     var chars: ?*c.FcCharSet = null;
     if (c.FcPatternGetCharSet(pattern, c.FC_CHARSET, 0, &chars) != c.FcResultMatch) return false;
     return c.FcCharSetHasChar(chars, char) != 0;
+}
+
+/// As Chinese and Japanese ones are: some 20 MB, and nanoui reads files whole.
+fn isLarge(pattern: ?*c.FcPattern) bool {
+    var chars: ?*c.FcCharSet = null;
+    if (c.FcPatternGetCharSet(pattern, c.FC_CHARSET, 0, &chars) != c.FcResultMatch) return false;
+    return c.FcCharSetCount(chars) > 10_000;
 }
 
 fn describe(pattern: ?*c.FcPattern) ?Font {

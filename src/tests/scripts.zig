@@ -1,6 +1,8 @@
 const std = @import("std");
 const system = @import("zeno-system");
 const Fixture = @import("Fixture.zig");
+const Folder = @import("Folder.zig");
+const FontFolder = @import("FontFolder.zig");
 const expect = std.testing.expect;
 
 /// Whether this machine has a font for Amharic at all.
@@ -51,6 +53,7 @@ test "a name waits blank for its font, and never holds the window up" {
     // Half a second in a debug build on a busy machine; it was over four.
     try expect(first < 0.5);
     // nanoui never looks by itself: that opens one font after another.
+    try expect(!f.t.text.db.scanned);
     try expect(f.t.text.db.loaded.count() < 15);
 }
 
@@ -72,4 +75,41 @@ test "the settings window has the same letters, and waits as little" {
     f.settings.settle(0.3);
     for ([_]u21{ 'ፊ', 'ኛ' }) |char| try expect(f.settings.text.db.found.get(.{ .cp = char, .weight = 400 }).? != null);
     try expect(f.settings.text.db.loaded.count() < 15);
+}
+
+test "names in Amharic are bold in the bold of their own font" {
+    var folder: Folder = .init();
+    defer folder.deinit();
+    const fonts: FontFolder = try .init(&folder);
+    defer fonts.deinit();
+    for ([_]u16{ 400, 500, 700 }) |weight| try fonts.add(.{ .name = "Fidel", .weight = weight, .varies = false, .letters = .amharic });
+    // The very weight asked for, but other letters than those around it.
+    try fonts.add(.{ .name = "Stranger", .weight = 600, .varies = false, .letters = .amharic });
+    // Files that large are read once.
+    for ([_]u16{ 400, 700 }) |weight| try fonts.add(.{ .name = "Hanzi", .weight = weight, .varies = false, .letters = .chinese });
+    var f: Fixture = undefined;
+    try f.initAt(1180, 700, try folder.home());
+    defer f.deinit();
+    f.state.installed_fonts.start();
+    try f.wait(Fixture.fontsKnown);
+
+    const cases = [_]struct { []const u8, u16, []const u8 }{
+        .{ "ሀ", 300, "Fidel 400" },
+        .{ "ሀ", 400, "Fidel 400" },
+        .{ "ሀ", 500, "Fidel 500" },
+        .{ "ሀ", 600, "Fidel 700" },
+        .{ "ሀ", 700, "Fidel 700" },
+        .{ "一", 400, "Hanzi 400" },
+        .{ "一", 700, "Hanzi 400" },
+    };
+    const db = &f.t.text.db;
+    for (cases) |case| {
+        const text, const weight, const file = case;
+        errdefer std.debug.print("{s} at {d}\n", .{ text, weight });
+        try expect(f.state.script_fonts.covers(&f.t.ctx, text));
+        const face = db.found.get(.{ .cp = try std.unicode.utf8Decode(text), .weight = weight }).? orelse return error.NoFont;
+        try std.testing.expectEqualStrings(file, std.fs.path.stem(db.faces.items[face].path));
+    }
+    // The other weights wait until something is written in them.
+    try expect(db.loaded.count() <= 3);
 }
