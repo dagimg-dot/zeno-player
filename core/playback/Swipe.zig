@@ -32,7 +32,7 @@ up: f32 = 0,
 /// events than others.
 speed: f32 = 0,
 moved_at: f64 = 0,
-/// Where what they change was, and where they have it: percent, or seconds.
+/// Where the file was, and where they have it, in seconds.
 from: f64 = 0,
 at: f64 = 0,
 

@@ -5,7 +5,6 @@ const lists = @import("lists.zig");
 pub const Event = union(enum) {
     time: f64,
     duration: f64,
-    volume: f64,
     paused: bool,
     muted: bool,
     /// The end was reached and the last picture is held.

@@ -36,15 +36,9 @@ pub fn slide(s: *State, fingers: Fingers, now: f64) void {
         .moved_at = now,
     };
     const swipe = &o.swipe.?;
-    const settled = swipe.what != null;
     const points = swipe.slide(fingers.right, fingers.up, now);
     if (swipe.what) |what| switch (what) {
-        .volume => {
-            // mpv answers in its own time, with what it was a moment ago.
-            if (!settled) swipe.at = s.player.volume;
-            swipe.at = std.math.clamp(swipe.at + core.Swipe.volume(points), 0, 100);
-            if (points != 0) s.playback.setVolume(swipe.at);
-        },
+        .volume => if (points != 0) s.playback.setVolume(s.player.volume + core.Swipe.volume(points)),
         .seek => if (points != 0) seek(s, swipe.seconds(points, s.player.duration, fingers.bar)),
         .nothing => {},
     };

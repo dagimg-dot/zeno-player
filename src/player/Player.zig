@@ -42,6 +42,7 @@ duration: f64 = 0,
 paused: bool = false,
 muted: bool = false,
 /// Percent.
+/// Only Zeno changes it, so mpv isn't asked: its answers come late.
 volume: f64 = 100,
 /// Decibels louder than the volume says, for a fade.
 gain: f64 = 0,
@@ -143,7 +144,6 @@ fn update(p: *Player, event: mpv.Event) void {
     switch (event) {
         .time => |seconds| p.time = seconds,
         .duration => |seconds| p.duration = plausible(seconds),
-        .volume => |percent| p.volume = percent,
         .paused => |paused| p.paused = paused,
         .muted => |muted| p.muted = muted,
         .width => |width| p.scale(mpv.scaling.wayFor(width)),

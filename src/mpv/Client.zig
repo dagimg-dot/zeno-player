@@ -69,7 +69,6 @@ const Property = enum(u64) {
     duration,
     paused,
     muted,
-    volume,
     ended,
     tracks,
     chapters,
@@ -82,7 +81,6 @@ const Property = enum(u64) {
             .duration => "duration",
             .paused => "pause",
             .muted => "mute",
-            .volume => "volume",
             .ended => "eof-reached",
             .tracks => "track-list",
             .chapters => "chapter-list",
@@ -94,7 +92,7 @@ const Property = enum(u64) {
 
     fn format(p: Property) c.Format {
         return switch (p) {
-            .time, .duration, .volume, .subtitled => .double,
+            .time, .duration, .subtitled => .double,
             .paused, .muted, .ended => .flag,
             .tracks, .chapters => .node,
             .width => .int64,
@@ -147,7 +145,6 @@ fn changed(property: Property, e: *const c.PropertyEvent) ?Event {
         // While a file opens there is none, and it isn't zero.
         .time => .{ .time = read(f64, e.data) orelse return null },
         .duration => .{ .duration = read(f64, e.data) orelse 0 },
-        .volume => .{ .volume = read(f64, e.data) orelse return null },
         .paused => .{ .paused = (read(c_int, e.data) orelse 0) != 0 },
         .muted => .{ .muted = (read(c_int, e.data) orelse 0) != 0 },
         .ended => .{ .ended = (read(c_int, e.data) orelse 0) != 0 },
@@ -252,7 +249,7 @@ pub fn savePicture(client: Client, path: [:0]const u8) void {
 }
 
 pub fn setVolume(client: Client, percent: f64) void {
-    client.setTo("volume", "{d:.0}", .{percent});
+    client.setTo("volume", "{d:.2}", .{percent});
 }
 
 /// Decibels on top of the volume, which stays what it is.
@@ -411,9 +408,9 @@ fn commandFor(client: Client, reply: Reply, args: []const [:0]const u8) void {
 test "a client starts, takes commands and tells of them" {
     const client: Client = try .initPlayback(.{ .silent = true });
     defer client.deinit();
-    client.setVolume(35);
+    client.setMuted(true);
     for (0..400) |_| {
-        while (client.next()) |e| if (e == .volume and e.volume == 35) return;
+        while (client.next()) |e| if (e == .muted and e.muted) return;
         try std.testing.io.sleep(.fromMilliseconds(5), .awake);
     }
     return error.NoNews;

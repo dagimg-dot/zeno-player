@@ -276,7 +276,7 @@ test "N with Caps Lock on is still the next file, and the menu has everything" {
     try expect(f.player.loop.from != null);
 }
 
-test "a wheel turns the volume by steps, and a touchpad by as much as it slides" {
+test "a wheel turns the volume by steps, however finely it cuts them" {
     var f: Fixture = undefined;
     try f.init(1180, 700);
     defer f.deinit();
@@ -289,9 +289,18 @@ test "a wheel turns the volume by steps, and a touchpad by as much as it slides"
     f.t.scroll(500, 300, -96);
     try expectEqual(45, f.player.volume);
 
-    // Short of half a line in all.
-    for (0..10) |_| f.t.scroll(500, 300, 2);
-    try std.testing.expectApproxEqAbs(47.1, f.player.volume, 0.1);
+    for ([_]usize{ 4, 8, 15 }) |parts| {
+        f.state.playback.setVolume(50);
+        try f.expectOption("volume", "50.000000");
+        // Four notches, with time for mpv to say what it was told.
+        for (0..4 * parts) |_| {
+            f.t.scroll(500, 300, 48 / @as(f32, @floatFromInt(parts)));
+            f.player.drain();
+            try std.testing.io.sleep(.fromMilliseconds(4), .awake);
+        }
+        try std.testing.expectApproxEqAbs(70, f.player.volume, 0.01);
+        try f.expectOption("volume", "70.000000");
+    }
 }
 
 test "holding the seek bar at its end goes on to the next file, and no further" {
