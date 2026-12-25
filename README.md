@@ -42,7 +42,7 @@ mpv plays the files. The window is drawn natively in Zig, over the video.</p>
 | **Picture** | Shape, rotation, zoom, brightness, contrast and saturation. |
 | **Timer** | After a while, at the end of the file or of the playlist, Zeno pauses, closes, or puts the computer to sleep or shuts it down. The last minute fades the sound and can be put off or cancelled. |
 | **Themes** | 34 built in: Graphite Dark and Light, and 32 ported from vicinae. One for dark and one for light, following the desktop or fixed. Add your own (see [THEMES.md](THEMES.md)). |
-| **Font** | Any font on your computer for Zeno's own windows, found by typing its name. Lexend and Hanken Grotesk come with it. |
+| **Font** | Any font on your computer that has English letters, for Zeno's own windows. Find it by typing its name. Lexend and Hanken Grotesk come with it. |
 
 ## Install
 
