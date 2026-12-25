@@ -12,6 +12,7 @@ const Pointer = @import("Pointer.zig");
 const RenderNodes = @import("RenderNodes.zig");
 const protocol = @import("protocol.zig");
 const Renderer = @import("Renderer.zig");
+const Scrolling = @import("Scrolling.zig");
 const Stats = @import("../Stats.zig");
 const Trouble = @import("../Trouble.zig").Trouble;
 const onMain = @import("../main_thread.zig").onMain;
@@ -26,6 +27,7 @@ layer: Layer,
 renderer: Renderer,
 pointer: Pointer,
 drops: Drops,
+scrolling: Scrolling,
 keep_awake: KeepAwake,
 leftovers: Leftovers,
 
@@ -39,6 +41,7 @@ pub fn init(b: *Backend, gpa: std.mem.Allocator, io: std.Io, window: *nanoui.Win
     b.keep_awake = .{ .window = window, .globals = &b.globals };
     b.leftovers = .{ .gpa = gpa };
     try b.drops.init(gpa, window);
+    try b.scrolling.init(window.app);
 }
 
 pub fn deinit(b: *Backend) void {
@@ -131,5 +134,6 @@ test {
     _ = @import("Leftovers.zig");
     _ = @import("RenderNodes.zig");
     _ = @import("Renderer.zig");
+    _ = @import("Scrolling.zig");
     _ = @import("Visibility.zig");
 }

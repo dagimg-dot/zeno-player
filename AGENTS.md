@@ -6,7 +6,7 @@ A video player for Linux in Zig, in the spirit of PotPlayer: dense, quick and dr
 
 - **Zig 0.17.0 only.** Check `zig version`, and use `~/.zvm/0.17.0/zig` when the global one differs.
 - **libmpv** through its client and render APIs. `src/mpv/c.zig` declares the part we use, so no system needs mpv's headers to check the code.
-- **nanoui** draws everything. `build.zig.zon` pins a commit of github.com/dagimg-dot/nanoui, branch `wayland`, until its Wayland backend is released. Never edit nanoui from here. After moving the pin, rerun the tests: `src/screen/linux/client.zig` reaches into its Wayland backend.
+- **nanoui** draws everything. `build.zig.zon` pins a commit of github.com/dagimg-dot/nanoui, branch `wayland`, until its Wayland backend is released. Never edit nanoui from here. After moving the pin, rerun the tests: `src/screen/linux/client.zig` reaches into its Wayland backend, and `Scrolling.zig` beside it hears wheels and touchpads in its place.
 - **Linux first**, on Wayland. The other libraries are EGL and GBM (video buffers) and fontconfig (fonts for other scripts). libsystemd, or elogind or basu in its place, is loaded while running (`system/linux/SdBus.zig`), for the file picker, the media keys and the power. Ask before adding any other.
 
 ## Layout

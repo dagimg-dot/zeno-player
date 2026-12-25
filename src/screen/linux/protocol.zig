@@ -61,8 +61,29 @@ pub const wl_buffer = struct {
     };
 };
 
+pub const wl_seat = struct {
+    pub const get_pointer = 0;
+};
+
 pub const wl_pointer = struct {
     pub const set_cursor = 0;
+    pub const event = struct {
+        pub const enter = 0;
+        pub const leave = 1;
+        pub const motion = 2;
+        pub const axis = 4;
+        pub const frame = 5;
+        pub const axis_source = 6;
+        pub const axis_stop = 7;
+        pub const axis_discrete = 8;
+        pub const axis_value120 = 9;
+        pub const axis_relative_direction = 10;
+    };
+    pub const vertical = 0;
+    pub const horizontal = 1;
+    pub const finger = 1;
+    pub const continuous = 2;
+    pub const inverted = 1;
 };
 
 pub const wl_data_device_manager = struct {
