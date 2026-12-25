@@ -1,5 +1,6 @@
 const core = @import("zeno-core");
 const nanoui = @import("nanoui");
+const newWindow = @import("new_window.zig").newWindow;
 const onMain = @import("main_thread.zig").onMain;
 
 /// A second window that belongs to the player's.
@@ -12,6 +13,8 @@ pub const Options = struct {
     min_width: f64,
     min_height: f64,
     view: nanoui.ui.View,
+    /// Of its first frame.
+    theme: nanoui.ui.Theme,
     /// Called when it closes, whoever closed it.
     closed: core.Callback,
 };
@@ -29,7 +32,7 @@ pub fn open(d: *Dialog, parent: *nanoui.Window, options: Options) !?*nanoui.Wind
         window.redraw();
         return null;
     }
-    const window = try parent.app.newWindow(.{
+    const window = try newWindow(parent.app, .{
         .title = options.title,
         .width = options.width,
         .height = options.height,
@@ -38,7 +41,7 @@ pub fn open(d: *Dialog, parent: *nanoui.Window, options: Options) !?*nanoui.Wind
         // Its owner is told of both, and calls `gone` for this one.
         .on_close = parent.on_close,
         .content = .{ .view = options.view },
-    });
+    }, options.theme);
     d.closed = options.closed;
     d.window = window;
     return window;

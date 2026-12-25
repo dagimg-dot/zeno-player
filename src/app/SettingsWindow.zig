@@ -1,5 +1,6 @@
 const core = @import("zeno-core");
 const nanoui = @import("nanoui");
+const Look = @import("Look.zig");
 const Notices = @import("Notices.zig");
 const Player = @import("zeno-player").Player;
 const Screen = @import("zeno-screen").Screen;
@@ -17,6 +18,7 @@ pub const min_width = 640;
 pub const min_height = 400;
 
 screen: *Screen,
+look: *const Look,
 notices: *Notices,
 player: *Player,
 view: ?nanoui.ui.View = null,
@@ -57,6 +59,7 @@ pub fn show(w: *SettingsWindow, wanted: Section) void {
         .min_width = min_width,
         .min_height = min_height,
         .view = w.view orelse return,
+        .theme = w.look.firstTheme(),
         .closed = .of(w, closed),
     }) catch |e| {
         w.forget();

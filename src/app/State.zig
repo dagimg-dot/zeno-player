@@ -80,7 +80,7 @@ pub fn init(s: *State, gpa: std.mem.Allocator, io: std.Io, player: *Player, scre
     s.timer.init();
     s.picker = .{ .gpa = gpa, .notices = &s.notices, .tracks = &s.tracks, .queue = &s.queue };
     s.overlay = .{};
-    s.settings_window = .{ .screen = screen, .notices = &s.notices, .player = player };
+    s.settings_window = .{ .screen = screen, .look = &s.look, .notices = &s.notices, .player = player };
     s.about = .init(&s.notices, player);
     s.installed_fonts = .init(gpa);
     s.script_fonts = .{ .installed = &s.installed_fonts };

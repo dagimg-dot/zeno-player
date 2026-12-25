@@ -50,7 +50,7 @@ pub fn initAt(f: *Fixture, width: f32, height: f32, folders: ?system.Folders) !v
     errdefer f.state.deinit();
     // Events are read by `wait`, not by a main loop.
     f.player.listener = f.state.listener();
-    const theme = zeno_ui.theme.uiTheme(zeno_ui.theme.colors(f.state.look.theme()), zeno_ui.fonts.names[0]);
+    const theme = f.state.look.firstTheme();
     try f.t.init(std.testing.allocator, .init(&f.state, views.window), .{ .width = width, .height = height, .scale = 1.5, .theme = theme });
     errdefer f.t.deinit();
     try f.settings.init(std.testing.allocator, .init(&f.state, views.settings_window), .{ .width = app.SettingsWindow.width, .height = app.SettingsWindow.height, .scale = 1.5, .theme = theme });
@@ -82,7 +82,7 @@ fn takePicture(f: *Fixture) !void {
 pub fn dress(f: *Fixture) void {
     for ([_]*nanoui.ui.Tester{ &f.t, &f.settings }) |t| {
         t.frame();
-        t.theme = t.ctx.theme;
+        t.theme = t.ctx.theme_chosen.?;
         t.settle(0.3);
     }
 }

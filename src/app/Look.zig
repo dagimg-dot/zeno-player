@@ -4,6 +4,7 @@ const nanoui = @import("nanoui");
 const system = @import("zeno-system");
 const Memory = @import("Memory.zig");
 const Screen = @import("zeno-screen").Screen;
+const zeno_ui = @import("zeno-ui");
 
 const Look = @This();
 
@@ -54,6 +55,11 @@ pub fn isDark(look: *const Look) bool {
 
 pub fn theme(look: *const Look) *const core.themes.Theme {
     return look.themeFor(look.isDark());
+}
+
+/// What a window starts in. An installed font is only taken up by its view.
+pub fn firstTheme(look: *const Look) nanoui.ui.Theme {
+    return zeno_ui.theme.uiTheme(zeno_ui.theme.colors(look.theme()), zeno_ui.fonts.own(look.font()) orelse zeno_ui.fonts.names[0]);
 }
 
 /// The font chosen, installed or not.

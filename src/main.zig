@@ -6,7 +6,7 @@ const zeno_ui = @import("zeno-ui");
 const Args = @import("Args.zig");
 const Bench = @import("Bench.zig");
 const Player = @import("zeno-player").Player;
-const Screen = @import("zeno-screen").Screen;
+const screen_layer = @import("zeno-screen");
 const State = @import("zeno-app").State;
 const views = @import("zeno-views");
 
@@ -25,7 +25,7 @@ pub fn main(init: std.process.Init) !void {
 
     var player: Player = try .init(init.gpa, .{ .hwdec = args.hwdec });
     defer player.deinit();
-    var screen: Screen = .{};
+    var screen: screen_layer.Screen = .{};
     defer screen.detach();
     var state: State = undefined;
     state.init(init.gpa, init.io, &player, &screen, try system.folders.standard(init.io, arena));
@@ -37,15 +37,14 @@ pub fn main(init: std.process.Init) !void {
     state.about.browse = nanoui.shell.openUrl;
     state.settings_window.view = .init(&state, views.settings_window);
 
-    const window = app.newWindow(.{
+    const window = screen_layer.newWindow(app, .{
         .title = "Zeno Player",
         .width = 1280,
         .height = 720,
         .min_width = 320,
         .min_height = 180,
-        // No theme: one given here would stay, and its font with it.
         .content = .{ .view = .init(&state, views.window) },
-    }) catch |e| switch (@as(anyerror, e)) {
+    }, state.look.firstTheme()) catch |e| switch (@as(anyerror, e)) {
         error.NoDisplay, error.ConnectFailed => {
             std.debug.print("Zeno needs a Wayland desktop, and there is none to open its window on.\n", .{});
             std.process.exit(1);
