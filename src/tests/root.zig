@@ -11,6 +11,7 @@ test {
     _ = @import("playback.zig");
     _ = @import("playlist.zig");
     _ = @import("resume.zig");
+    _ = @import("saving.zig");
     _ = @import("scripts.zig");
     _ = @import("seek_preview.zig");
     _ = @import("thumbnails.zig");
