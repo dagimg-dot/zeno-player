@@ -1,6 +1,6 @@
 .{
     .name = .zeno_player,
-    .version = "0.1.1",
+    .version = "0.1.2",
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .nanoui = .{
