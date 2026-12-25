@@ -1,5 +1,6 @@
 const std = @import("std");
 const nanoui = @import("nanoui");
+const TestWindow = @import("TestWindow.zig");
 
 const ui = nanoui.ui;
 
@@ -28,23 +29,18 @@ test "a window starts in the theme it is given, and follows its view from there"
     white.font = "Another";
     var view: View = .{ .chosen = black };
 
-    // Without a display: nothing is shown, and the desktop can't be asked.
-    var app: nanoui.App = .{ .gpa = std.testing.allocator, .io = std.testing.io, .options = .{}, .flags = .{ .hidden = true }, .headless = true };
-    defer app.windows.deinit(app.gpa);
-    const window = try app.newWindow(.{ .title = "", .width = 100, .height = 100, .content = .{ .view = .init(&view, View.draw) } });
-    defer app.gpa.destroy(window);
-    const surface = try std.meta.Child(std.meta.Child(@FieldType(nanoui.Window, "surface"))).create(window, window.view.?, window.theme);
-    defer surface.destroy();
-    window.surface = surface;
+    var t: TestWindow = undefined;
+    try t.init(.init(&view, View.draw), .{ .w = 100, .h = 100 });
+    defer t.deinit();
 
-    set(window, black);
-    surface.resized(.{ .w = 100, .h = 100 }, 1);
-    surface.frame();
+    set(t.window, black);
+    t.surface.resized(.{ .w = 100, .h = 100 }, 1);
+    t.surface.frame();
     try std.testing.expectEqualStrings("One", view.began.?.font.?);
     try std.testing.expectEqual(1, view.built);
 
     view.chosen = white;
-    surface.frame();
-    surface.frame();
+    t.surface.frame();
+    t.surface.frame();
     try std.testing.expectEqualStrings("Another", view.began.?.font.?);
 }

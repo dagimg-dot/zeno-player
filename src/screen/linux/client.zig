@@ -4,6 +4,8 @@ const std = @import("std");
 const nanoui = @import("nanoui");
 
 pub const Display = std.meta.Child(std.meta.Child(@FieldType(nanoui.App, "display_conn")));
+/// What draws a window, whose name nanoui gives for other systems only.
+pub const Surface = std.meta.Child(std.meta.Child(@FieldType(nanoui.Window, "surface")));
 pub const Handler = @FieldType(@FieldType(Display, "handlers").KV, "value");
 pub const Event = std.meta.Child(@TypeOf(@as(*@FieldType(Display, "conn"), undefined).next()));
 
