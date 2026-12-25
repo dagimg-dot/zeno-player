@@ -20,9 +20,9 @@ const State = struct {
 pub const Button = struct { id: u64, anchor: ?ui.Rect, focused: bool, pressed: bool };
 
 /// What a list opens from, with the one selected.
-pub fn button(c: *ui.Context, k: theme.Colors, label: []const u8, selected: []const u8) Button {
+pub fn button(c: *ui.Context, k: theme.Colors, label: []const u8, selected: []const u8, button_width: f32) Button {
     ui.key(c, "button");
-    const b = ui.div(c).row().size(width, 30).pl(13).pr(7).gap(6).itemsCenter().rounded(scale.round.control).bg(k.stripe).border(k.separator).hover(k.hover).control();
+    const b = ui.div(c).row().size(button_width, 30).pl(13).pr(7).gap(6).itemsCenter().rounded(scale.round.control).bg(k.stripe).border(k.separator).hover(k.hover).control();
     defer b.end();
     ui.text(c, selected, .{ .size = scale.text.body, .color = k.text, .truncate = .ellipsis });
     ui.spacer(c);
@@ -51,7 +51,7 @@ pub fn draw(c: *ui.Context, k: theme.Colors, label: []const u8, options: []const
     if (state.frame + 1 < c.frame) state.open = false;
     state.frame = c.frame;
 
-    const b = button(c, k, label, options[selected.*]);
+    const b = button(c, k, label, options[selected.*], width);
     // Tab went on to another control, whose keys the list would take.
     if (c.focus != 0 and !b.focused) state.open = false;
     // With the keyboard on the button, Enter and Space press it: once the

@@ -10,6 +10,8 @@ const theme = @import("theme.zig");
 const ui = nanoui.ui;
 
 const width = 260;
+/// Of the button, for the long names some fonts have.
+const button_width = 216;
 const padding = 5;
 /// Rows seen at once; the smallest settings window has room for them.
 const most_rows = 8;
@@ -32,7 +34,7 @@ pub fn draw(c: *ui.Context, k: theme.Colors, label: []const u8, options: []const
     if (state.frame + 1 < c.frame) state.open = false;
     state.frame = c.frame;
 
-    const button = dropdown.button(c, k, label, options[selected]);
+    const button = dropdown.button(c, k, label, options[selected], button_width);
     const opened = button.pressed and !state.open;
     if (button.pressed) state.open = opened;
     if (opened) {

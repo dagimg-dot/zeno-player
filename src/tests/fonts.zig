@@ -179,6 +179,23 @@ test "only fonts Zeno can be read in are offered" {
     try expectOffered(&f, &.{ "Black by choice", "Plain" });
 }
 
+test "a long name is seen whole where the font is chosen, in the smallest window too" {
+    var folder: Folder = .init();
+    defer folder.deinit();
+    const fonts: FontFolder = try .init(&folder);
+    defer fonts.deinit();
+    const name = "Noto Sans Mono CJK HK";
+    try fonts.add(.{ .name = name });
+    var f: Fixture = undefined;
+    try start(&f, &folder);
+    defer f.deinit();
+    f.settings.resize(Window.min_width, Window.min_height);
+    f.state.look.setFont(name);
+    f.dress();
+    try f.shootSettings("fonts-long-name");
+    try expect(f.settings.hasText(name));
+}
+
 /// Besides Zeno's own.
 fn expectOffered(f: *Fixture, wanted: []const []const u8) !void {
     const offered = (try f.state.installed_fonts.names(f.t.ctx.alloc()))[zeno_ui.fonts.names.len..];
