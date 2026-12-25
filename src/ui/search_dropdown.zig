@@ -52,7 +52,7 @@ pub fn draw(c: *ui.Context, k: theme.Colors, label: []const u8, options: []const
     if (!opened and !field.focused and c.focus != 0) state.open = false;
     const hits = find(c.alloc(), options, query.text()) catch return null;
     if (field.changed) {
-        state.at = best(options, hits, query.text());
+        state.at = if (query.text().len > 0) best(options, hits, query.text()) else selected;
         state.moved = true;
     }
     if (state.open and hits.len > 0) {

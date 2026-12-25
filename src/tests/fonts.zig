@@ -119,6 +119,25 @@ test "a font that is gone leaves Zeno in its own, and stays chosen" {
     try std.testing.expectEqualStrings("Lexend", f.state.look.font());
 }
 
+test "the font chosen is the one Enter picks after what was typed is cleared" {
+    var folder: Folder = .init();
+    defer folder.deinit();
+    var f: Fixture = undefined;
+    try start(&f, &folder);
+    defer f.deinit();
+    f.state.look.setFont("Hanken Grotesk");
+    f.dress();
+    try f.settings.clickText("Hanken Grotesk");
+    f.settings.settle(0.5);
+    f.settings.typeText("l");
+    f.settings.settle(0.3);
+    f.pressInSettings(.backspace);
+    f.settings.settle(0.3);
+    f.pressInSettings(.enter);
+    f.settings.settle(0.3);
+    try std.testing.expectEqualStrings("Hanken Grotesk", f.state.look.font());
+}
+
 test "a font that can't be drawn leaves Zeno in its own, and is not offered again" {
     var folder: Folder = .init();
     defer folder.deinit();
