@@ -10,8 +10,8 @@ const platform = switch (builtin.os.tag) {
 /// interface library finds them by itself.
 pub const available = platform.available;
 
-/// Every font installed, by the characters it holds. Reading it takes some
-/// tens of milliseconds.
+/// Every font installed, by its family and by the characters it holds. Reading
+/// it takes some tens of milliseconds.
 pub const Catalog = platform.Catalog;
 
 pub const Font = @import("Font.zig");

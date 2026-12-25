@@ -11,10 +11,6 @@ fn hasEthiopic() bool {
     return fonts.next() != null;
 }
 
-fn fontsKnown(f: *Fixture) bool {
-    return f.state.script_fonts.known.load(.acquire);
-}
-
 const names = [_][]const u8{ "/v/ድራማ ክፍል 1.mkv", "/v/የኢትዮጵያ ታሪክ 2.mkv", "/v/አዲስ አበባ ሙዚቃ.mkv", "/v/Café 日本語 фильм.mkv" };
 
 test "names in Amharic are drawn in letters, not boxes" {
@@ -25,7 +21,7 @@ test "names in Amharic are drawn in letters, not boxes" {
     try f.state.queue.playlist.append(&names);
     f.state.overlay.togglePlaylist();
     f.t.frame();
-    try f.wait(fontsKnown);
+    try f.wait(Fixture.fontsKnown);
     try f.shoot("amharic");
     for (names) |name| try expect(f.t.hasText(std.fs.path.stem(name)));
     for ("ድራማክፍልየኢትዮጵያታሪክአዲስአበባሙዚቃ".*, 0..) |_, i| {
@@ -50,7 +46,7 @@ test "a name waits blank for its font, and never holds the window up" {
     const at = Fixture.now();
     f.t.frame();
     const first = Fixture.now() - at;
-    try f.wait(fontsKnown);
+    try f.wait(Fixture.fontsKnown);
     try expect(f.t.hasText("ድራማ ክፍል 1"));
     // Half a second in a debug build on a busy machine; it was over four.
     try expect(first < 0.5);
@@ -63,8 +59,8 @@ test "the settings window has the same letters, and waits as little" {
     var f: Fixture = undefined;
     try f.init(1180, 700);
     defer f.deinit();
-    f.state.script_fonts.start();
-    try f.wait(fontsKnown);
+    f.state.installed_fonts.start();
+    try f.wait(Fixture.fontsKnown);
     // The player's window knows the letter first.
     try expect(f.state.script_fonts.covers(&f.t.ctx, "ፊ"));
     f.state.settings_window.show(.timer);

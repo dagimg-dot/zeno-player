@@ -18,6 +18,7 @@ const scale = @import("scale.zig");
 pub const desktop_entry = @embedFile("assets/app/zeno-player.desktop");
 
 pub const Colors = theme.Colors;
+pub const InstalledFonts = @import("InstalledFonts.zig");
 pub const ScriptFonts = @import("ScriptFonts.zig");
 
 test {

@@ -30,6 +30,7 @@ pub fn main(init: std.process.Init) !void {
     var state: State = undefined;
     state.init(init.gpa, init.io, &player, &screen, try system.folders.standard(init.io, arena));
     defer state.deinit();
+    state.findFonts();
     state.activity.pinned = args.pin_controls;
     state.about.version = about.version;
     state.about.commit = about.commit;

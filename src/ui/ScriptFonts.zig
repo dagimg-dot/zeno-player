@@ -1,54 +1,23 @@
 const std = @import("std");
-const core = @import("zeno-core");
 const nanoui = @import("nanoui");
 const system = @import("zeno-system");
+const InstalledFonts = @import("InstalledFonts.zig");
 
 const ui = nanoui.ui;
 
 /// Fonts for the scripts Zeno's own lack, such as Ethiopic, Arabic or Chinese.
 /// nanoui looks for one by reading font files until a character turns up,
 /// while the window waits, and gives up after a few dozen. The system's
-/// catalog knows what every font holds: a thread reads it once, and each
-/// character's font is given to nanoui before it goes looking.
+/// catalog knows what every font holds, and each character's font is given to
+/// nanoui before it goes looking.
 const ScriptFonts = @This();
 
-gpa: std.mem.Allocator,
-/// Called on the thread when the fonts are known.
-ready: ?core.Callback = null,
-thread: ?std.Thread = null,
-/// Set by the thread, last: `catalog` is the main thread's after it.
-known: std.atomic.Value(bool) = .init(false),
-catalog: ?system.fonts.Catalog = null,
-
-pub fn init(gpa: std.mem.Allocator) ScriptFonts {
-    return .{ .gpa = gpa };
-}
-
-pub fn deinit(f: *ScriptFonts) void {
-    if (f.thread) |thread| thread.join();
-    if (f.catalog) |*catalog| catalog.deinit();
-}
-
-/// `f` must stay where it is from here on.
-pub fn start(f: *ScriptFonts) void {
-    if (!system.fonts.available or f.thread != null or f.known.load(.acquire)) return;
-    f.thread = std.Thread.spawn(.{}, find, .{f}) catch |e| {
-        std.log.warn("fonts for other scripts: {t}", .{e});
-        f.known.store(true, .release);
-        return;
-    };
-}
-
-fn find(f: *ScriptFonts) void {
-    f.catalog = .read();
-    f.known.store(true, .release);
-    if (f.ready) |ready| ready.run();
-}
+installed: *InstalledFonts,
 
 /// To be called before a view with fields. A field measures what is typed as it
 /// takes it, and nanoui would then look for the letters itself, at length.
-pub fn begin(f: *ScriptFonts, c: *ui.Context) void {
-    f.start();
+pub fn begin(f: *const ScriptFonts, c: *ui.Context) void {
+    f.installed.start();
     _ = f.covers(c, c.input.chars);
     for (c.input.ops) |op| switch (op) {
         .insert => |text| _ = f.covers(c, text),
@@ -58,9 +27,8 @@ pub fn begin(f: *ScriptFonts, c: *ui.Context) void {
 }
 
 /// To be called once the view has made all its texts, before nanoui measures
-/// them. A text whose font isn't known yet stays blank; `ready` says when to
-/// draw again.
-pub fn prepare(f: *ScriptFonts, c: *ui.Context) void {
+/// them. A text whose font isn't known yet stays blank until it is.
+pub fn prepare(f: *const ScriptFonts, c: *ui.Context) void {
     for (c.nodes.items) |*node| switch (node.content) {
         .text => |*text| if (!f.covers(c, text.str)) {
             text.str = "";
@@ -71,7 +39,7 @@ pub fn prepare(f: *ScriptFonts, c: *ui.Context) void {
 
 /// Whether `text` can be drawn now. To be asked for text that is drawn after
 /// the view, such as a tooltip's.
-pub fn covers(f: *ScriptFonts, c: *ui.Context, text: []const u8) bool {
+pub fn covers(f: *const ScriptFonts, c: *ui.Context, text: []const u8) bool {
     if (!system.fonts.available) return true;
     var all = true;
     var i: usize = 0;
@@ -88,13 +56,13 @@ pub fn covers(f: *ScriptFonts, c: *ui.Context, text: []const u8) bool {
     return all;
 }
 
-fn coversChar(f: *ScriptFonts, c: *ui.Context, char: u21) bool {
+fn coversChar(f: *const ScriptFonts, c: *ui.Context, char: u21) bool {
     // Every window has its own.
     const db = &c.text.db;
     if (db.found.contains(char)) return true;
     if (db.family(c.theme.font.?, 400, false)) |face| if (db.load(face)) |own| if (own.glyphIndex(char) != 0) return true;
-    if (!f.known.load(.acquire)) {
-        f.start();
+    if (!f.installed.known.load(.acquire)) {
+        f.installed.start();
         return false;
     }
     // Null too: no font has it, and nanoui need not look for itself. Without
@@ -105,7 +73,7 @@ fn coversChar(f: *ScriptFonts, c: *ui.Context, char: u21) bool {
 
 /// The number nanoui knows the best font with `char` by.
 fn faceWith(f: *const ScriptFonts, db: anytype, char: u21) ?u32 {
-    const catalog = f.catalog orelse return null;
+    const catalog = f.installed.catalog orelse return null;
     var it = catalog.holding(char);
     while (it.next()) |font| {
         const face = faceOf(db, font) orelse continue;

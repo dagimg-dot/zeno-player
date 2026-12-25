@@ -1,7 +1,6 @@
 const std = @import("std");
 const Fixture = @import("Fixture.zig");
 const Folder = @import("Folder.zig");
-const system = @import("zeno-system");
 const theme = @import("zeno-ui").theme;
 const expect = std.testing.expect;
 
@@ -28,26 +27,6 @@ test "choosing a theme recolours both windows" {
     try expect(!f.settings.hasText("Dracula") and f.settings.hasText("Graphite Light"));
     try std.testing.expectEqualStrings("dracula", f.state.memory.settings.dark_theme.slice());
     try f.shootSettings("themes-light");
-}
-
-test "the font is picked beside the themes, for both windows, and is kept" {
-    var folder: Folder = .init();
-    defer folder.deinit();
-    var f: Fixture = undefined;
-    try f.initAt(1180, 700, try folder.home());
-    defer f.deinit();
-    f.state.settings_window.show(.appearance);
-    f.settings.settle(0.5);
-    try f.pickInSettings("Lexend", "Hanken Grotesk");
-    f.t.settle(0.3);
-    for ([_]*const @TypeOf(f.t.ctx){ &f.t.ctx, &f.settings.ctx }) |c| try std.testing.expectEqualStrings("Hanken Grotesk", c.theme.font.?);
-    const saved = system.settings.load(std.testing.io, folder.arena.allocator(), try folder.home());
-    try std.testing.expectEqual(.hanken_grotesk, saved.settings.typeface);
-
-    // A real window does this for itself.
-    f.settings.theme = f.state.look.uiTheme();
-    f.settings.settle(0.3);
-    try f.shootSettings("themes-hanken");
 }
 
 test "every size of window keeps its controls inside it" {

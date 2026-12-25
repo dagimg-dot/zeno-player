@@ -25,6 +25,57 @@ pub const Catalog = struct {
         return .{ .left = set.fonts[0..@intCast(set.nfont)], .char = char };
     }
 
+    /// The families a window's texts can be written in, by name; in `arena`.
+    pub fn families(catalog: *const Catalog, arena: std.mem.Allocator) error{OutOfMemory}![]const []const u8 {
+        var names: std.ArrayList([]const u8) = .empty;
+        for (installed(catalog.config)) |pattern| {
+            if (!writes(pattern)) continue;
+            const name = familyOf(pattern) orelse continue;
+            if (std.unicode.utf8ValidateSlice(name)) try names.append(arena, name);
+        }
+        std.mem.sort([]const u8, names.items, {}, struct {
+            fn less(_: void, a: []const u8, b: []const u8) bool {
+                return std.ascii.lessThanIgnoreCase(a, b);
+            }
+        }.less);
+        var kept: usize = 0;
+        for (names.items) |name| {
+            if (kept > 0 and std.ascii.eqlIgnoreCase(names.items[kept - 1], name)) continue;
+            names.items[kept] = try arena.dupe(u8, name);
+            kept += 1;
+        }
+        return names.items[0..kept];
+    }
+
+    /// The upright fonts of one of the `families`, one for each weight or more.
+    pub fn facesOf(catalog: *const Catalog, family: []const u8) Faces {
+        var faces: Faces = .{ .left = installed(catalog.config), .family = family, .width = std.math.maxInt(c_int) };
+        // Its condensed fonts may go by the same name.
+        for (faces.left) |pattern| if (faces.isOf(pattern)) {
+            if (fromNormal(widthOf(pattern)) < fromNormal(faces.width)) faces.width = widthOf(pattern);
+        };
+        return faces;
+    }
+
+    pub const Faces = struct {
+        left: []const ?*c.FcPattern,
+        family: []const u8,
+        width: c_int,
+
+        pub fn next(faces: *Faces) ?Font {
+            while (faces.left.len > 0) {
+                const pattern = faces.left[0];
+                faces.left = faces.left[1..];
+                if (faces.isOf(pattern) and widthOf(pattern) == faces.width) return describe(pattern) orelse continue;
+            }
+            return null;
+        }
+
+        fn isOf(faces: *const Faces, pattern: ?*c.FcPattern) bool {
+            return std.ascii.eqlIgnoreCase(familyOf(pattern) orelse return false, faces.family) and writes(pattern);
+        }
+    };
+
     pub const Fonts = struct {
         left: []const ?*c.FcPattern,
         char: u21,
@@ -53,6 +104,59 @@ fn sorted(config: *c.FcConfig) ?*c.FcFontSet {
     return c.FcFontSort(config, pattern, c.FcTrue, null, &result);
 }
 
+fn installed(config: ?*c.FcConfig) []const ?*c.FcPattern {
+    const set = c.FcConfigGetFonts(config orelse return &.{}, c.FcSetSystem) orelse return &.{};
+    return if (set.*.nfont > 0) set.*.fonts[0..@intCast(set.*.nfont)] else &.{};
+}
+
+/// Whether a window can be written in it: upright, with outlines nanoui reads
+/// and all that is on a keyboard.
+fn writes(pattern: ?*c.FcPattern) bool {
+    // An instance of a variable font, which is also there as a whole.
+    if (integer(pattern, c.FC_INDEX, 0) >> 16 & 0x7fff != 0) return false;
+    if (integer(pattern, c.FC_SLANT, c.FC_SLANT_ROMAN) != c.FC_SLANT_ROMAN) return false;
+    if (!boolean(pattern, c.FC_OUTLINE) or boolean(pattern, c.FC_COLOR)) return false;
+    const format = string(pattern, c.FC_FONTFORMAT, 0) orelse return false;
+    if (!std.mem.eql(u8, format, "TrueType") and !std.mem.eql(u8, format, "CFF")) return false;
+    var char: u21 = ' ';
+    while (char <= '~') : (char += 1) if (!holds(pattern, char)) return false;
+    return true;
+}
+
+/// In English where it has several, as the font's maker wrote it otherwise.
+fn familyOf(pattern: ?*c.FcPattern) ?[]const u8 {
+    var i: c_int = 0;
+    while (string(pattern, c.FC_FAMILYLANG, i)) |lang| : (i += 1) {
+        if (std.mem.eql(u8, lang, "en")) return string(pattern, c.FC_FAMILY, i);
+    }
+    return string(pattern, c.FC_FAMILY, 0);
+}
+
+/// In percent; a variable font has a range of them.
+fn widthOf(pattern: ?*c.FcPattern) c_int {
+    return integer(pattern, c.FC_WIDTH, c.FC_WIDTH_NORMAL);
+}
+
+fn fromNormal(width: c_int) u32 {
+    return @abs(width -| c.FC_WIDTH_NORMAL);
+}
+
+fn integer(pattern: ?*c.FcPattern, object: [*c]const u8, otherwise: c_int) c_int {
+    var value: c_int = undefined;
+    return if (c.FcPatternGetInteger(pattern, object, 0, &value) == c.FcResultMatch) value else otherwise;
+}
+
+fn boolean(pattern: ?*c.FcPattern, object: [*c]const u8) bool {
+    var value: c.FcBool = undefined;
+    return c.FcPatternGetBool(pattern, object, 0, &value) == c.FcResultMatch and value == c.FcTrue;
+}
+
+fn string(pattern: ?*c.FcPattern, object: [*c]const u8, n: c_int) ?[]const u8 {
+    var value: [*c]c.FcChar8 = undefined;
+    if (c.FcPatternGetString(pattern, object, n, &value) != c.FcResultMatch) return null;
+    return std.mem.span(@as([*:0]const u8, @ptrCast(value)));
+}
+
 fn holds(pattern: ?*c.FcPattern, char: u21) bool {
     var chars: ?*c.FcCharSet = null;
     if (c.FcPatternGetCharSet(pattern, c.FC_CHARSET, 0, &chars) != c.FcResultMatch) return false;
@@ -60,13 +164,12 @@ fn holds(pattern: ?*c.FcPattern, char: u21) bool {
 }
 
 fn describe(pattern: ?*c.FcPattern) ?Font {
-    var file: [*c]c.FcChar8 = undefined;
-    if (c.FcPatternGetString(pattern, c.FC_FILE, 0, &file) != c.FcResultMatch) return null;
-    var index: c_int = 0;
-    _ = c.FcPatternGetInteger(pattern, c.FC_INDEX, 0, &index);
-
-    // The high half names an instance of a variable font.
-    return .{ .path = std.mem.span(@as([*:0]const u8, @ptrCast(file))), .index = @intCast(index & 0xffff) };
+    return .{
+        .path = string(pattern, c.FC_FILE, 0) orelse return null,
+        // The high half names an instance of a variable font.
+        .index = @intCast(integer(pattern, c.FC_INDEX, 0) & 0xffff),
+        .weight = @intCast(std.math.clamp(c.FcWeightToOpenType(integer(pattern, c.FC_WEIGHT, c.FC_WEIGHT_REGULAR)), 1, 1000)),
+    };
 }
 
 test "a font found for a letter can be opened" {
@@ -76,4 +179,21 @@ test "a font found for a letter can be opened" {
     const font = fonts.next() orelse return error.SkipZigTest;
     const file = try std.Io.Dir.cwd().openFile(std.testing.io, font.path, .{});
     file.close(std.testing.io);
+}
+
+test "every family to write in is there once, with a regular font or one near it" {
+    var catalog: Catalog = .read();
+    defer catalog.deinit();
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const families = try catalog.families(arena.allocator());
+    if (families.len == 0) return error.SkipZigTest;
+    for (families, 0..) |name, i| {
+        errdefer std.debug.print("{s}\n", .{name});
+        if (i > 0) try std.testing.expect(std.ascii.lessThanIgnoreCase(families[i - 1], name));
+        var faces = catalog.facesOf(name);
+        try std.testing.expect(faces.next() != null);
+    }
+    var none = catalog.facesOf("No Such Family");
+    try std.testing.expectEqual(null, none.next());
 }

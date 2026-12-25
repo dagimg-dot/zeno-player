@@ -1,7 +1,6 @@
 const std = @import("std");
 const nanoui = @import("nanoui");
 const core = @import("zeno-core");
-const fonts = @import("fonts.zig");
 
 const ui = nanoui.ui;
 const Color = ui.Color;
@@ -58,7 +57,8 @@ pub fn colors(t: *const Theme) Colors {
 
 /// What nanoui's own menus and toasts read. The window itself stays clear, so
 /// the video under it shows wherever a view draws nothing.
-pub fn uiTheme(k: Colors, typeface: core.settings.Typeface) ui.Theme {
+/// `font` is what nanoui finds it by, and is kept.
+pub fn uiTheme(k: Colors, font: []const u8) ui.Theme {
     var t: ui.Theme = if (k.dark) .dark_theme else .light;
     t.dark = k.dark;
     t.background = .{ .r = 0, .g = 0, .b = 0, .a = 0 };
@@ -75,7 +75,7 @@ pub fn uiTheme(k: Colors, typeface: core.settings.Typeface) ui.Theme {
     t.danger = k.danger;
     t.success = k.success;
     t.shadow = Color.black.alpha(if (k.dark) 0.45 else 0.14);
-    t.font = fonts.names.get(typeface);
+    t.font = font;
     t.mono_font = t.font;
     return t;
 }
@@ -88,6 +88,6 @@ test "every theme's panels are opaque, and the window under them clear" {
     for (lib.themes.items) |*t| {
         const k = colors(t);
         try std.testing.expectEqual(1, k.page.a);
-        try std.testing.expectEqual(0, uiTheme(k, .lexend).background.a);
+        try std.testing.expectEqual(0, uiTheme(k, "Lexend").background.a);
     }
 }

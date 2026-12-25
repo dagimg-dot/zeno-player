@@ -58,14 +58,14 @@ pub const Setting = enum {
     then,
     command,
     mode,
-    typeface,
+    interface_font,
 
     pub fn section(setting: Setting) Section {
         return switch (setting) {
             .size, .font, .color, .edge, .bold, .restyle, .position, .delay => .subtitles,
             .shape, .turn, .fill, .zoom, .brightness, .contrast, .saturation => .picture,
             .when, .time, .then, .command => .timer,
-            .mode, .typeface => .appearance,
+            .mode, .interface_font => .appearance,
         };
     }
 
@@ -91,7 +91,7 @@ pub const Setting = enum {
             .then => "Then",
             .command => "Command",
             .mode => "Mode",
-            .typeface => "Interface font",
+            .interface_font => "Interface font",
         };
     }
 
@@ -118,7 +118,7 @@ pub const Setting = enum {
             .then => "pause quit close sleep shut down command",
             .command => "sleep shut down script",
             .mode => "dark light system appearance",
-            .typeface => "typeface text letters lexend hanken grotesk",
+            .interface_font => "typeface text letters family",
         };
     }
 

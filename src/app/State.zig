@@ -3,6 +3,7 @@ const core = @import("zeno-core");
 const player_layer = @import("zeno-player");
 const screen_layer = @import("zeno-screen");
 const system = @import("zeno-system");
+const zeno_ui = @import("zeno-ui");
 const About = @import("About.zig");
 const Activity = @import("Activity.zig");
 const Look = @import("Look.zig");
@@ -19,7 +20,6 @@ const desktop = @import("desktop.zig");
 
 const Player = player_layer.Player;
 const Screen = screen_layer.Screen;
-const ScriptFonts = @import("zeno-ui").ScriptFonts;
 
 /// The parts of the app, each knowing only those above it here, and how the
 /// player's news reaches them.
@@ -39,7 +39,8 @@ picker: Picker,
 overlay: Overlay,
 settings_window: SettingsWindow,
 about: About,
-script_fonts: ScriptFonts,
+installed_fonts: zeno_ui.InstalledFonts,
+script_fonts: zeno_ui.ScriptFonts,
 /// Null until `listen`, and where the desktop has no such thing.
 remote: ?*system.Remote,
 frames: u64,
@@ -81,7 +82,8 @@ pub fn init(s: *State, gpa: std.mem.Allocator, io: std.Io, player: *Player, scre
     s.overlay = .{};
     s.settings_window = .{ .screen = screen, .notices = &s.notices, .player = player };
     s.about = .init(&s.notices, player);
-    s.script_fonts = .init(gpa);
+    s.installed_fonts = .init(gpa);
+    s.script_fonts = .{ .installed = &s.installed_fonts };
     s.remote = null;
     s.frames = 0;
 
@@ -91,7 +93,7 @@ pub fn init(s: *State, gpa: std.mem.Allocator, io: std.Io, player: *Player, scre
 
 pub fn deinit(s: *State) void {
     if (s.remote) |remote| remote.end();
-    s.script_fonts.deinit();
+    s.installed_fonts.deinit();
     s.settings_window.deinit();
     s.timer.deinit();
     s.queue.deinit();
@@ -100,12 +102,16 @@ pub fn deinit(s: *State) void {
     s.notices.deinit();
 }
 
+/// Early, so that the first window can be written in the font chosen.
+pub fn findFonts(s: *State) void {
+    s.installed_fonts.ready = screen_layer.onMain(s.screen, Screen.redrawAll);
+    s.installed_fonts.start();
+}
+
 pub fn listen(s: *State) void {
     s.player.listen(s.listener(), screen_layer.onMain(s.player, Player.drain));
     s.playback.previews.ready = screen_layer.onMain(s.screen, Screen.redraw);
     s.queue.thumbnails.ready = s.playback.previews.ready;
-    s.script_fonts.ready = screen_layer.onMain(s.screen, Screen.redrawAll);
-    s.script_fonts.start();
     s.timer.computer = .{ .obey = system.power.obey, .heard = screen_layer.onMain(&s.timer, Timer.hear) };
     s.remote = system.Remote.start(s.queue.gpa, s.queue.io, desktop.media_types, screen_layer.onMain(s, desktop.obey)) catch |e| none: {
         std.log.warn("media keys: {t}", .{e});

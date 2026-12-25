@@ -24,6 +24,8 @@ open: bool = false,
 visited: History = .init(.subtitles),
 /// What is looked for, as it is typed.
 query: nanoui.ui.TextBuffer = .{},
+/// The same, in the list of fonts.
+font_query: nanoui.ui.TextBuffer = .{},
 /// By name, what the page is to bring into sight.
 found: ?[]const u8 = null,
 /// The keyboard moves the focus there.
@@ -31,6 +33,7 @@ keyboard: bool = false,
 
 pub fn deinit(w: *SettingsWindow) void {
     w.query.deinit();
+    w.font_query.deinit();
 }
 
 pub fn section(w: *const SettingsWindow) Section {

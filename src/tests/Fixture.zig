@@ -50,7 +50,7 @@ pub fn initAt(f: *Fixture, width: f32, height: f32, folders: ?system.Folders) !v
     errdefer f.state.deinit();
     // Events are read by `wait`, not by a main loop.
     f.player.listener = f.state.listener();
-    const theme = f.state.look.uiTheme();
+    const theme = zeno_ui.theme.uiTheme(zeno_ui.theme.colors(f.state.look.theme()), zeno_ui.fonts.names[0]);
     try f.t.init(std.testing.allocator, .init(&f.state, views.window), .{ .width = width, .height = height, .scale = 1.5, .theme = theme });
     errdefer f.t.deinit();
     try f.settings.init(std.testing.allocator, .init(&f.state, views.settings_window), .{ .width = app.SettingsWindow.width, .height = app.SettingsWindow.height, .scale = 1.5, .theme = theme });
@@ -75,6 +75,21 @@ fn takePicture(f: *Fixture) !void {
     if (!drawing.due()) return;
     var pixels: [64 * 36 * 4]u8 align(64) = undefined;
     if (!drawing.drawPixels(.{ .width = 64, .height = 36, .bytes = &pixels })) return error.CannotDraw;
+}
+
+/// Measures and draws both windows with the theme their views set, as real
+/// ones do for themselves.
+pub fn dress(f: *Fixture) void {
+    for ([_]*nanoui.ui.Tester{ &f.t, &f.settings }) |t| {
+        t.frame();
+        t.theme = t.ctx.theme;
+        t.settle(0.3);
+    }
+}
+
+/// Whether the list of installed fonts was read.
+pub fn fontsKnown(f: *Fixture) bool {
+    return f.state.installed_fonts.known.load(.acquire);
 }
 
 /// A key in the settings window, as a window on Wayland gives it: only these

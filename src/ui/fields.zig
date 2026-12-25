@@ -6,6 +6,7 @@ const controls = @import("controls.zig");
 const dropdown = @import("dropdown.zig");
 const slider = @import("slider.zig");
 const scale = @import("scale.zig");
+const search_dropdown = @import("search_dropdown.zig");
 const theme = @import("theme.zig");
 
 const ui = nanoui.ui;
@@ -143,6 +144,13 @@ pub const Group = struct {
         const values = comptime std.enums.values(T);
         var i = std.mem.indexOfScalar(T, values, value.*).?;
         if (dropdown.draw(g.c, g.k, name, names, &i)) value.* = values[i];
+    }
+
+    /// One of many, in a list that is searched. The one picked, when one was.
+    pub fn search(g: *Group, name: []const u8, options: []const []const u8, selected: usize, query: *ui.TextBuffer) ?usize {
+        const d = g.row(name, "");
+        defer d.end();
+        return search_dropdown.draw(g.c, g.k, name, options, selected, query);
     }
 
     /// True when `value` was changed.

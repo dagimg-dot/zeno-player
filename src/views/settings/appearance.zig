@@ -23,9 +23,8 @@ pub fn draw(p: Page) void {
         var appearance = p.s.memory.settings.appearance;
         g.choice(app.Setting.label(.mode), Appearance, &appearance, &.{ "System", "Light", "Dark" });
         if (appearance != p.s.memory.settings.appearance) look.setAppearance(appearance);
-        var typeface = p.s.memory.settings.typeface;
-        g.pick(app.Setting.label(.typeface), core.settings.Typeface, &typeface, &zeno_ui.fonts.names.values);
-        if (typeface != p.s.memory.settings.typeface) look.setTypeface(typeface);
+        const fonts = p.s.installed_fonts.names(c.alloc()) catch &zeno_ui.fonts.names;
+        if (g.search(app.Setting.label(.interface_font), fonts, indexOf(fonts, look.font()), &p.s.settings_window.font_query)) |i| look.setFont(fonts[i]);
     }
     const dark = look.isDark();
     const shown = sorted(c, look.themes.themes.items, dark);
@@ -51,6 +50,12 @@ pub fn draw(p: Page) void {
             }
         }
     }
+}
+
+/// The first, which Zeno has itself, when `name` isn't there.
+fn indexOf(fonts: []const []const u8, name: []const u8) usize {
+    for (fonts, 0..) |font, i| if (std.ascii.eqlIgnoreCase(font, name)) return i;
+    return 0;
 }
 
 /// Graphite first, then by name, so a family's themes sit together.

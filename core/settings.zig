@@ -8,11 +8,11 @@ const Timer = @import("playback/Timer.zig");
 pub const Problem = toml.Problem;
 
 pub const Appearance = enum { system, light, dark };
-/// What the windows are written in.
-pub const Typeface = enum { lexend, hanken_grotesk };
 
 /// A theme's file name without .toml.
 pub const ThemeId = Text(64);
+/// A family's name, as fonts give it.
+pub const FontName = Text(64);
 /// A language's code as files carry it, such as "eng" or "pt-BR"; "" for none.
 pub const Language = Text(16);
 
@@ -23,7 +23,8 @@ pub const Settings = struct {
     appearance: Appearance = .dark,
     dark_theme: ThemeId = .init("graphite-dark"),
     light_theme: ThemeId = .init("graphite-light"),
-    typeface: Typeface = .lexend,
+    /// What the windows are written in: one that Zeno brings, or one installed.
+    font: FontName = .init("Lexend"),
     /// Percent of full volume, 0 to 100.
     volume: u8 = 100,
     subtitles: SubtitleStyle = .default,
@@ -43,7 +44,7 @@ pub const Settings = struct {
         if (toml.getString(entries, "appearance.mode")) |v| s.appearance = std.meta.stringToEnum(Appearance, v) orelse s.appearance;
         if (toml.getString(entries, "appearance.dark_theme")) |v| if (validId(v)) s.dark_theme.set(v);
         if (toml.getString(entries, "appearance.light_theme")) |v| if (validId(v)) s.light_theme.set(v);
-        if (toml.getString(entries, "appearance.font")) |v| s.typeface = std.meta.stringToEnum(Typeface, v) orelse s.typeface;
+        if (toml.getString(entries, "appearance.font")) |v| if (v.len > 0) s.font.set(v);
         s.volume = whole(entries, "sound.volume", 0, 100) orelse s.volume;
         const look = &s.subtitles;
         look.size = whole(entries, "subtitles.size", SubtitleStyle.min_size, SubtitleStyle.max_size) orelse look.size;
@@ -92,7 +93,7 @@ pub const Settings = struct {
             \\mode = "{t}"
             \\dark_theme = "{s}"
             \\light_theme = "{s}"
-            \\font = "{t}"
+            \\font = {f}
             \\
             \\[sound]
             \\volume = {d}
@@ -118,7 +119,7 @@ pub const Settings = struct {
             \\shut_down_command = {f}
             \\
         , .{
-            s.appearance,     s.dark_theme.slice(), s.light_theme.slice(),                  s.typeface,                                 s.volume,
+            s.appearance,     s.dark_theme.slice(), s.light_theme.slice(),                  toml.inQuotes(s.font.slice()),              s.volume,
             s.subtitles.size, s.subtitles.position, s.subtitles.color,                      s.subtitles.font,                           s.subtitles.edge,
             s.subtitles.bold, s.subtitles.restyle,  s.subtitle_language.slice(),            s.audio_language.slice(),                   s.timer.when,
             s.timer.minutes,  s.timer.action,       toml.inQuotes(s.sleep_command.slice()), toml.inQuotes(s.shut_down_command.slice()),
@@ -150,7 +151,7 @@ pub fn validId(id: []const u8) bool {
 test "settings round-trip through their file" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
-    const s: Settings = .{ .appearance = .light, .dark_theme = .init("nord"), .light_theme = .init("nord-light"), .typeface = .hanken_grotesk, .volume = 35, .subtitles = .{
+    const s: Settings = .{ .appearance = .light, .dark_theme = .init("nord"), .light_theme = .init("nord-light"), .font = .init("Fira \"Code\" ፊደል"), .volume = 35, .subtitles = .{
         .size = 140,
         .position = 80,
         .color = SubtitleStyle.palette[2].color,
@@ -167,7 +168,7 @@ test "settings round-trip through their file" {
     try std.testing.expectEqual(Appearance.light, back.appearance);
     try std.testing.expectEqualStrings("nord", back.dark_theme.slice());
     try std.testing.expectEqualStrings("nord-light", back.light_theme.slice());
-    try std.testing.expectEqual(.hanken_grotesk, back.typeface);
+    try std.testing.expectEqualStrings(s.font.slice(), back.font.slice());
     try std.testing.expectEqual(35, back.volume);
     try std.testing.expectEqual(s.subtitles, back.subtitles);
     try std.testing.expectEqualStrings("amh", back.subtitle_language.slice());
@@ -185,7 +186,7 @@ test "a strange value keeps its default, and a broken line is told" {
         \\[appearance]
         \\mode = "sepia"
         \\dark_theme = "../../etc/passwd"
-        \\font = "Comic Sans"
+        \\font = 12
         \\[sound]
         \\volume = 900
         \\[subtitles]
@@ -202,7 +203,7 @@ test "a strange value keeps its default, and a broken line is told" {
     , &problem);
     try std.testing.expectEqual(Appearance.dark, s.appearance);
     try std.testing.expectEqualStrings("graphite-dark", s.dark_theme.slice());
-    try std.testing.expectEqual(.lexend, s.typeface);
+    try std.testing.expectEqualStrings("Lexend", s.font.slice());
     try std.testing.expectEqual(100, s.volume);
     try std.testing.expectEqual(SubtitleStyle.default, s.subtitles);
     try std.testing.expectEqualStrings("", s.subtitle_language.slice());
