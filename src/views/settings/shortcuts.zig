@@ -29,6 +29,12 @@ pub fn draw(p: Page) void {
         for (group.commands) |command| row(p, &g, command.label(p.s), &.{ command.key(), command.otherKey() });
         if (group.also) |also| row(p, &g, also.label, also.keys);
     }
+    {
+        var g = begin(p, "Two fingers on a touchpad");
+        defer g.end();
+        row(p, &g, "Louder and quieter", &.{ "Up", "Down" });
+        row(p, &g, "Back and forward, further when fast", &.{ "Left", "Right" });
+    }
     var g = begin(p, "In this window");
     defer g.end();
     row(p, &g, "Search", &.{"Ctrl F"});

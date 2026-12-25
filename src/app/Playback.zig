@@ -122,6 +122,24 @@ pub fn drag(p: *Playback, seconds: f64) void {
     p.player.seekTo(seconds, .keyframe);
 }
 
+/// As `drag`, for what isn't on the bar: it says how far it went `from` where
+/// it began.
+pub fn scrub(p: *Playback, from: f64, to: f64) void {
+    p.drag(to);
+    const length = p.player.duration;
+    var now: [16]u8 = undefined;
+    var total: [16]u8 = undefined;
+    var gone: [16]u8 = undefined;
+    p.notices.say("{s} / {s}   {s}{s}", .{
+        core.timecode.write(&now, to, length),
+        core.timecode.write(&total, length, length),
+        if (to < from) "-" else "+",
+        // Between the times as they are written.
+        core.timecode.write(&gone, @abs(@floor(to) - @floor(from)), 0),
+    });
+    p.activity.stir();
+}
+
 pub fn settle(p: *Playback, seconds: f64) void {
     p.player.seekTo(seconds, .frame);
     // Until mpv says so itself, so that nothing jumps back.

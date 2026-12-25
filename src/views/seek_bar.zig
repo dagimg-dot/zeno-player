@@ -19,7 +19,9 @@ pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, stage_width: f32) void
         .label = "Position",
         .value = c.print("{s}", .{core.timecode.write(&buf, p.time, 0)}),
     });
+    if (bar.interaction.hovered) s.overlay.under = .seek_bar;
     if (!bar.interaction.pressed) s.overlay.seek_spent = false;
+    if (s.overlay.swiping()) return;
     const at = bar.pointer orelse return;
     if (p.duration <= 0 or s.overlay.seek_spent) return;
 

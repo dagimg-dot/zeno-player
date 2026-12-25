@@ -119,6 +119,8 @@ It runs in `/bin/sh`, with your rights. When it ends with an error, Zeno says so
 
 A click on the video plays or pauses, a double click goes full screen, the wheel changes the volume, and a right click opens the menu.
 
+On a touchpad, slide two fingers up or down over the video for the volume, and sideways to go back or forward: slowly to find a moment, fast to cross the film. With the pointer on the seek bar or the volume, both ways move that one.
+
 Zeno follows MPRIS, the standard for media controls on Linux. The player in your desktop's panel, headphones and tools like `playerctl -p zeno` show what plays, and can pause, skip, seek, set the volume and the speed, and open files.
 
 ## Development

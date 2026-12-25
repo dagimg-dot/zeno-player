@@ -7,6 +7,7 @@ pub const Section = @import("setting.zig").Section;
 pub const Setting = @import("setting.zig").Setting;
 pub const desktop = @import("desktop.zig");
 pub const settings_search = @import("settings_search.zig");
+pub const touchpad = @import("touchpad.zig");
 
 test {
     @import("std").testing.refAllDecls(@This());

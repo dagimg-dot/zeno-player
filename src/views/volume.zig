@@ -19,6 +19,7 @@ pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, with_slider: bool) voi
         .label = "Volume",
         .value = c.print("{d:.0}%", .{p.volume}),
     });
+    if (bar.interaction.hovered) s.overlay.under = .volume;
     if (bar.interaction.pressed) if (bar.pointer) |at| {
         const percent = @round(at * 100);
         if (percent != p.volume or p.muted) s.playback.setVolume(percent);

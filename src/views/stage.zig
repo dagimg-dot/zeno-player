@@ -74,7 +74,8 @@ fn pointer(c: *ui.Context, s: *State, stage: ui.Div) void {
     }
     if (it.secondary_clicked) s.overlay.openContextMenu(c.input.mouse);
 
-    if (it.hovered and c.input.scroll.y != 0) s.playback.setVolume(s.player.volume + c.input.scroll.y / wheel_line * wheel_percent);
+    // Fingers on a touchpad are `touchpad.zig`'s.
+    if (it.hovered and c.input.scroll_phase == .none and c.input.scroll.y != 0) s.playback.setVolume(s.player.volume + c.input.scroll.y / wheel_line * wheel_percent);
 }
 
 fn noVideo(c: *ui.Context, k: zeno_ui.Colors, stage: ui.Div, trouble: Trouble) void {

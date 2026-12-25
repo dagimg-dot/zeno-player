@@ -9,6 +9,7 @@ const last_call = @import("last_call.zig");
 const message = @import("message.zig");
 const side_panel = @import("side_panel.zig");
 const stage = @import("stage.zig");
+const touchpad = @import("touchpad.zig");
 const unlock = @import("unlock.zig");
 const warnings = @import("warnings.zig");
 
@@ -39,7 +40,9 @@ pub fn window(s: *State, c: *ui.Context) void {
     const way_out = motion.reveal(c, "unlock", up and locked);
     // A bar on its way out could still be pressed, so the lock takes it at once.
     const usable = if (locked) null else bar;
+    s.overlay.under = .video;
     if (usable) |shown| controls_bar.draw(c, s, k, video, shown);
+    touchpad.follow(c, s, controls_bar.place(video).w);
     s.screen.showVideo(wanted, if (usable) |shown| controls_bar.blurred(k, wanted, shown) else null);
     if (way_out != null and locked) unlock.draw(c, s, k, video, way_out.?);
     s.player.setSubtitleFloor(if (up) controls_bar.topPercent(video) else 100);
