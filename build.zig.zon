@@ -5,8 +5,8 @@
     .dependencies = .{
         .nanoui = .{
             // The branch with the Wayland backend, until it is released.
-            .url = "https://github.com/dagimg-dot/nanoui/archive/ab7de0ad9aed4e956ce406740c4c52f9e4d6c9c8.tar.gz",
-            .hash = "nanoui-0.16.2-we0KMXMpkABhCXzBQ_HEOmxDWHw-zE3WF3owTnj-xwSn",
+            .url = "https://github.com/dagimg-dot/nanoui/archive/97ec286f0054deddac411fa59622fd3c44cd44d6.tar.gz",
+            .hash = "nanoui-0.16.2-we0KMTJKkADa7J1Aa4PwL8HhicEURzxJgk5VA42tN3cB",
         },
     },
     .fingerprint = 0x21e8de162547cb74,

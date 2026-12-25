@@ -32,7 +32,8 @@ fn start(f: *Fixture) !void {
 fn slide(f: *Fixture, right: f32, up: f32, frames: usize) !void {
     for (0..frames) |i| {
         const in = &f.t.ctx.input;
-        in.scroll = .{ .x = right, .y = up };
+        in.scroll = .{ .x = right, .y = -up };
+        in.scroll_inverted = true;
         in.scroll_phase = if (f.state.overlay.swipe == null and i == 0) .began else .changed;
         f.t.frame();
         f.player.drain();
