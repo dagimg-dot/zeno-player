@@ -10,7 +10,7 @@ test "choosing a theme recolours both windows" {
     try f.init(1180, 700);
     defer f.deinit();
     try f.shoot("welcome");
-    f.state.settings_window.show(.themes);
+    f.state.settings_window.show(.appearance);
     f.settings.settle(0.5);
     try f.settings.clickText("Dracula");
     f.settings.settle(0.3);
@@ -36,7 +36,7 @@ test "the font is picked beside the themes, for both windows, and is kept" {
     var f: Fixture = undefined;
     try f.initAt(1180, 700, try folder.home());
     defer f.deinit();
-    f.state.settings_window.show(.themes);
+    f.state.settings_window.show(.appearance);
     f.settings.settle(0.5);
     try f.pickInSettings("Lexend", "Hanken Grotesk");
     f.t.settle(0.3);

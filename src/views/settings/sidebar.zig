@@ -13,7 +13,7 @@ const State = app.State;
 pub const width = 214;
 
 /// Those about what is played, and those about Zeno itself.
-const groups = [_][]const Section{ &.{ .subtitles, .picture, .timer }, &.{ .themes, .shortcuts, .about } };
+const groups = [_][]const Section{ &.{ .subtitles, .picture, .timer }, &.{ .appearance, .shortcuts, .about } };
 
 /// Which line of what was found Enter opens.
 const Picked = struct { line: usize = 0, moved: bool = false };
@@ -101,7 +101,7 @@ fn iconOf(section: Section) zeno_ui.icon.Name {
         .subtitles => .subtitles,
         .picture => .picture,
         .timer => .timer,
-        .themes => .themes,
+        .appearance => .appearance,
         .shortcuts => .shortcuts,
         .about => .zeno,
     };

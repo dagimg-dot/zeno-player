@@ -61,7 +61,7 @@ fn findOn(arena: std.mem.Allocator, s: *const State, section: Section, query: []
         .shortcuts => for (std.enums.values(Command)) |command| {
             if (command.key().len > 0) try add(arena, &hits, query, command.label(s), "");
         },
-        .themes => {
+        .appearance => {
             const dark = s.look.isDark();
             for (s.look.themes.themes.items) |*theme| {
                 if (theme.dark == dark) try add(arena, &hits, query, theme.name, theme.id);

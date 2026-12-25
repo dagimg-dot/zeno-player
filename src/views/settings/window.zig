@@ -4,6 +4,7 @@ const nanoui = @import("nanoui");
 const zeno_ui = @import("zeno-ui");
 const Page = @import("Page.zig");
 const about = @import("about.zig");
+const appearance = @import("appearance.zig");
 const frame = @import("../frame.zig");
 const keys = @import("../keys.zig");
 const picture = @import("picture.zig");
@@ -11,7 +12,6 @@ const shortcuts = @import("shortcuts.zig");
 const sidebar = @import("sidebar.zig");
 const sight = @import("../sight.zig");
 const subtitles = @import("subtitles.zig");
-const themes = @import("themes.zig");
 const timer = @import("timer.zig");
 
 const ui = nanoui.ui;
@@ -82,7 +82,7 @@ pub fn window(s: *State, c: *ui.Context) void {
         .subtitles => subtitles.draw(page),
         .picture => picture.draw(page),
         .timer => timer.draw(page),
-        .themes => themes.draw(page),
+        .appearance => appearance.draw(page),
         .shortcuts => shortcuts.draw(page),
         .about => about.draw(page),
     }
@@ -103,7 +103,7 @@ fn header(p: Page, margin: f32) void {
     switch (w.section()) {
         .subtitles => subtitles.drawHeader(p),
         .picture => picture.drawHeader(p),
-        .timer, .themes, .shortcuts, .about => {},
+        .timer, .appearance, .shortcuts, .about => {},
     }
 }
 

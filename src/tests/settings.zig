@@ -32,8 +32,8 @@ test "each settings key opens its section, and again closes the window" {
     try expect(f.t.shortcut(.{ .key = ',', .ctrl = true }));
     try expect(w.open and w.section() == .shortcuts);
     f.settings.settle(0.3);
-    try f.settings.clickText("Themes");
-    try expectEqual(.themes, w.section());
+    try f.settings.clickText("Appearance");
+    try expectEqual(.appearance, w.section());
     f.settings.key(.escape);
     try expect(!w.open);
 }
@@ -145,14 +145,14 @@ test "back and forward go through the sections one has been in" {
     f.settings.settle(0.3);
     try f.settings.clickText("Picture");
     f.settings.settle(0.3);
-    try f.settings.clickText("Themes");
+    try f.settings.clickText("Appearance");
     f.settings.settle(0.3);
     // The two halves of the button.
     f.settings.click(250, 28);
     try expectEqual(.picture, w.section());
     f.settings.settle(0.3);
     f.settings.click(290, 28);
-    try expectEqual(.themes, w.section());
+    try expectEqual(.appearance, w.section());
 
     // Taken even with nowhere to go: the player's Left would seek.
     for (0..3) |_| try expect(f.settings.shortcut(left));
@@ -339,7 +339,7 @@ test "a list of choices opens, and is gone through with the arrows" {
     try expect(f.state.settings_window.open and !f.settings.hasText("After a while"));
     try f.settings.clickText("This file ends");
     f.settings.settle(0.5);
-    f.state.settings_window.go(.themes);
+    f.state.settings_window.go(.appearance);
     f.settings.settle(0.5);
     f.state.settings_window.back();
     f.settings.settle(0.5);
@@ -371,7 +371,7 @@ test "the settings window is moved by any part of it that isn't a control" {
     for ([_][]const u8{ "Text", "Size", "Place and time" }) |name| try expect(moves(&f, centre(f.settings.findText(name).?)));
     // The empty end of the sidebar, and the bar at the top.
     try expect(moves(&f, .{ 100, 560 }) and moves(&f, .{ 600, 28 }));
-    for ([_][]const u8{ "Search", "Serif", "Bold", "Themes" }) |name| try expect(!moves(&f, centre(f.settings.findText(name).?)));
+    for ([_][]const u8{ "Search", "Serif", "Bold", "Appearance" }) |name| try expect(!moves(&f, centre(f.settings.findText(name).?)));
 
     // The desktop keeps the release, so an open list closes on the press.
     f.state.settings_window.go(.timer);
@@ -429,7 +429,7 @@ test "Tab brings what it comes to into sight" {
     var f: Fixture = undefined;
     try f.init(1180, 700);
     defer f.deinit();
-    f.state.settings_window.show(.themes);
+    f.state.settings_window.show(.appearance);
     f.settings.settle(0.5);
     const height = f.settings.ctx.size.h;
     var seen: usize = 0;

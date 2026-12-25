@@ -7,7 +7,7 @@ pub const Section = enum {
     subtitles,
     picture,
     timer,
-    themes,
+    appearance,
     shortcuts,
     about,
 
@@ -16,7 +16,7 @@ pub const Section = enum {
             .subtitles => "Subtitles",
             .picture => "Picture",
             .timer => "Timer",
-            .themes => "Themes",
+            .appearance => "Appearance",
             .shortcuts => "Shortcuts",
             .about => "About",
         };
@@ -28,7 +28,7 @@ pub const Section = enum {
             .subtitles => "captions text",
             .picture => "video image",
             .timer => "sleep stop later",
-            .themes => "look colours colors font",
+            .appearance => "themes look colours colors font",
             .shortcuts => "keys keyboard hotkeys",
             .about => "version bug report help documentation github",
         };
@@ -57,7 +57,7 @@ pub const Setting = enum {
     time,
     then,
     command,
-    appearance,
+    mode,
     typeface,
 
     pub fn section(setting: Setting) Section {
@@ -65,7 +65,7 @@ pub const Setting = enum {
             .size, .font, .color, .edge, .bold, .restyle, .position, .delay => .subtitles,
             .shape, .turn, .fill, .zoom, .brightness, .contrast, .saturation => .picture,
             .when, .time, .then, .command => .timer,
-            .appearance, .typeface => .themes,
+            .mode, .typeface => .appearance,
         };
     }
 
@@ -90,7 +90,7 @@ pub const Setting = enum {
             .time => "Time",
             .then => "Then",
             .command => "Command",
-            .appearance => "Appearance",
+            .mode => "Mode",
             .typeface => "Interface font",
         };
     }
@@ -117,7 +117,7 @@ pub const Setting = enum {
             .time => "minutes hours",
             .then => "pause quit close sleep shut down command",
             .command => "sleep shut down script",
-            .appearance => "dark light system mode",
+            .mode => "dark light system appearance",
             .typeface => "typeface text letters lexend hanken grotesk",
         };
     }

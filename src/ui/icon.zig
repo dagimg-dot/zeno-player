@@ -30,7 +30,7 @@ pub const Name = enum {
     settings,
     shortcuts,
     subtitles,
-    themes,
+    appearance,
     timer,
     volume,
     volume_low,

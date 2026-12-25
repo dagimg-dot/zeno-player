@@ -21,7 +21,7 @@ pub fn draw(p: Page) void {
         var g = p.group("");
         defer g.end();
         var appearance = p.s.memory.settings.appearance;
-        g.choice(app.Setting.label(.appearance), Appearance, &appearance, &.{ "System", "Light", "Dark" });
+        g.choice(app.Setting.label(.mode), Appearance, &appearance, &.{ "System", "Light", "Dark" });
         if (appearance != p.s.memory.settings.appearance) look.setAppearance(appearance);
         var typeface = p.s.memory.settings.typeface;
         g.pick(app.Setting.label(.typeface), core.settings.Typeface, &typeface, &zeno_ui.fonts.names.values);

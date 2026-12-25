@@ -18,7 +18,7 @@ const groups = [_]Group{
     .{ .title = "Playback", .commands = &.{ .play, .back, .forward, .start, .finish, .next, .previous, .next_chapter, .previous_chapter }, .also = .{ .label = "Start, 10%, 20% … 90%", .keys = &.{ "0", "–", "9" } } },
     .{ .title = "Speed and repeat", .commands = &.{ .slower, .faster, .usual_speed, .frame_back, .frame_forward, .loop_begin, .loop_end, .loop_clear } },
     .{ .title = "Sound and subtitles", .commands = &.{ .volume_up, .volume_down, .mute, .next_audio, .next_subtitles, .subtitles_sooner, .subtitles_later, .subtitles_on_time } },
-    .{ .title = "Window", .commands = &.{ .full_screen, .lock, .playlist, .settings, .subtitle_settings, .picture_settings, .timer, .themes, .shortcuts } },
+    .{ .title = "Window", .commands = &.{ .full_screen, .lock, .playlist, .settings, .subtitle_settings, .picture_settings, .timer, .appearance, .shortcuts } },
     .{ .title = "Files", .commands = &.{ .open_files, .save_picture, .quit }, .also = .{ .label = "Take a file out of the playlist", .keys = &.{"Delete"} } },
 };
 
