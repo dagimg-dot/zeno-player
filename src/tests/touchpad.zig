@@ -86,12 +86,15 @@ test "fingers that rest show the very picture, and go on from it" {
     // The same two fingers, further.
     try slide(&f, 2, 0, 50);
     try expect(f.state.overlay.seeking.? * f.player.duration > at + 1);
-    // After a long rest they may set out another way.
-    f.t.advance(0.8);
+    // However long they rest, and wherever they then go first, they keep to it.
+    f.t.advance(3);
     const volume = f.player.volume;
+    const rested = f.player.time;
     try slide(&f, 0, -7, 20);
-    try expect(f.player.volume < volume);
+    try slide(&f, 2, 0, 50);
+    try expect(f.state.overlay.seeking.? * f.player.duration > rested + 1);
     lift(&f);
+    try std.testing.expectEqual(volume, f.player.volume);
 }
 
 test "two fingers up are louder and down quieter, however slowly" {

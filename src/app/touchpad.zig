@@ -6,8 +6,6 @@ const State = @import("State.zig");
 
 /// Seconds the fingers are still before the very picture they are at is shown.
 const rest = 0.15;
-/// Seconds of that after which they may set out another way without lifting.
-const long_rest = 0.6;
 /// Seconds kept from the end, so that going too far doesn't open the next file.
 const short_of_end = 1;
 
@@ -25,10 +23,6 @@ pub const Fingers = struct {
 pub fn slide(s: *State, fingers: Fingers, now: f64) void {
     const o = &s.overlay;
     if (o.locked) return;
-    if (o.swipe) |swipe| if (now - swipe.moved_at > long_rest) {
-        arrive(s);
-        o.swipe = null;
-    };
     if (o.swipe == null) o.swipe = .{
         .over = fingers.over,
         // A menu is in front, or the bar is held already.
