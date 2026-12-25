@@ -4,6 +4,7 @@ const system = @import("zeno-system");
 const zeno_ui = @import("zeno-ui");
 const Fixture = @import("Fixture.zig");
 const Folder = @import("Folder.zig");
+const FontFolder = @import("FontFolder.zig");
 const Window = @import("zeno-app").SettingsWindow;
 const expect = std.testing.expect;
 
@@ -109,6 +110,37 @@ test "a font that is gone leaves Zeno in its own, and stays chosen" {
     try expect(f.settings.hasText("Lexend"));
     // It may only be away for now.
     try std.testing.expectEqualStrings("No Such Font", f.state.look.font());
+}
+
+test "a font that can't be drawn leaves Zeno in its own, and is not offered again" {
+    var folder: Folder = .init();
+    defer folder.deinit();
+    const fonts: FontFolder = try .init(&folder);
+    defer fonts.deinit();
+    try fonts.add(.{ .name = "Broken", .letters = .disputed });
+    try fonts.add(.{ .name = "Sound" });
+    var f: Fixture = undefined;
+    try start(&f, &folder);
+    defer f.deinit();
+    try expectOffered(&f, &.{ "Broken", "Sound" });
+
+    f.state.look.setFont("Broken");
+    f.dress();
+    f.dress();
+    for ([_]*nanoui.ui.Tester{ &f.t, &f.settings }) |t| try std.testing.expectEqualStrings("Lexend", t.ctx.theme.font.?);
+    try expectOffered(&f, &.{"Sound"});
+
+    f.state.look.setFont("Sound");
+    f.dress();
+    for ([_]*nanoui.ui.Tester{ &f.t, &f.settings }) |t| try expect(std.mem.endsWith(u8, fileOf(t), "Sound.ttf"));
+}
+
+/// Besides Zeno's own.
+fn expectOffered(f: *Fixture, wanted: []const []const u8) !void {
+    const offered = (try f.state.installed_fonts.names(f.t.ctx.alloc()))[zeno_ui.fonts.names.len..];
+    errdefer for (offered) |name| std.debug.print("offered: {s}\n", .{name});
+    try std.testing.expectEqual(wanted.len, offered.len);
+    for (wanted, offered) |want, name| try std.testing.expectEqualStrings(want, name);
 }
 
 test "every font offered can be drawn, and one no longer used is let go" {

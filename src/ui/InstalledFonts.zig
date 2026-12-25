@@ -105,7 +105,6 @@ pub fn use(f: *InstalledFonts, c: *ui.Context, name: []const u8) []const u8 {
 fn give(f: *InstalledFonts, c: *ui.Context, family: Family) bool {
     const db = &c.text.db;
     if (db.family(family.id, 400, false) != null) return true;
-    const before = db.faces.items.len;
     var faces = f.catalog.?.facesOf(family.name());
     while (faces.next()) |font| add(db, family.id, font) catch |e| {
         std.log.warn("the font {s}: {t}", .{ font.path, e });
@@ -113,8 +112,6 @@ fn give(f: *InstalledFonts, c: *ui.Context, family: Family) bool {
     const regular = db.family(family.id, 400, false) orelse return false;
     if (db.load(regular)) |font| if (font.glyphIndex('a') != 0) return true;
     std.log.warn("the font {s} can't be read", .{db.faces.items[regular].path});
-    for (db.faces.items[before..]) |face| db.gpa.free(face.path);
-    db.faces.shrinkRetainingCapacity(before);
     return false;
 }
 
