@@ -2,6 +2,7 @@ const std = @import("std");
 const core = @import("zeno-core");
 const nanoui = @import("nanoui");
 const system = @import("zeno-system");
+const zeno_ui = @import("zeno-ui");
 const Memory = @import("Memory.zig");
 const Screen = @import("zeno-screen").Screen;
 
@@ -56,6 +57,11 @@ pub fn theme(look: *const Look) *const core.themes.Theme {
     return look.themeFor(look.isDark());
 }
 
+/// What a window of Zeno's is drawn with.
+pub fn uiTheme(look: *const Look) nanoui.ui.Theme {
+    return zeno_ui.theme.uiTheme(zeno_ui.theme.colors(look.theme()), look.memory.settings.typeface);
+}
+
 /// The one chosen for dark or light, or Graphite when that one is gone.
 pub fn themeFor(look: *const Look, dark: bool) *const core.themes.Theme {
     const settings = &look.memory.settings;
@@ -73,6 +79,12 @@ pub fn choose(look: *Look, theme_chosen: *const core.themes.Theme) void {
 
 pub fn setAppearance(look: *Look, appearance: core.settings.Appearance) void {
     look.memory.settings.appearance = appearance;
+    look.memory.saveSettings();
+    look.screen.redrawAll();
+}
+
+pub fn setTypeface(look: *Look, typeface: core.settings.Typeface) void {
+    look.memory.settings.typeface = typeface;
     look.memory.saveSettings();
     look.screen.redrawAll();
 }

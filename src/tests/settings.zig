@@ -72,13 +72,15 @@ test "the lock closes the settings, and keeps them closed" {
     try expect(!f.state.settings_window.open);
 }
 
-test "every section fits the settings window at any size, with no name cut short" {
+test "every section fits the settings window at any size and in any font, with no name cut short" {
     var f: Fixture = undefined;
     try f.init(1180, 700);
     defer f.deinit();
     const Window = app.SettingsWindow;
     f.state.timer.setPlan(.{ .action = .sleep });
-    for ([_][2]f32{ .{ Window.min_width, Window.min_height }, .{ Window.width, Window.height }, .{ 1600, 1000 } }) |size| {
+    for (std.enums.values(core.settings.Typeface)) |typeface| for ([_][2]f32{ .{ Window.min_width, Window.min_height }, .{ Window.width, Window.height }, .{ 1600, 1000 } }) |size| {
+        f.state.look.setTypeface(typeface);
+        f.settings.theme = f.state.look.uiTheme();
         f.settings.resize(size[0], size[1]);
         for (std.enums.values(app.Section)) |section| {
             f.state.settings_window.show(section);
@@ -86,7 +88,7 @@ test "every section fits the settings window at any size, with no name cut short
             if (section == .subtitles and size[0] == Window.min_width) try f.shootSettings("settings-smallest");
             for (f.settings.ctx.nodes.items) |n| switch (n.content) {
                 .text => |text| {
-                    errdefer std.debug.print("{t}, {d} wide: {s}\n", .{ section, size[0], text.str });
+                    errdefer std.debug.print("{t}, {t}, {d} wide: {s}\n", .{ typeface, section, size[0], text.str });
                     try expect(n.rect.x >= 0 and n.rect.x + n.rect.w <= size[0]);
                     // One says itself that a dialog follows.
                     try expect(!std.mem.endsWith(u8, text.str, "…") or std.mem.eql(u8, text.str, app.Command.open_files.label(&f.state)));
@@ -95,7 +97,7 @@ test "every section fits the settings window at any size, with no name cut short
                 else => {},
             };
         }
-    }
+    };
 }
 
 /// To the first control of a page: past the search and every section.

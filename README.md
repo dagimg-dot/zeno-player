@@ -41,7 +41,7 @@ mpv plays the files. The window is drawn natively in Zig, over the video.</p>
 | **Playback** | Speed from 0.2x to 4x at the same pitch, one frame at a time in both directions, a stretch that repeats, chapters, and saving the picture on screen. |
 | **Picture** | Shape, rotation, zoom, brightness, contrast and saturation. |
 | **Timer** | After a while, at the end of the file or of the playlist, Zeno pauses, closes, or puts the computer to sleep or shuts it down. The last minute fades the sound and can be put off or cancelled. |
-| **Themes** | 34 built in: Graphite Dark and Light, and 32 ported from vicinae. One for dark and one for light, following the desktop or fixed. Add your own (see [THEMES.md](THEMES.md)). |
+| **Themes** | 34 built in: Graphite Dark and Light, and 32 ported from vicinae. One for dark and one for light, following the desktop or fixed. Add your own (see [THEMES.md](THEMES.md)). The windows are written in Lexend or Hanken Grotesk. |
 
 ## Install
 
@@ -133,8 +133,8 @@ A file named with a capital, like `Playlist.zig`, is one type, and the whole fil
 
 ## Credits
 
-Inspired by [PotPlayer](https://potplayer.tv). Played by [mpv](https://mpv.io) (GPL-2.0-or-later, or LGPL-2.1-or-later, depending on how it was built), drawn with [nanoui](https://github.com/justrach/nanoui) (MIT) in [Lexend](https://github.com/googlefonts/lexend) (SIL Open Font License, in `src/ui/assets/fonts`). The ported themes come from [vicinae](https://github.com/vicinaehq/vicinae) (GPL-3.0), with palettes by their authors; [THEMES.md](THEMES.md) lists them.
+Inspired by [PotPlayer](https://potplayer.tv). Played by [mpv](https://mpv.io) (GPL-2.0-or-later, or LGPL-2.1-or-later, depending on how it was built), drawn with [nanoui](https://github.com/justrach/nanoui) (MIT) in [Lexend](https://github.com/googlefonts/lexend) or [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk) (both SIL Open Font License, in `src/ui/assets/fonts`). The ported themes come from [vicinae](https://github.com/vicinaehq/vicinae) (GPL-3.0), with palettes by their authors; [THEMES.md](THEMES.md) lists them.
 
 ## License
 
-[MIT](LICENSE), for Zeno's own code. The binary also carries nanoui (MIT) and the Lexend font (SIL Open Font License 1.1). The 32 themes ported from vicinae, in `core/themes/files/`, keep vicinae's licence, GPL-3.0.
+[MIT](LICENSE), for Zeno's own code. The binary also carries nanoui (MIT) and the fonts Lexend and Hanken Grotesk (both SIL Open Font License 1.1). The 32 themes ported from vicinae, in `core/themes/files/`, keep vicinae's licence, GPL-3.0.

@@ -23,6 +23,9 @@ pub fn draw(p: Page) void {
         var appearance = p.s.memory.settings.appearance;
         g.choice(app.Setting.label(.appearance), Appearance, &appearance, &.{ "System", "Light", "Dark" });
         if (appearance != p.s.memory.settings.appearance) look.setAppearance(appearance);
+        var typeface = p.s.memory.settings.typeface;
+        g.pick(app.Setting.label(.typeface), core.settings.Typeface, &typeface, &zeno_ui.fonts.names.values);
+        if (typeface != p.s.memory.settings.typeface) look.setTypeface(typeface);
     }
     const dark = look.isDark();
     const shown = sorted(c, look.themes.themes.items, dark);

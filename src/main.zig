@@ -42,7 +42,7 @@ pub fn main(init: std.process.Init) !void {
         .height = 720,
         .min_width = 320,
         .min_height = 180,
-        .theme = zeno_ui.theme.uiTheme(zeno_ui.theme.colors(state.look.theme())),
+        .theme = state.look.uiTheme(),
         .content = .{ .view = .init(&state, views.window) },
     }) catch |e| switch (@as(anyerror, e)) {
         error.NoDisplay, error.ConnectFailed => {

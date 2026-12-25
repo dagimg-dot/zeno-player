@@ -28,7 +28,7 @@ pub const Section = enum {
             .subtitles => "captions text",
             .picture => "video image",
             .timer => "sleep stop later",
-            .themes => "look colours colors",
+            .themes => "look colours colors font",
             .shortcuts => "keys keyboard hotkeys",
             .about => "version bug report help documentation github",
         };
@@ -58,13 +58,14 @@ pub const Setting = enum {
     then,
     command,
     appearance,
+    typeface,
 
     pub fn section(setting: Setting) Section {
         return switch (setting) {
             .size, .font, .color, .edge, .bold, .restyle, .position, .delay => .subtitles,
             .shape, .turn, .fill, .zoom, .brightness, .contrast, .saturation => .picture,
             .when, .time, .then, .command => .timer,
-            .appearance => .themes,
+            .appearance, .typeface => .themes,
         };
     }
 
@@ -90,6 +91,7 @@ pub const Setting = enum {
             .then => "Then",
             .command => "Command",
             .appearance => "Appearance",
+            .typeface => "Interface font",
         };
     }
 
@@ -116,6 +118,7 @@ pub const Setting = enum {
             .then => "pause quit close sleep shut down command",
             .command => "sleep shut down script",
             .appearance => "dark light system mode",
+            .typeface => "typeface text letters lexend hanken grotesk",
         };
     }
 

@@ -2,11 +2,10 @@ const std = @import("std");
 const core = @import("zeno-core");
 const nanoui = @import("nanoui");
 const system = @import("zeno-system");
-const fonts = @import("fonts.zig");
 
 const ui = nanoui.ui;
 
-/// Fonts for the scripts Lexend lacks, such as Ethiopic, Arabic or Chinese.
+/// Fonts for the scripts Zeno's own lack, such as Ethiopic, Arabic or Chinese.
 /// nanoui looks for one by reading font files until a character turns up,
 /// while the window waits, and gives up after a few dozen. The system's
 /// catalog knows what every font holds: a thread reads it once, and each
@@ -93,7 +92,7 @@ fn coversChar(f: *ScriptFonts, c: *ui.Context, char: u21) bool {
     // Every window has its own.
     const db = &c.text.db;
     if (db.found.contains(char)) return true;
-    if (db.family(fonts.family, 400, false)) |face| if (db.load(face)) |own| if (own.glyphIndex(char) != 0) return true;
+    if (db.family(c.theme.font.?, 400, false)) |face| if (db.load(face)) |own| if (own.glyphIndex(char) != 0) return true;
     if (!f.known.load(.acquire)) {
         f.start();
         return false;
