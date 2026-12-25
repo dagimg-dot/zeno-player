@@ -16,7 +16,7 @@ Each line is a module with one public file, its `root.zig`. A module sees only w
 ```
 core/         zeno-core: plain data and its rules. No OS calls, no nanoui, no mpv.
   files/        names of files and links, their order, playlists on disk
-  playback/     speed, loop, chapters, picture adjustments, times, the timer
+  playback/     speed, loop, chapters, picture adjustments, times, the timer, swipes on a touchpad
   playlist/     the playlist, where files were left, the last session
   tracks/       audio and subtitle tracks, languages, how subtitles look
   themes/       the theme model, its files
