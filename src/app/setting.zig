@@ -29,7 +29,7 @@ pub const Section = enum {
             .picture => "video image",
             .timer => "sleep stop later",
             .appearance => "themes look colours colors font",
-            .shortcuts => "keys keyboard hotkeys",
+            .shortcuts => "keys keyboard hotkeys touchpad trackpad swipe fingers",
             .about => "version bug report help documentation github",
         };
     }

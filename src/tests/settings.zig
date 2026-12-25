@@ -287,6 +287,11 @@ test "every setting is found by its own name first" {
     }
     // What comes and goes is offered only while it is there.
     f.state.timer.setPlan(.{ .when = .file });
+    // The swipes are no command's, but are on the page of shortcuts.
+    for ([_][]const u8{ "touchpad", "trackpad", "swipe", "fingers" }) |word| {
+        const hits = try app.settings_search.find(arena.allocator(), &f.state, word);
+        try expect(hits.len > 0 and hits[app.settings_search.best(hits)].section == .shortcuts);
+    }
     for (try app.settings_search.find(arena.allocator(), &f.state, "sleep")) |hit| {
         if (hit.name) |name| try expect(!std.mem.eql(u8, "Command", name));
     }
