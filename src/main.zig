@@ -42,7 +42,7 @@ pub fn main(init: std.process.Init) !void {
         .height = 720,
         .min_width = 320,
         .min_height = 180,
-        .theme = state.look.uiTheme(),
+        // No theme: one given here would stay, and its font with it.
         .content = .{ .view = .init(&state, views.window) },
     }) catch |e| switch (@as(anyerror, e)) {
         error.NoDisplay, error.ConnectFailed => {
