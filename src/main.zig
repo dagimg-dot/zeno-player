@@ -65,6 +65,8 @@ pub fn main(init: std.process.Init) !void {
     if (args.bench) |seconds| bench.start(seconds);
     try app.run();
     state.close();
+    // The thread that still waits for the disk uses what would be freed now.
+    if (state.memory.isSaving()) std.c._exit(0);
 }
 
 test {

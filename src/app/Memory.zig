@@ -2,6 +2,7 @@ const std = @import("std");
 const core = @import("zeno-core");
 const system = @import("zeno-system");
 const Notices = @import("Notices.zig");
+const Saver = @import("Saver.zig");
 
 /// What lasts from one run to the next: the settings, where each file was
 /// left, and the last playlist. Without folders to keep them in, as in most
@@ -15,6 +16,8 @@ folders: ?system.Folders,
 settings: core.Settings,
 /// As last read or saved here: what differs from it was changed in this window.
 saved: core.Settings = .{},
+/// Saves the rest. Null without `folders`.
+saver: ?Saver = null,
 
 pub fn init(gpa: std.mem.Allocator, io: std.Io, notices: *Notices, folders: ?system.Folders) Memory {
     var scratch: std.heap.ArenaAllocator = .init(gpa);
@@ -26,7 +29,26 @@ pub fn init(gpa: std.mem.Allocator, io: std.Io, notices: *Notices, folders: ?sys
         .broken => |problem| m.tellBroken(problem),
     };
     m.saved = m.settings;
+    if (folders) |at| m.saver = .init(gpa, io, at.state);
     return m;
+}
+
+pub fn deinit(m: *Memory) void {
+    if (m.saver) |*saver| saver.deinit();
+}
+
+/// Waits until places and the playlist are saved. False when the disk takes
+/// too long.
+pub fn finish(m: *Memory) bool {
+    const saver = if (m.saver) |*saver| saver else return true;
+    if (saver.finish()) return true;
+    std.log.warn("the disk doesn't answer: where the last file was left isn't saved", .{});
+    return false;
+}
+
+/// Its thread is still waiting for the disk.
+pub fn isSaving(m: *Memory) bool {
+    return if (m.saver) |*saver| saver.isSaving() else false;
 }
 
 fn tellBroken(m: *const Memory, problem: core.settings.Problem) void {
@@ -69,14 +91,14 @@ fn saveChanges(m: *Memory, at: system.Folders) !void {
 }
 
 pub fn position(m: *Memory, path: []const u8) f64 {
-    const at = m.folders orelse return 0;
-    return system.history.position(m.io, m.gpa, at.state, path) orelse 0;
+    const saver = if (m.saver) |*saver| saver else return 0;
+    return saver.position(path) orelse 0;
 }
 
 /// Null forgets it.
 pub fn setPosition(m: *Memory, path: []const u8, seconds: ?f64) void {
-    const at = m.folders orelse return;
-    system.history.setPosition(m.io, m.gpa, at.state, path, seconds) catch |e|
+    const saver = if (m.saver) |*saver| saver else return;
+    saver.setPosition(path, seconds) catch |e|
         std.log.warn("the position couldn't be saved: {t}", .{e});
 }
 
@@ -86,9 +108,9 @@ pub fn session(m: *Memory, a: std.mem.Allocator) core.session.Session {
 }
 
 pub fn saveSession(m: *Memory, playlist: *const core.Playlist) void {
-    const at = m.folders orelse return;
+    const saver = if (m.saver) |*saver| saver else return;
     // Without the file that was playing, the one after it goes on.
     const current = playlist.current orelse playlist.next();
-    system.history.saveSession(m.io, m.gpa, at.state, playlist.paths.items, current) catch |e|
+    saver.saveSession(playlist.paths.items, current) catch |e|
         std.log.warn("the playlist couldn't be saved: {t}", .{e});
 }
