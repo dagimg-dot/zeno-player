@@ -162,6 +162,21 @@ test "going too far stops short of the end, and never opens the next file" {
     try std.testing.expectEqual(0, f.player.time);
 }
 
+test "in the last second fingers forward stay there, and back go back" {
+    var f: Fixture = undefined;
+    try start(&f);
+    defer f.deinit();
+    const late = f.player.duration - 0.4;
+    f.state.playback.goTo(late);
+    f.t.settle(0.2);
+    try slide(&f, 3, 0, 20);
+    lift(&f);
+    try expectApprox(late, f.player.time, 0.01);
+    try slide(&f, -3, 0, 30);
+    lift(&f);
+    try expect(f.player.time < late - 1);
+}
+
 test "fingers from the file before leave the next one where it is" {
     var f: Fixture = undefined;
     try start(&f);

@@ -50,7 +50,8 @@ fn seek(s: *State, seconds: f64) void {
         swipe.from = s.player.time;
         swipe.at = s.player.time;
     }
-    swipe.at = std.math.clamp(swipe.at + seconds, 0, @max(0, length - short_of_end));
+    // Begun nearer to the end than that, they may stay there.
+    swipe.at = std.math.clamp(swipe.at + seconds, 0, @max(swipe.from, length - short_of_end));
     s.overlay.seeking = @floatCast(swipe.at / length);
     s.playback.scrub(swipe.from, swipe.at);
 }
