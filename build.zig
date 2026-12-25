@@ -29,6 +29,8 @@ pub fn build(b: *std.Build) void {
     for (layers.all()) |layer| {
         const run_tests = b.addRunArtifact(b.addTest(.{ .name = layer.name, .root_module = layer.module, .filters = filters }));
         run_tests.setCwd(b.path("."));
+        // Never the desktop they run on: a key pressed in one opens its file picker.
+        run_tests.setEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent");
         b.step(b.fmt("test-{s}", .{layer.name}), b.fmt("Test {s}", .{layer.what})).dependOn(&run_tests.step);
         tests.dependOn(&run_tests.step);
     }
