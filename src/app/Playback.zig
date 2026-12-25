@@ -109,13 +109,13 @@ pub fn rememberSometimes(p: *Playback) void {
 pub fn seekBy(p: *Playback, seconds: i32) void {
     if (!p.player.open) return;
     p.player.seekBy(seconds);
-    p.sayTime();
+    p.sayTime(p.player.time, null);
 }
 
 pub fn goTo(p: *Playback, seconds: f64) void {
     if (!p.player.open) return;
     p.settle(seconds);
-    p.sayTime();
+    p.sayTime(p.player.time, null);
 }
 
 pub fn drag(p: *Playback, seconds: f64) void {
@@ -126,18 +126,7 @@ pub fn drag(p: *Playback, seconds: f64) void {
 /// it began.
 pub fn scrub(p: *Playback, from: f64, to: f64) void {
     p.drag(to);
-    const length = p.player.duration;
-    var now: [16]u8 = undefined;
-    var total: [16]u8 = undefined;
-    var gone: [16]u8 = undefined;
-    p.notices.say("{s} / {s}   {s}{s}", .{
-        core.timecode.write(&now, to, length),
-        core.timecode.write(&total, length, length),
-        if (to < from) "-" else "+",
-        // Between the times as they are written.
-        core.timecode.write(&gone, @abs(@floor(to) - @floor(from)), 0),
-    });
-    p.activity.stir();
+    p.sayTime(to, from);
 }
 
 pub fn settle(p: *Playback, seconds: f64) void {
@@ -146,12 +135,18 @@ pub fn settle(p: *Playback, seconds: f64) void {
     p.player.time = seconds;
 }
 
-fn sayTime(p: *Playback) void {
+fn sayTime(p: *Playback, time: f64, from: ?f64) void {
+    p.activity.stir();
     const length = p.player.duration;
     var now: [16]u8 = undefined;
     var total: [16]u8 = undefined;
-    p.notices.say("{s} / {s}", .{ core.timecode.write(&now, p.player.time, length), core.timecode.write(&total, length, length) });
-    p.activity.stir();
+    var gone: [16]u8 = undefined;
+    const at = core.timecode.write(&now, time, length);
+    const whole = core.timecode.write(&total, length, length);
+    const start = from orelse return p.notices.say("{s} / {s}", .{ at, whole });
+    // Between the times as they are written.
+    const far = core.timecode.write(&gone, @abs(@floor(time) - @floor(start)), 0);
+    p.notices.say("{s} / {s}   {s}{s}", .{ at, whole, if (time < start) "-" else "+", far });
 }
 
 pub fn step(p: *Playback, direction: Player.Direction) void {
