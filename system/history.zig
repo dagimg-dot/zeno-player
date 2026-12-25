@@ -33,12 +33,11 @@ pub fn session(io: std.Io, a: std.mem.Allocator, dir: []const u8) Session {
     return core.session.parse(a, read(io, a, dir, session_file) catch return .{}) catch .{};
 }
 
-pub fn saveSession(io: std.Io, gpa: std.mem.Allocator, dir: []const u8, paths: []const [:0]const u8, current: ?usize) !void {
+/// `text` is as `core.session` writes it.
+pub fn saveSession(io: std.Io, gpa: std.mem.Allocator, dir: []const u8, text: []const u8) !void {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
-    var out: std.Io.Writer.Allocating = .init(arena.allocator());
-    try core.session.write(&out.writer, paths, current);
-    try write(io, arena.allocator(), dir, session_file, out.written());
+    try write(io, arena.allocator(), dir, session_file, text);
 }
 
 /// "" when there is no such file yet.
@@ -98,7 +97,9 @@ test "the last playlist comes back" {
     const a = arena.allocator();
     const dir = try std.fmt.allocPrint(a, ".zig-cache/tmp/{s}/state", .{tmp.sub_path});
     try testing.expectEqual(0, session(io, a, dir).paths.len);
-    try saveSession(io, testing.allocator, dir, &.{ "/a.mkv", "/b.mkv" }, 1);
+    var out: std.Io.Writer.Allocating = .init(a);
+    try core.session.write(&out.writer, &.{ "/a.mkv", "/b.mkv" }, 1);
+    try saveSession(io, testing.allocator, dir, out.written());
     const back = session(io, a, dir);
     try testing.expectEqual(2, back.paths.len);
     try testing.expectEqual(1, back.current.?);

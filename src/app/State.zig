@@ -99,6 +99,7 @@ pub fn deinit(s: *State) void {
     s.queue.deinit();
     s.playback.deinit();
     s.look.deinit();
+    s.memory.deinit();
     s.notices.deinit();
 }
 
@@ -168,5 +169,6 @@ pub fn close(s: *State) void {
     s.screen.detach();
     s.playback.remember();
     if (s.queue.playlist.paths.items.len > 0) s.memory.saveSession(&s.queue.playlist);
-    s.memory.saveSettings();
+    // A disk that doesn't answer would hold up the settings too.
+    if (s.memory.finish()) s.memory.saveSettings();
 }
