@@ -135,6 +135,24 @@ test "a font that can't be drawn leaves Zeno in its own, and is not offered agai
     for ([_]*nanoui.ui.Tester{ &f.t, &f.settings }) |t| try expect(std.mem.endsWith(u8, fileOf(t), "Sound.ttf"));
 }
 
+test "only fonts Zeno can be read in are offered" {
+    var folder: Folder = .init();
+    defer folder.deinit();
+    const fonts: FontFolder = try .init(&folder);
+    defer fonts.deinit();
+    // As fonts of signs are, which draw them for the letters.
+    try fonts.add(.{ .name = "Signs", .letters = .keyboard });
+    // It has a regular weight, but nanoui would draw it black.
+    try fonts.add(.{ .name = "Black at heart", .weight = 900 });
+    // Black is all this one is.
+    try fonts.add(.{ .name = "Black by choice", .weight = 900, .varies = false });
+    try fonts.add(.{ .name = "Plain" });
+    var f: Fixture = undefined;
+    try start(&f, &folder);
+    defer f.deinit();
+    try expectOffered(&f, &.{ "Black by choice", "Plain" });
+}
+
 /// Besides Zeno's own.
 fn expectOffered(f: *Fixture, wanted: []const []const u8) !void {
     const offered = (try f.state.installed_fonts.names(f.t.ctx.alloc()))[zeno_ui.fonts.names.len..];

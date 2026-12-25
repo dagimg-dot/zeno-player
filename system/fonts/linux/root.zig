@@ -6,12 +6,13 @@ pub const available = true;
 
 pub const Catalog = struct {
     config: ?*c.FcConfig = null,
+    installed: []const ?*c.FcPattern = &.{},
     /// Best first, each with characters the ones before it lack.
     set: ?*c.FcFontSet = null,
 
     pub fn read() Catalog {
         const config = c.FcInitLoadConfigAndFonts() orelse return .{};
-        return .{ .config = config, .set = sorted(config) };
+        return .{ .config = config, .installed = all(config), .set = sorted(config) };
     }
 
     pub fn deinit(catalog: *Catalog) void {
@@ -27,29 +28,26 @@ pub const Catalog = struct {
 
     /// The families a window's texts can be written in, by name; in `arena`.
     pub fn families(catalog: *const Catalog, arena: std.mem.Allocator) error{OutOfMemory}![]const []const u8 {
-        var names: std.ArrayList([]const u8) = .empty;
-        for (installed(catalog.config)) |pattern| {
+        var found: std.ArrayList(Family) = .empty;
+        for (catalog.installed) |pattern| {
             if (!writes(pattern)) continue;
             const name = familyOf(pattern) orelse continue;
-            if (std.unicode.utf8ValidateSlice(name)) try names.append(arena, name);
+            if (std.unicode.utf8ValidateSlice(name)) try found.append(arena, .of(name, pattern));
         }
-        std.mem.sort([]const u8, names.items, {}, struct {
-            fn less(_: void, a: []const u8, b: []const u8) bool {
-                return std.ascii.lessThanIgnoreCase(a, b);
-            }
-        }.less);
-        var kept: usize = 0;
-        for (names.items) |name| {
-            if (kept > 0 and std.ascii.eqlIgnoreCase(names.items[kept - 1], name)) continue;
-            names.items[kept] = try arena.dupe(u8, name);
-            kept += 1;
+        std.mem.sort(Family, found.items, {}, Family.less);
+        var names: std.ArrayList([]const u8) = .empty;
+        var rest: []const Family = found.items;
+        while (rest.len > 0) {
+            var family = rest[0];
+            while (rest.len > 0 and std.ascii.eqlIgnoreCase(rest[0].name, family.name)) : (rest = rest[1..]) family.add(rest[0]);
+            if (family.regular()) try names.append(arena, try arena.dupe(u8, family.name));
         }
-        return names.items[0..kept];
+        return names.items;
     }
 
     /// The upright fonts of one of the `families`, one for each weight or more.
     pub fn facesOf(catalog: *const Catalog, family: []const u8) Faces {
-        var faces: Faces = .{ .left = installed(catalog.config), .family = family, .width = std.math.maxInt(c_int) };
+        var faces: Faces = .{ .left = catalog.installed, .family = family, .width = std.math.maxInt(c_int) };
         // Its condensed fonts may go by the same name.
         for (faces.left) |pattern| if (faces.isOf(pattern)) {
             if (fromNormal(widthOf(pattern)) < fromNormal(faces.width)) faces.width = widthOf(pattern);
@@ -72,7 +70,35 @@ pub const Catalog = struct {
         }
 
         fn isOf(faces: *const Faces, pattern: ?*c.FcPattern) bool {
-            return std.ascii.eqlIgnoreCase(familyOf(pattern) orelse return false, faces.family) and writes(pattern);
+            return std.ascii.eqlIgnoreCase(familyOf(pattern) orelse return false, faces.family) and writes(pattern) and !isInstance(pattern);
+        }
+    };
+
+    /// How far from a regular weight a family's nearest fonts are.
+    const Family = struct {
+        name: []const u8,
+        /// Of all of them.
+        any: u16,
+        /// Of those nanoui can draw.
+        drawn: u16,
+
+        fn of(name: []const u8, pattern: ?*c.FcPattern) Family {
+            const far: u16 = @abs(@as(i16, @intCast(weightOf(pattern))) - 400);
+            return .{ .name = name, .any = far, .drawn = if (isInstance(pattern)) std.math.maxInt(u16) else far };
+        }
+
+        fn add(family: *Family, other: Family) void {
+            family.any = @min(family.any, other.any);
+            family.drawn = @min(family.drawn, other.drawn);
+        }
+
+        /// Where it has a regular font, nanoui draws that one or one near it.
+        fn regular(family: Family) bool {
+            return family.drawn <= family.any +| 200;
+        }
+
+        fn less(_: void, a: Family, b: Family) bool {
+            return std.ascii.lessThanIgnoreCase(a.name, b.name);
         }
     };
 
@@ -104,23 +130,31 @@ fn sorted(config: *c.FcConfig) ?*c.FcFontSet {
     return c.FcFontSort(config, pattern, c.FcTrue, null, &result);
 }
 
-fn installed(config: ?*c.FcConfig) []const ?*c.FcPattern {
-    const set = c.FcConfigGetFonts(config orelse return &.{}, c.FcSetSystem) orelse return &.{};
+fn all(config: *c.FcConfig) []const ?*c.FcPattern {
+    const set = c.FcConfigGetFonts(config, c.FcSetSystem) orelse return &.{};
     return if (set.*.nfont > 0) set.*.fonts[0..@intCast(set.*.nfont)] else &.{};
 }
 
 /// Whether a window can be written in it: upright, with outlines nanoui reads
 /// and all that is on a keyboard.
 fn writes(pattern: ?*c.FcPattern) bool {
-    // An instance of a variable font, which is also there as a whole.
-    if (integer(pattern, c.FC_INDEX, 0) >> 16 & 0x7fff != 0) return false;
+    // A variable font is there as a whole, and as each weight it names.
+    if (boolean(pattern, c.FC_VARIABLE)) return false;
     if (integer(pattern, c.FC_SLANT, c.FC_SLANT_ROMAN) != c.FC_SLANT_ROMAN) return false;
     if (!boolean(pattern, c.FC_OUTLINE) or boolean(pattern, c.FC_COLOR)) return false;
     const format = string(pattern, c.FC_FONTFORMAT, 0) orelse return false;
     if (!std.mem.eql(u8, format, "TrueType") and !std.mem.eql(u8, format, "CFF")) return false;
     var char: u21 = ' ';
     while (char <= '~') : (char += 1) if (!holds(pattern, char)) return false;
-    return true;
+    // Zeno's own texts have it, and fonts of signs, which draw those for the
+    // letters, don't.
+    return holds(pattern, '…');
+}
+
+/// A weight of a variable font other than the one nanoui draws it in, which
+/// has the first half of the number at 0.
+fn isInstance(pattern: ?*c.FcPattern) bool {
+    return integer(pattern, c.FC_INDEX, 0) >> 16 != 0;
 }
 
 /// In English where it has several, as the font's maker wrote it otherwise.
@@ -132,7 +166,12 @@ fn familyOf(pattern: ?*c.FcPattern) ?[]const u8 {
     return string(pattern, c.FC_FAMILY, 0);
 }
 
-/// In percent; a variable font has a range of them.
+/// 100 thin, 400 regular, 700 bold.
+fn weightOf(pattern: ?*c.FcPattern) u16 {
+    return @intCast(std.math.clamp(c.FcWeightToOpenType(integer(pattern, c.FC_WEIGHT, c.FC_WEIGHT_REGULAR)), 1, 1000));
+}
+
+/// In percent.
 fn widthOf(pattern: ?*c.FcPattern) c_int {
     return integer(pattern, c.FC_WIDTH, c.FC_WIDTH_NORMAL);
 }
@@ -168,7 +207,7 @@ fn describe(pattern: ?*c.FcPattern) ?Font {
         .path = string(pattern, c.FC_FILE, 0) orelse return null,
         // The high half names an instance of a variable font.
         .index = @intCast(integer(pattern, c.FC_INDEX, 0) & 0xffff),
-        .weight = @intCast(std.math.clamp(c.FcWeightToOpenType(integer(pattern, c.FC_WEIGHT, c.FC_WEIGHT_REGULAR)), 1, 1000)),
+        .weight = weightOf(pattern),
     };
 }
 
