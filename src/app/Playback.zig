@@ -3,6 +3,7 @@ const core = @import("zeno-core");
 const player_layer = @import("zeno-player");
 const system = @import("zeno-system");
 const Activity = @import("Activity.zig");
+const Alone = @import("Alone.zig");
 const Memory = @import("Memory.zig");
 const Notices = @import("Notices.zig");
 const Tracks = @import("Tracks.zig");
@@ -28,6 +29,7 @@ file: ?[:0]u8 = null,
 adjustments: core.Adjustments = .default,
 remembered_at: f64 = 0,
 was_paused: bool = false,
+alone: Alone = .{},
 
 pub fn deinit(p: *Playback) void {
     p.previews.deinit();
@@ -39,6 +41,8 @@ pub fn open(p: *Playback, path: [:0]const u8, subtitles: []const [:0]const u8) v
     if (p.file) |old| p.gpa.free(old);
     p.file = p.gpa.dupeSentinel(u8, path, 0) catch null;
     p.setUpright();
+    p.alone = .{ .terms = p.alone.terms };
+    p.notices.screen.show(.current);
 
     const start = p.memory.position(path);
     p.load(path, subtitles, start);
@@ -104,6 +108,64 @@ pub fn rememberSometimes(p: *Playback) void {
     const paused = p.player.paused;
     if ((paused and !p.was_paused) or system.clock.now(p.io) - p.remembered_at > remember_every) p.remember();
     p.was_paused = paused;
+}
+
+/// Leaves out the pictures of a film nobody sees, and has them back as soon as
+/// somebody does. To be called with all news of either.
+pub fn attend(p: *Playback) void {
+    const alone = &p.alone;
+    const player = p.player;
+    const unseen = p.notices.screen.unseenFor();
+    if (player.left_out != null) {
+        const stays = unseen >= alone.terms.patience and !alone.picture_wanted and !player.paused and !player.needs_video;
+        if (!stays) p.askPictureBack();
+    } else if (alone.back != null) {
+        p.awaitPicture();
+    } else if (unseen > 0 and player.canLeaveOutVideo()) {
+        p.leaveAlone(unseen);
+    } else alone.began = null;
+}
+
+fn leaveAlone(p: *Playback, unseen: f64) void {
+    const now: Alone.Moment = .{ .time = system.clock.now(p.io), .cpu = system.clock.cpu(p.io) };
+    const began = p.alone.began orelse now;
+    p.alone.began = began;
+    const terms = p.alone.terms;
+    if (@min(unseen, now.time - began.time) < terms.patience) return;
+    if (now.load(began) > terms.most_load) {
+        // It may have been other work, such as the playlist's pictures.
+        p.alone.began = now;
+        return;
+    }
+
+    const screen = p.notices.screen;
+    screen.show(.last);
+    p.player.leaveOutVideo();
+    if (p.player.left_out == null) screen.show(.current);
+}
+
+fn askPictureBack(p: *Playback) void {
+    p.notices.screen.show(.next);
+    p.player.bringBackVideo();
+    p.alone.back = .{ .since = system.clock.now(p.io) };
+}
+
+fn awaitPicture(p: *Playback) void {
+    const player = p.player;
+    const back = &p.alone.back.?;
+    const late = system.clock.now(p.io) - back.since > p.alone.terms.longest_return;
+    if (late) player.needs_video = true;
+    // mpv is slow to answer while it has much to make.
+    if (player.catching_up and !late and !player.paused) return;
+    if (player.client.hasPicture()) {
+        p.alone.back = null;
+        if (p.alone.picture_wanted) p.savePicture();
+        p.alone.picture_wanted = false;
+        return;
+    }
+    if (back.looked or !(late or player.paused)) return;
+    back.looked = true;
+    player.lookAgain();
 }
 
 pub fn seekBy(p: *Playback, seconds: i32) void {
@@ -219,6 +281,10 @@ pub fn savePicture(p: *Playback) void {
     const folder = (p.memory.folders orelse return).pictures;
     const path = p.file orelse return;
     if (!p.player.open) return;
+    if (p.player.left_out != null) {
+        p.alone.picture_wanted = true;
+        return p.attend();
+    }
     var arena: std.heap.ArenaAllocator = .init(p.gpa);
     defer arena.deinit();
     const a = arena.allocator();

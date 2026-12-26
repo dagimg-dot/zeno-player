@@ -21,4 +21,5 @@ test {
     _ = @import("timer.zig");
     _ = @import("touchpad.zig");
     _ = @import("tracks.zig");
+    _ = @import("unseen.zig");
 }
