@@ -50,10 +50,14 @@ pub fn initAt(f: *Fixture, width: f32, height: f32, folders: ?system.Folders) !v
     errdefer f.state.deinit();
     // Events are read by `wait`, not by a main loop.
     f.player.listener = f.state.listener();
-    const theme = f.state.look.firstTheme();
-    try f.t.init(std.testing.allocator, .init(&f.state, views.window), .{ .width = width, .height = height, .scale = 1.5, .theme = theme });
+    try f.t.init(std.testing.allocator, .init(&f.state, views.window), .{ .width = width, .height = height, .scale = 1.5, .theme = f.state.look.firstTheme() });
     errdefer f.t.deinit();
-    try f.settings.init(std.testing.allocator, .init(&f.state, views.settings_window), .{ .width = app.SettingsWindow.width, .height = app.SettingsWindow.height, .scale = 1.5, .theme = theme });
+    try f.openSettings();
+}
+
+/// Once at the start, and again after `settings.deinit`.
+pub fn openSettings(f: *Fixture) !void {
+    try f.settings.init(std.testing.allocator, .init(&f.state, views.settings_window), .{ .width = app.SettingsWindow.width, .height = app.SettingsWindow.height, .scale = 1.5, .theme = f.state.look.firstTheme() });
 }
 
 pub fn deinit(f: *Fixture) void {
