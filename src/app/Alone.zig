@@ -24,6 +24,8 @@ pub const Terms = struct {
 terms: Terms = .{},
 /// Since when it has played on with nobody looking.
 began: ?Moment = null,
+/// When that was last looked at.
+looked_at: f64 = 0,
 /// This file's picture was missed once.
 missed: bool = false,
 /// The picture was asked for again, and isn't there yet.
@@ -39,8 +41,13 @@ pub fn patience(a: *const Alone) f64 {
     return if (a.missed) a.terms.patience_then else a.terms.patience;
 }
 
-/// Since when it has played on, until `now`.
+/// Since when it has played on, until `now`. mpv has news many times a second:
+/// if there was none for long, the computer or Zeno was asleep and did no work,
+/// and it counts from now on.
 pub fn since(a: *Alone, now: Moment) Moment {
+    const longest_silence = 2;
+    if (now.time - a.looked_at > longest_silence) a.began = null;
+    a.looked_at = now.time;
     const began = a.began orelse now;
     a.began = began;
     return began;
