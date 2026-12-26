@@ -110,6 +110,7 @@ pub fn findFonts(s: *State) void {
 
 pub fn listen(s: *State) void {
     s.player.listen(s.listener(), screen_layer.onMain(s.player, Player.drain));
+    s.screen.onSeenAgain(.of(&s.playback, Playback.attend));
     s.playback.previews.ready = screen_layer.onMain(s.screen, Screen.redraw);
     s.queue.thumbnails.ready = s.playback.previews.ready;
     s.timer.computer = .{ .obey = system.power.obey, .heard = screen_layer.onMain(&s.timer, Timer.hear) };
@@ -128,6 +129,7 @@ fn onChanged(ctx: *anyopaque) void {
     if (s.player.duration > 0) s.queue.failures = 0;
     s.screen.keepAwake(s.player.open and !s.player.paused);
     s.playback.rememberSometimes();
+    s.playback.attend();
     desktop.tell(s);
     // mpv tells the time for every picture; the window follows only what shows.
     if (s.activity.shows(s.player)) s.screen.redraw();
