@@ -30,8 +30,9 @@ pub fn begin(f: *const ScriptFonts, c: *ui.Context) void {
 /// To be called once the view has made all its texts, before nanoui measures
 /// them. A text whose font isn't known yet stays blank until it is.
 pub fn prepare(f: *const ScriptFonts, c: *ui.Context) void {
+    var own: Own = null;
     for (c.nodes.items) |*node| switch (node.content) {
-        .text => |*text| if (!f.covers(c, text.str)) {
+        .text => |*text| if (!f.coversWith(c, text.str, &own)) {
             text.str = "";
         },
         else => {},
@@ -41,6 +42,17 @@ pub fn prepare(f: *const ScriptFonts, c: *ui.Context) void {
 /// Whether `text` can be drawn now. To be asked for text that is drawn after
 /// the view, such as a tooltip's.
 pub fn covers(f: *const ScriptFonts, c: *ui.Context, text: []const u8) bool {
+    var own: Own = null;
+    return f.coversWith(c, text, &own);
+}
+
+/// The number nanoui knows the window's own font by, null for none. Looked up
+/// when a letter first needs it, which goes through every font by name, and
+/// never kept for the next call: another window has other numbers, and another
+/// font may have been chosen.
+const Own = ??u32;
+
+fn coversWith(f: *const ScriptFonts, c: *ui.Context, text: []const u8, own: *Own) bool {
     if (!system.fonts.available) return true;
     var all = true;
     var i: usize = 0;
@@ -51,17 +63,18 @@ pub fn covers(f: *const ScriptFonts, c: *ui.Context, text: []const u8) bool {
         }
         const n = @min(std.unicode.utf8ByteSequenceLength(text[i]) catch 1, text.len - i);
         const char = std.unicode.utf8Decode(text[i..][0..n]) catch std.unicode.replacement_character;
-        if (!f.coversChar(c, char)) all = false;
+        if (!f.coversChar(c, char, own)) all = false;
         i += n;
     }
     return all;
 }
 
-fn coversChar(f: *const ScriptFonts, c: *ui.Context, char: u21) bool {
+fn coversChar(f: *const ScriptFonts, c: *ui.Context, char: u21, own: *Own) bool {
     // Every window has its own.
     const db = &c.text.db;
     if (db.found.contains(.{ .cp = char, .weight = 400 })) return true;
-    if (db.family(c.theme.font.?, 400, false)) |face| if (db.load(face)) |own| if (own.glyphIndex(char) != 0) return true;
+    if (own.* == null) own.* = db.family(c.theme.font.?, 400, false);
+    if (own.*.?) |number| if (db.load(number)) |font| if (font.glyphIndex(char) != 0) return true;
     if (!f.installed.known.load(.acquire)) {
         f.installed.start();
         return false;
