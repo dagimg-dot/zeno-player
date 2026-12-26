@@ -1,4 +1,5 @@
 const std = @import("std");
+const builtin = @import("builtin");
 const c = @import("c.zig");
 const core = @import("zeno-core");
 const Event = @import("event.zig").Event;
@@ -24,6 +25,7 @@ pub const Playback = struct {
 };
 
 pub fn initPlayback(o: Playback) InitError!Client {
+    keepSignals();
     const client: Client = try .init(&(setup.playback ++ [_]option.Option{
         .{ "hwdec", o.hwdec },
         .{ "ao", if (o.silent) "null" else "" },
@@ -32,6 +34,14 @@ pub fn initPlayback(o: Playback) InitError!Client {
     for (std.enums.values(Property)) |p| _ = c.mpv_observe_property(client.handle, @backingInt(p), p.name(), p.format());
     return client;
 }
+
+/// Looking for a way to play sound mpv may start SDL, which takes the signals
+/// that end a program for itself, and Zeno would go on.
+fn keepSignals() void {
+    if (builtin.os.tag != .windows) _ = setenv("SDL_NO_SIGNAL_HANDLERS", "1", 0);
+}
+
+extern "c" fn setenv(name: [*:0]const u8, value: [*:0]const u8, overwrite: c_int) c_int;
 
 /// Whether a video of another shape than what it is drawn into has bars
 /// beside it, or is cut to fill it.
@@ -449,6 +459,25 @@ fn commandFor(client: Client, reply: Reply, args: []const [:0]const u8) void {
     var list: [most_words:null]?[*:0]const u8 = @splat(null);
     for (args, list[0..args.len]) |arg, *slot| slot.* = arg.ptr;
     _ = c.mpv_command_async(client.handle, @bitCast(reply), &list);
+}
+
+test "Zeno can be told to end while SDL plays its sound" {
+    if (builtin.os.tag != .linux) return error.SkipZigTest;
+    _ = setenv("SDL_AUDIODRIVER", "dummy", 1);
+    const client: Client = try .initPlayback(.{});
+    defer client.deinit();
+    client.set(.{ "ao", "sdl" });
+    client.open(1, "src/tests/fixtures/song.mp3", .{});
+    var buf: [8]u8 = undefined;
+    const plays = for (0..500) |_| {
+        if (std.mem.eql(u8, client.text("current-ao", &buf), "sdl")) break true;
+        try std.testing.io.sleep(.fromMilliseconds(10), .awake);
+    } else false;
+    // An mpv made without it.
+    if (!plays) return error.SkipZigTest;
+    var now: std.posix.Sigaction = undefined;
+    std.posix.sigaction(.TERM, null, &now);
+    try std.testing.expectEqual(std.posix.SIG.DFL, now.handler.handler);
 }
 
 test "a client starts, takes commands and tells of them" {
