@@ -1,7 +1,9 @@
 const std = @import("std");
+const core = @import("zeno-core");
 const mpv = @import("zeno-mpv");
 const nanoui = @import("nanoui");
 const Blurred = @import("../Blurred.zig");
+const Picture = @import("../picture.zig").Picture;
 const Stats = @import("../Stats.zig");
 const Trouble = @import("../Trouble.zig").Trouble;
 
@@ -39,6 +41,19 @@ pub fn videoAt(b: *Backend, wanted: nanoui.ui.Rect, moving: bool) nanoui.ui.Rect
 
 pub fn showVideo(b: *Backend, at: nanoui.ui.Rect, blurred: ?Blurred) void {
     _ = .{ b, at, blurred };
+}
+
+pub fn unseenFor(b: *const Backend) f64 {
+    _ = b;
+    return 0;
+}
+
+pub fn onSeenAgain(b: *Backend, callback: core.Callback) void {
+    _ = .{ b, callback };
+}
+
+pub fn show(b: *Backend, picture: Picture) void {
+    _ = .{ b, picture };
 }
 
 pub fn hidePointer(b: *Backend, hidden: bool) void {

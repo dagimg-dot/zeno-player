@@ -4,6 +4,7 @@ const mpv = @import("zeno-mpv");
 const system = @import("zeno-system");
 const Blur = @import("Blur.zig");
 const Gpu = @import("Gpu.zig");
+const Picture = @import("../picture.zig").Picture;
 const RenderNodes = @import("RenderNodes.zig");
 const Stats = @import("../Stats.zig");
 
@@ -61,6 +62,7 @@ hurried: bool = false,
 held_until: f64 = 0,
 /// While nobody sees the window, only what `redraw` asks for is drawn.
 seen: bool = true,
+picture: Picture = .current,
 updated: bool = false,
 redraw: bool = false,
 quit: bool = false,
@@ -119,6 +121,21 @@ pub fn setSeen(r: *Renderer, seen: bool) void {
     if (r.seen == seen) return;
     r.seen = seen;
     if (seen) r.askRedraw();
+}
+
+/// Once it returns, nothing else gets to the screen.
+pub fn show(r: *Renderer, picture: Picture) void {
+    r.monitor.lock();
+    defer r.monitor.unlock();
+    if (picture == .current and r.picture != .current) r.askRedraw();
+    r.picture = picture;
+}
+
+/// Whether what is on screen stays, for want of a picture.
+pub fn keeps(r: *Renderer) bool {
+    r.monitor.lock();
+    defer r.monitor.unlock();
+    return r.picture != .current;
 }
 
 /// Draws the picture there is now, seen or not.
@@ -219,7 +236,8 @@ fn run(r: *Renderer) void {
         // mpv has the next one drawn only once the last one's time has come.
         if (due or turn.ripe) r.handOver();
         if (!due and !turn.redraw) continue;
-        if (!turn.seen and !turn.redraw) {
+        const wanted = if (turn.keeps) r.gotNext(due and drawing.hasNew()) else turn.seen or turn.redraw;
+        if (!wanted) {
             drawing.skip();
             continue;
         }
@@ -259,6 +277,7 @@ const Turn = struct {
     updated: bool,
     redraw: bool,
     seen: bool,
+    keeps: bool,
     /// The time of the picture held has come.
     ripe: bool,
 };
@@ -275,8 +294,9 @@ fn nextTurn(r: *Renderer) ?Turn {
         const turn: Turn = .{
             .updated = r.updated,
             // Drawn again before its time, the picture held would be seen early.
-            .redraw = r.redraw and (!held or r.hurried),
+            .redraw = r.redraw and r.picture == .current and (!held or r.hurried),
             .seen = r.seen,
+            .keeps = r.picture != .current,
             .ripe = held and left <= 0,
         };
         if (turn.updated or turn.ripe or turn.redraw and r.hasRoom()) {
@@ -288,11 +308,24 @@ fn nextTurn(r: *Renderer) ?Turn {
     return null;
 }
 
+/// True when a `new` picture is the one waited for.
+fn gotNext(r: *Renderer, new: bool) bool {
+    r.monitor.lock();
+    defer r.monitor.unlock();
+    if (new and r.picture == .next) r.picture = .current;
+    return r.picture == .current;
+}
+
 /// `seen_at` is when it is to be seen.
 fn finish(r: *Renderer, slot: *Slot, seen_at: f64) void {
     {
         r.monitor.lock();
         defer r.monitor.unlock();
+        // It may have been drawn after mpv lost its picture, and be black.
+        if (r.picture != .current) {
+            slot.state = .free;
+            return;
+        }
         r.drawn += 1;
         slot.order = r.drawn;
         slot.state = .held;
@@ -434,4 +467,31 @@ test "while the window moves with the pictures, none waits for its time" {
     Test.drawn(&r, 2, 10);
     try expect(r.takeNewest() == &r.slots[2]);
     try expect(r.slots[1].state == .free);
+}
+
+test "a picture kept on screen gives way to nothing but mpv's next" {
+    const expect = std.testing.expect;
+    var r = Test.renderer();
+    r.show(.last);
+    // Begun before mpv lost its picture, and black.
+    Test.drawn(&r, 0, 0);
+    try expect(r.takeReady() == null and r.slots[0].state == .free);
+    r.ask(.{ .width = 1280, .height = 720, .points = .{ 1280, 720 } });
+    r.onUpdate();
+    const turn = r.nextTurn().?;
+    try expect(turn.keeps and !turn.redraw);
+    try expect(!r.gotNext(true));
+
+    r.show(.next);
+    try expect(!r.gotNext(false) and r.keeps());
+    try expect(r.gotNext(true) and !r.keeps());
+    try expect(r.nextTurn().?.redraw);
+}
+
+test "a picture kept on screen gives way to the next file at once" {
+    var r = Test.renderer();
+    r.show(.last);
+    r.redraw = false;
+    r.show(.current);
+    try std.testing.expect(r.nextTurn().?.redraw);
 }
