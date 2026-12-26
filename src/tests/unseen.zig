@@ -355,3 +355,61 @@ test "a picture that was missed for a moment is left out again only much later" 
     try expect(!soundOnly(&f));
     try f.wait(soundOnly);
 }
+
+/// A clock that can be put forward, as if it had gone on while the computer
+/// slept.
+const Clock = struct {
+    var ahead: std.atomic.Value(i64) = .init(0);
+    var vtable: std.Io.VTable = undefined;
+
+    fn wind(f: *Fixture) void {
+        ahead.store(0, .monotonic);
+        vtable = std.testing.io.vtable.*;
+        vtable.now = now;
+        f.state.playback.io = .{ .userdata = std.testing.io.userdata, .vtable = &vtable };
+    }
+
+    fn now(ctx: ?*anyopaque, clock: std.Io.Clock) std.Io.Timestamp {
+        const real = std.testing.io.vtable.now(ctx, clock);
+        return if (clock == .cpu_process) real else real.addDuration(.fromSeconds(ahead.load(.monotonic)));
+    }
+};
+
+test "a night's sleep isn't taken for a night of little work" {
+    var f: Fixture = undefined;
+    try start(&f, film);
+    defer f.deinit();
+    Clock.wind(&f);
+    f.state.playback.alone.terms = .{ .patience = 3 };
+    hide(&f);
+    try goesOn(&f);
+    Clock.ahead.store(8 * 60 * 60, .monotonic);
+    try goesOn(&f);
+    try goesOn(&f);
+    try expect(!soundOnly(&f));
+    try expect(f.player.client.hasPicture());
+}
+
+test "a film left alone before a night's sleep comes back after it as after any other time" {
+    var f: Fixture = undefined;
+    try start(&f, film);
+    defer f.deinit();
+    Clock.wind(&f);
+    hide(&f);
+    try f.wait(soundOnly);
+    Clock.ahead.store(8 * 60 * 60, .monotonic);
+    try goesOn(&f);
+    try expect(soundOnly(&f));
+    look(&f);
+    try f.wait(pictured);
+    try expect(!f.player.needs_video and !f.state.playback.alone.missed);
+    try goesOn(&f);
+
+    // Asleep in the moment of coming back: the picture is there all the same.
+    hide(&f);
+    try f.wait(soundOnly);
+    look(&f);
+    Clock.ahead.store(16 * 60 * 60, .monotonic);
+    try f.wait(pictured);
+    try goesOn(&f);
+}
