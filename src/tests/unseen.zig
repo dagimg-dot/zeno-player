@@ -27,7 +27,7 @@ fn start(f: *Fixture, path: []const u8) !void {
 
 /// Tests draw all the time, which is more work than the film.
 fn hurry(f: *Fixture) void {
-    f.state.playback.alone.terms = .{ .patience = 0.1, .most_load = std.math.inf(f64), .longest_return = 60 };
+    f.state.playback.alone.terms = .{ .patience = 0.1, .most_load = std.math.inf(f64), .noticed = 60, .longest_return = 60 };
 }
 
 fn hide(f: *Fixture) void {
@@ -337,4 +337,21 @@ test "locked, with the settings open and with subtitles, a film comes back as it
     try expect(f.state.overlay.locked);
     try f.expectOption("contrast", "10.000000");
     try f.expectOption("sub-text", "Sample subtitle");
+}
+
+test "a picture that was missed for a moment is left out again only much later" {
+    var f: Fixture = undefined;
+    try start(&f, film);
+    defer f.deinit();
+    f.state.playback.alone.terms.noticed = 0;
+    f.state.playback.alone.terms.patience_then = 2;
+    hide(&f);
+    try f.wait(soundOnly);
+    look(&f);
+    try f.wait(pictured);
+    hide(&f);
+    try goesOn(&f);
+    try goesOn(&f);
+    try expect(!soundOnly(&f));
+    try f.wait(soundOnly);
 }

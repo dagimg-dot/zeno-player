@@ -128,20 +128,16 @@ pub fn attend(p: *Playback) void {
 
 fn leaveAlone(p: *Playback, unseen: f64) void {
     const now: Alone.Moment = .{ .time = system.clock.now(p.io), .cpu = system.clock.cpu(p.io) };
-    const began = p.alone.began orelse now;
-    p.alone.began = began;
-    const terms = p.alone.terms;
-    if (@min(unseen, now.time - began.time) < terms.patience) return;
-    if (now.load(began) > terms.most_load) {
-        // It may have been other work, such as the playlist's pictures.
-        p.alone.began = now;
-        return;
-    }
+    const began = p.alone.since(now);
+    if (@min(unseen, now.time - began.time) < p.alone.patience()) return;
+    // Either may be otherwise later: the work can have been for the playlist's
+    // pictures, and a track can be chosen.
+    p.alone.began = now;
+    if (now.load(began) > p.alone.terms.most_load) return;
+    const track = p.player.client.spareVideo() orelse return;
 
-    const screen = p.notices.screen;
-    screen.show(.last);
-    p.player.leaveOutVideo();
-    if (p.player.left_out == null) screen.show(.current);
+    p.notices.screen.show(.last);
+    p.player.leaveOutVideo(track);
 }
 
 fn askPictureBack(p: *Playback) void {
@@ -153,12 +149,14 @@ fn askPictureBack(p: *Playback) void {
 fn awaitPicture(p: *Playback) void {
     const player = p.player;
     const back = &p.alone.back.?;
-    const late = system.clock.now(p.io) - back.since > p.alone.terms.longest_return;
+    const took = system.clock.now(p.io) - back.since;
+    const late = took > p.alone.terms.longest_return;
     if (late) player.needs_video = true;
     // mpv is slow to answer while it has much to make.
     if (player.catching_up and !late and !player.paused) return;
     if (player.client.hasPicture()) {
         p.alone.back = null;
+        if (took > p.alone.terms.noticed) p.alone.missed = true;
         if (p.alone.picture_wanted) p.savePicture();
         p.alone.picture_wanted = false;
         return;

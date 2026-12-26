@@ -281,10 +281,11 @@ pub fn canLeaveOutVideo(p: *const Player) bool {
     return p.open and !p.loading and !p.paused and !p.ended and !p.needs_video and p.duration > 0;
 }
 
-/// Decoding pictures is nearly all the work of playing a film.
-pub fn leaveOutVideo(p: *Player) void {
-    p.left_out = p.client.spareVideo();
-    if (p.left_out != null) p.client.dropVideo() else p.needs_video = true;
+/// Decoding pictures is nearly all the work of playing a film. `track` is what
+/// `mpv.Client.spareVideo` gave.
+pub fn leaveOutVideo(p: *Player, track: i64) void {
+    p.left_out = track;
+    p.client.dropVideo();
 }
 
 pub fn bringBackVideo(p: *Player) void {
