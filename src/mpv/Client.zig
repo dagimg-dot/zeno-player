@@ -38,7 +38,9 @@ pub fn initPlayback(o: Playback) InitError!Client {
 pub const Fit = enum { whole, filling };
 
 pub fn initPreviews(fit: Fit) InitError!Client {
-    return .init(&(setup.previews ++ [_]option.Option{.{ "panscan", if (fit == .filling) "1" else "0" }}));
+    const client: Client = try .init(&(setup.previews ++ [_]option.Option{.{ "panscan", if (fit == .filling) "1" else "0" }}));
+    _ = c.mpv_set_option_string(client.handle, setup.previews_ahead[0], setup.previews_ahead[1]);
+    return client;
 }
 
 fn init(options: []const option.Option) InitError!Client {
