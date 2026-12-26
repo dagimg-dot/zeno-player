@@ -12,14 +12,38 @@ const Queue = @This();
 /// So many files in a row that can't be played, and no more are tried: a
 /// drive that is gone takes all its files with it.
 const most_failures = 3;
+/// Milliseconds. Most of what is opened is found before it.
+const patience = 600;
+
+/// What was opened, and is still looked through.
+const Opening = struct {
+    search: *system.Search.Running,
+    how: How,
+    /// `files_opened` when it was.
+    file: u32,
+    /// Something of it is in the playlist.
+    found: bool = false,
+    played: bool = false,
+};
 
 gpa: std.mem.Allocator,
+/// For threads that outlive the app: a drive that is gone never lets them go.
+lasting: std.mem.Allocator = std.heap.smp_allocator,
 io: std.Io,
 notices: *Notices,
 memory: *Memory,
 tracks: *Tracks,
 playback: *Playback,
 opened: core.Callback,
+/// Run when the last file was over before it was known to be the last.
+over: core.Callback,
+/// Run on any thread when there is something to `take`. Null until the app
+/// listens: then, as in most tests, all is found on opening.
+found: ?core.Callback = null,
+/// The earliest first.
+openings: std.ArrayList(Opening) = .empty,
+/// For more to be found: nothing follows the file that is over.
+waiting: enum { no, after_end, after_failure } = .no,
 playlist: core.Playlist,
 thumbnails: Thumbnails,
 /// To be taken out before the next frame.
@@ -28,6 +52,8 @@ failures: u8 = 0,
 files_opened: u32 = 0,
 
 pub fn deinit(q: *Queue) void {
+    for (q.openings.items) |opening| opening.search.drop();
+    q.openings.deinit(q.gpa);
     q.thumbnails.deinit();
     q.playlist.deinit();
 }
@@ -40,54 +66,113 @@ pub const How = enum {
 /// Opens files, folders and playlists. A single file opened brings the rest
 /// of its folder, and starts there. Subtitles among them go to the video
 /// opened with them, or, dropped alone, to the one playing.
+///
+/// A drive that takes longer than a moment holds nothing up: the first file
+/// plays as soon as it is found, and the rest follows it into the playlist.
 pub fn open(q: *Queue, paths: []const []const u8, how: How) void {
-    var arena: std.heap.ArenaAllocator = .init(q.gpa);
-    defer arena.deinit();
-    q.openIn(arena.allocator(), paths, how) catch q.notices.warn("Not enough memory to open that", "");
+    q.look(paths, how) catch return q.notices.warn("Not enough memory to open that", "");
+    q.take();
 }
 
-fn openIn(q: *Queue, a: std.mem.Allocator, paths: []const []const u8, how: How) error{OutOfMemory}!void {
-    const found = try system.media_files.find(q.io, a, paths);
-    if (found.media.len == 0) {
-        if (found.subtitles.len == 0) return q.notices.warn("Nothing to play in that", "");
-        return q.tracks.addSubtitles(found.subtitles);
+fn look(q: *Queue, paths: []const []const u8, how: How) error{OutOfMemory}!void {
+    try q.openings.ensureUnusedCapacity(q.gpa, 1);
+    // Added files are chosen one by one: their folder stays out of it.
+    const search = try system.Search.start(q.lasting, q.io, paths, how == .replace, q.found);
+    q.openings.appendAssumeCapacity(.{ .search = search, .how = how, .file = q.files_opened });
+    search.waitFor(system.errand.moment);
+    if (!search.hasEnded()) q.notices.screen.after(patience, .of(q, tellOfOpening));
+}
+
+/// Whether nothing was found yet of something that was opened.
+pub fn isOpening(q: *const Queue) bool {
+    return q.unfound() != null;
+}
+
+fn unfound(q: *const Queue) ?Opening {
+    return for (q.openings.items) |opening| {
+        if (!opening.found) break opening;
+    } else null;
+}
+
+/// Once it has taken more than a moment.
+pub fn tellOfOpening(q: *Queue) void {
+    const opening = q.unfound() orelse return;
+    const paths = opening.search.task.paths;
+    if (paths.len > 0) q.notices.say("Opening {s}…", .{core.media.title(paths[0])});
+}
+
+/// On the main thread: what was found since the last time.
+pub fn take(q: *Queue) void {
+    var i: usize = 0;
+    while (i < q.openings.items.len) {
+        const how = q.openings.items[i].how;
+        // What is added comes after all that was opened before it.
+        if (how == .add and i > 0) {
+            i += 1;
+            continue;
+        }
+        const search = q.openings.items[i].search;
+        const found = system.Search.take(search);
+        const any = found.files.len > 0 or (found.end != null and found.end.?.only != null);
+        // Not before: subtitles dropped in the meantime are no reason to stop.
+        if (how == .replace and any) while (i > 0) : (i -= 1) q.openings.orderedRemove(0).search.drop();
+
+        q.receive(&q.openings.items[i], found) catch q.notices.warn("Not enough memory to open that", "");
+        if (found.end == null) {
+            i += 1;
+            continue;
+        }
+        _ = q.openings.orderedRemove(i);
+        search.drop();
     }
 
-    if (how == .replace) q.playlist.clear();
-    q.failures = 0;
-    // Added files are chosen one by one: their folder stays out of it.
-    const folder = if (how == .replace) q.folderOf(a, paths, found.media) else null;
-    const first = q.playlist.paths.items.len + if (folder) |f| f.index else 0;
-    try q.playlist.append(if (folder) |f| f.files else found.media);
-    if (how == .add and q.playback.player.open) return q.notices.screen.redraw();
+    if (q.openings.items.len > 0) return;
+    const was_last = q.isWaiting();
+    q.waiting = .no;
+    if (was_last) q.over.run();
+}
 
-    if (found.media.len > 1) {
-        q.play(first);
-        // Those beside a video it finds by itself.
-        for (found.subtitles) |path| if (!isBesideOne(path, found.media))
-            return q.notices.warn("Some subtitles weren't added", "To add one from another folder, open it with its video alone, or drop it while that plays.");
+fn receive(q: *Queue, opening: *Opening, found: system.Search.Found) error{OutOfMemory}!void {
+    const had_some = opening.found;
+    if (found.files.len > 0) try q.put(opening, found.files, 0, &.{});
+    const end = found.end orelse return;
+    if (end.out_of_memory) return error.OutOfMemory;
+    if (end.only) |folder| return q.put(opening, folder.files, folder.index, end.subtitles);
+    if (!opening.found) {
+        if (end.subtitles.len == 0) return q.notices.warn("Nothing to play in that", "");
+        if (opening.file != q.files_opened) return q.notices.warn("The subtitles weren't added", "Another file began to play in the meantime.");
+        return q.tracks.addSubtitles(end.subtitles);
+    }
+    if (!opening.played) return;
+    // Those beside a video it finds by itself.
+    if (end.astray) q.notices.warn("Some subtitles weren't added", "To add one from another folder, open it with its video alone, or drop it while that plays.");
+    // When it began to play, only a part of it was there to be saved.
+    if (had_some) q.memory.saveSession(&q.playlist);
+}
+
+/// The first of what was opened plays, unless it is added to something playing.
+fn put(q: *Queue, opening: *Opening, files: []const []const u8, first: usize, subtitles: []const []const u8) error{OutOfMemory}!void {
+    const begins = !opening.found;
+    if (begins and opening.how == .replace) {
+        q.playlist.clear();
+        q.removing = null;
+    }
+    const at = q.playlist.paths.items.len;
+    try q.playlist.append(files);
+    opening.found = true;
+    q.notices.screen.redraw();
+
+    if (begins) q.failures = 0;
+    if (!begins or (opening.how == .add and q.playback.player.open)) {
+        if (q.isWaiting()) q.next();
         return;
     }
-    const subtitles = try a.alloc([:0]const u8, found.subtitles.len);
-    for (found.subtitles, subtitles) |path, *copy| copy.* = try a.dupeSentinel(u8, path, 0);
-    q.playWith(first, subtitles);
-}
-
-fn isBesideOne(path: []const u8, media: []const []const u8) bool {
-    const folder = std.fs.path.dirname(path) orelse "";
-    for (media) |one| if (std.mem.eql(u8, folder, std.fs.path.dirname(one) orelse "")) return true;
-    return false;
-}
-
-/// The folder of the one file opened; null when there are more, or when it
-/// came out of a folder or a playlist rather than being named itself.
-fn folderOf(q: *Queue, a: std.mem.Allocator, paths: []const []const u8, media: []const []const u8) ?system.media_files.Folder {
-    if (media.len != 1) return null;
-    for (paths) |path| {
-        // Without its folder the file still plays.
-        if (std.mem.eql(u8, path, media[0])) return system.media_files.folderOf(q.io, a, path) catch null;
-    }
-    return null;
+    var arena: std.heap.ArenaAllocator = .init(q.gpa);
+    defer arena.deinit();
+    const own = try arena.allocator().alloc([:0]const u8, subtitles.len);
+    for (subtitles, own) |path, *copy| copy.* = try arena.allocator().dupeSentinel(u8, path, 0);
+    opening.played = true;
+    q.playWith(at + first, own);
 }
 
 pub fn openLinks(q: *Queue, links: []const []const u8, how: How) void {
@@ -107,6 +192,7 @@ pub fn play(q: *Queue, i: usize) void {
 }
 
 fn playWith(q: *Queue, i: usize, subtitles: []const [:0]const u8) void {
+    q.waiting = .no;
     q.playlist.current = i;
     q.files_opened +%= 1;
     q.playback.open(q.playlist.paths.items[i], subtitles);
@@ -116,6 +202,28 @@ fn playWith(q: *Queue, i: usize, subtitles: []const [:0]const u8) void {
 
 pub fn next(q: *Queue) void {
     if (q.playlist.next()) |i| q.play(i);
+}
+
+/// After a file that is over, or can't be played: with the next, or with what
+/// is found next.
+pub fn goOn(q: *Queue) void {
+    if (q.playlist.next()) |i| return q.play(i);
+    if (q.openings.items.len > 0) q.waiting = if (q.playback.player.open) .after_end else .after_failure;
+}
+
+/// Whoever went back in the file, or stopped it, waits no more.
+fn isWaiting(q: *const Queue) bool {
+    const player = q.playback.player;
+    return switch (q.waiting) {
+        .no => false,
+        .after_end => player.open and player.ended,
+        .after_failure => !player.open,
+    };
+}
+
+/// Whether nothing follows the current file, nor may yet be found.
+pub fn isAtLast(q: *const Queue) bool {
+    return q.playlist.next() == null and q.openings.items.len == 0;
 }
 
 pub fn previous(q: *Queue) void {
@@ -150,7 +258,7 @@ pub fn failed(q: *Queue, why: []const u8) void {
     var buf: [256]u8 = undefined;
     q.notices.warn(std.fmt.bufPrint(&buf, "Couldn't play {s}", .{core.media.title(path)}) catch "Couldn't play the file", why);
     q.failures +|= 1;
-    if (q.failures < most_failures) q.next();
+    if (q.failures < most_failures) q.goOn();
 }
 
 /// Takes a file out once the frame that draws its name is done with it. One

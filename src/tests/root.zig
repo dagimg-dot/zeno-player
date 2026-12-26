@@ -1,5 +1,6 @@
 test {
     _ = @import("about.zig");
+    _ = @import("far_drive.zig");
     _ = @import("fonts.zig");
     _ = @import("icons.zig");
     _ = @import("keyboard.zig");

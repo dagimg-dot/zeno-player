@@ -131,12 +131,13 @@ pub fn expectOption(f: *Fixture, option: [:0]const u8, want: []const u8) !void {
     try std.testing.expectEqualStrings(want, f.player.client.text(option, &buf));
 }
 
-/// Reads mpv's news and draws until `done`.
+/// Reads mpv's news, and what drives have answered, and draws until `done`.
 pub fn wait(f: *Fixture, comptime done: fn (f: *Fixture) bool) !void {
     // A busy machine is slow, not wrong.
     const until = now() + 15;
     while (now() < until) {
         f.player.drain();
+        f.state.queue.take();
         try f.takePicture();
         if (done(f)) return f.t.settle(0.5);
         f.t.frame();
