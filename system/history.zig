@@ -1,4 +1,5 @@
-//! Positions are read anew for every change, so two windows open at once keep each other's.
+//! Positions are read anew for every change, and nobody else changes them until
+//! it is saved, so two windows open at once keep each other's.
 const std = @import("std");
 const core = @import("zeno-core");
 const replace = @import("replace.zig");
@@ -6,6 +7,8 @@ const replace = @import("replace.zig");
 const Positions = core.Positions;
 const Session = core.session.Session;
 const positions_file = "positions";
+/// Apart from the positions, which are replaced by another file each time.
+const positions_lock = "positions.lock";
 const session_file = "last.m3u8";
 
 pub fn position(io: std.Io, gpa: std.mem.Allocator, dir: []const u8, path: []const u8) ?f64 {
@@ -20,6 +23,9 @@ pub fn setPosition(io: std.Io, gpa: std.mem.Allocator, dir: []const u8, path: []
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
+    try std.Io.Dir.cwd().createDirPath(io, dir);
+    const lock = hold(io, a, dir);
+    defer if (lock) |file| file.close(io);
     // Unread, all the others would be written over.
     var positions: Positions = try .parse(a, try read(io, a, dir, positions_file));
     if (seconds == null and positions.find(path) == null) return;
@@ -27,6 +33,13 @@ pub fn setPosition(io: std.Io, gpa: std.mem.Allocator, dir: []const u8, path: []
     var out: std.Io.Writer.Allocating = .init(a);
     try positions.write(&out.writer);
     try write(io, a, dir, positions_file, out.written());
+}
+
+/// Waits until no other window is at it. Null where files can't be locked, as
+/// on some network drives.
+fn hold(io: std.Io, a: std.mem.Allocator, dir: []const u8) ?std.Io.File {
+    const path = std.fs.path.join(a, &.{ dir, positions_lock }) catch return null;
+    return std.Io.Dir.cwd().createFile(io, path, .{ .lock = .exclusive }) catch null;
 }
 
 pub fn session(io: std.Io, a: std.mem.Allocator, dir: []const u8) Session {
@@ -69,6 +82,36 @@ test "a position is kept until it is forgotten, beside the others" {
     try setPosition(io, gpa, dir, "/a.mkv", null);
     try testing.expectEqual(null, position(io, gpa, dir, "/a.mkv"));
     try testing.expectEqual(200, position(io, gpa, dir, "/b.mkv").?);
+}
+
+test "two windows that save at once both keep their place" {
+    const io = testing.io;
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var buf: [128]u8 = undefined;
+    const dir = try std.fmt.bufPrint(&buf, ".zig-cache/tmp/{s}/state", .{tmp.sub_path});
+    const files = 26;
+    const window = struct {
+        fn play(at: []const u8, comptime name: []const u8, failures: *std.atomic.Value(u32)) void {
+            var path = ("/" ++ name ++ "_").*;
+            for (0..files) |i| {
+                path[path.len - 1] = 'a' + @as(u8, @intCast(i));
+                setPosition(testing.io, std.heap.smp_allocator, at, &path, 100) catch {
+                    _ = failures.fetchAdd(1, .monotonic);
+                };
+            }
+        }
+    }.play;
+    var failures: std.atomic.Value(u32) = .init(0);
+    var other: std.Thread = try .spawn(.{}, window, .{ dir, "one", &failures });
+    window(dir, "two", &failures);
+    other.join();
+    try testing.expectEqual(0, failures.load(.monotonic));
+    for (0..files) |i| for ([_][]const u8{ "/one", "/two" }) |name| {
+        var path: [8]u8 = undefined;
+        const file = try std.fmt.bufPrint(&path, "{s}{c}", .{ name, 'a' + @as(u8, @intCast(i)) });
+        try testing.expectEqual(100, position(io, testing.allocator, dir, file));
+    };
 }
 
 test "positions that can't be read now are not written over" {
