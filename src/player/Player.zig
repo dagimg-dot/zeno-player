@@ -10,6 +10,9 @@ const Player = @This();
 
 pub const Finish = union(enum) {
     ended,
+    /// The connection to a link was: `fetchAgain` may bring it back.
+    lost,
+    gave_up,
     failed: []const u8,
 };
 
@@ -19,6 +22,12 @@ pub const Listener = struct {
     finished: *const fn (ctx: *anyopaque, how: Finish) void,
     picture_saved: *const fn (ctx: *anyopaque, saved: bool) void,
     subtitles_refused: *const fn (ctx: *anyopaque) void,
+};
+
+pub const Lost = struct {
+    /// Where it is to go on.
+    at: f64,
+    tries: u8 = 0,
 };
 
 pub const Direction = mpv.Client.Direction;
@@ -40,6 +49,8 @@ listener: ?Listener = null,
 time: f64 = 0,
 duration: f64 = 0,
 paused: bool = false,
+/// By the person: mpv also pauses, at the end.
+held: bool = false,
 muted: bool = false,
 /// Percent.
 /// Only Zeno changes it, so mpv isn't asked: its answers come late.
@@ -53,6 +64,10 @@ ended: bool = false,
 open: bool = false,
 /// The file is open but nothing of it has been shown or heard yet.
 loading: bool = false,
+/// It is on the web.
+link: bool = false,
+/// Its connection was lost, and it stands still.
+lost: ?Lost = null,
 /// The video track it goes on without.
 left_out: ?i64 = null,
 /// It was asked for again, and mpv has made none of its pictures yet.
@@ -148,9 +163,18 @@ fn update(p: *Player, event: mpv.Event) void {
         else => {},
     };
     switch (event) {
-        .time => |seconds| p.time = seconds,
+        .time => |seconds| if (p.lost) |lost| {
+            // mpv tells of the moments it looks for, too, and of the end.
+            if (seconds < lost.at + 0.3 or seconds > lost.at + 5) return;
+            p.lost = null;
+            p.time = seconds;
+        } else {
+            p.time = seconds;
+        },
         .duration => |seconds| p.duration = plausible(seconds),
-        .paused => |paused| p.paused = paused,
+        .paused => |paused| if (p.lost == null) {
+            p.paused = paused;
+        },
         .muted => |muted| p.muted = muted,
         .width => |width| {
             p.catching_up = false;
@@ -171,7 +195,12 @@ fn update(p: *Player, event: mpv.Event) void {
             p.chapters = list.read(p.chapters_arena.allocator()) catch &.{};
         },
         // One that still opens can't have ended: the last one had.
-        .ended => |ended| if (ended and p.left_out != null and p.time < p.duration - 1) {
+        .ended => |ended| if (p.lost != null) {
+            // `fetchAgain` looks for itself: it may end again before mpv tells.
+        } else if (ended and !p.ended and p.isLost()) {
+            p.paused = p.held;
+            p.finish(.lost);
+        } else if (ended and p.left_out != null and p.time < p.duration - 1) {
             // Only its sound has.
             p.needs_video = true;
         } else if (!(ended and p.loading)) {
@@ -186,6 +215,54 @@ fn update(p: *Player, event: mpv.Event) void {
         },
         .opening, .loaded, .arrived, .picture_saved, .subtitles_refused => unreachable,
     }
+}
+
+/// Whether it ended long before its end, and goes on once it is fetched again.
+fn isLost(p: *Player) bool {
+    if (!p.link or p.loading) return false;
+    const least = 5;
+    // The news of where it is may come later.
+    for ([_]f64{ p.client.time(), p.time }) |at| {
+        const left = p.duration - at;
+        if (left < least) continue;
+        if (!p.client.hasMore(left / p.duration)) return false;
+        p.lost = .{ .at = at };
+        p.time = at;
+        return true;
+    }
+    return false;
+}
+
+/// Counts as a try only when the last one is over.
+pub fn fetchAgain(p: *Player) void {
+    const lost = if (p.lost) |*lost| lost else return;
+    if (!p.client.atEnd()) return;
+    lost.tries += 1;
+    p.client.fetchAgain(lost.at);
+}
+
+/// Until it is played or moved.
+pub fn giveUp(p: *Player) void {
+    const lost = if (p.lost) |*lost| lost else return;
+    lost.tries = 0;
+    p.held = true;
+    p.paused = true;
+    p.finish(.gave_up);
+}
+
+fn holdLost(p: *Player, paused: bool) void {
+    p.held = paused;
+    p.paused = paused;
+    // What was asked for may have come by now.
+    p.client.setPaused(paused);
+    if (!paused) p.finish(.lost);
+}
+
+fn moveLost(p: *Player, lost: *Lost, seconds: f64) void {
+    lost.* = .{ .at = std.math.clamp(seconds, 0, p.duration) };
+    p.time = lost.at;
+    p.client.fetchAgain(lost.at);
+    if (p.paused) p.client.setPaused(true) else p.finish(.lost);
 }
 
 /// A damaged file may claim any length, and times are reckoned from it. What
@@ -228,6 +305,9 @@ pub fn load(p: *Player, path: [:0]const u8, options: LoadOptions) void {
     p.time = options.start;
     p.duration = 0;
     p.ended = false;
+    p.held = false;
+    p.link = core.uri.isLink(path);
+    p.lost = null;
     p.left_out = null;
     p.catching_up = false;
     p.needs_video = false;
@@ -251,25 +331,32 @@ pub fn load(p: *Player, path: [:0]const u8, options: LoadOptions) void {
 
 pub fn stop(p: *Player) void {
     p.open = false;
+    p.lost = null;
     p.client.stop();
 }
 
 pub fn togglePause(p: *Player) void {
+    if (p.lost != null) return p.holdLost(!p.paused);
+    p.held = !p.paused;
     // At the end there is nothing left to resume: start again.
     if (p.ended) p.client.seekTo(0, .frame);
     p.client.togglePause();
 }
 
 pub fn setPaused(p: *Player, paused: bool) void {
+    if (p.lost != null) return p.holdLost(paused);
+    p.held = paused;
     if (p.ended and !paused) p.client.seekTo(0, .frame);
     p.client.setPaused(paused);
 }
 
 pub fn seekTo(p: *Player, seconds: f64, precision: Precision) void {
+    if (p.lost) |*lost| return p.moveLost(lost, seconds);
     p.client.seekTo(seconds, precision);
 }
 
 pub fn seekBy(p: *Player, seconds: i32) void {
+    if (p.lost) |*lost| return p.moveLost(lost, lost.at + @as(f64, @floatFromInt(seconds)));
     p.client.seekBy(seconds);
     // Until mpv says so itself, so several quick ones add up on screen.
     const end = if (p.duration > 0) p.duration else std.math.inf(f64);
@@ -304,6 +391,9 @@ pub fn lookAgain(p: *Player) void {
 }
 
 pub fn step(p: *Player, direction: Direction) void {
+    if (p.lost != null) return;
+    // mpv pauses for it.
+    p.held = true;
     p.client.step(direction);
 }
 

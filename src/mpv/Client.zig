@@ -238,6 +238,40 @@ pub fn seekTo(client: Client, seconds: f64, precision: Precision) void {
     }});
 }
 
+/// Where it is, 0 when it is nowhere.
+pub fn time(client: Client) f64 {
+    var seconds: f64 = 0;
+    _ = c.mpv_get_property(client.handle, Property.time.name(), .double, &seconds);
+    return seconds;
+}
+
+/// Whether it stands at the end, or at what mpv takes for it.
+pub fn atEnd(client: Client) bool {
+    var ended: c_int = 0;
+    _ = c.mpv_get_property(client.handle, Property.ended.name(), .flag, &ended);
+    return ended != 0;
+}
+
+/// Whether more of a file that ended can be asked for, as when the connection
+/// was lost. `left` is how much of its time is missing, of 1. A length may be
+/// a wrong guess, but then nearly all of the file was read.
+pub fn hasMore(client: Client, left: f64) bool {
+    var buf: [4]u8 = undefined;
+    if (!std.mem.eql(u8, client.text("seekable", &buf), "yes")) return false;
+    if (std.mem.eql(u8, client.text("partially-seekable", &buf), "yes")) return false;
+    const size: f64 = @floatFromInt(client.int("stream-end"));
+    const at: f64 = @floatFromInt(client.int("stream-pos"));
+    return size <= 0 or at <= 0 or 1 - at / size > left / 10;
+}
+
+/// Asks for the file again from `seconds` on, with nothing kept of what was
+/// read, which mpv would only play to its end once more.
+pub fn fetchAgain(client: Client, seconds: f64) void {
+    client.command(&.{"drop-buffers"});
+    client.seekTo(seconds, .frame);
+    client.setPaused(false);
+}
+
 pub fn seekBy(client: Client, seconds: i32) void {
     client.print(&.{"seek"}, "{d}", .{seconds}, &.{"relative"});
 }

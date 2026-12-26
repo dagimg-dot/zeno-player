@@ -142,6 +142,12 @@ fn onFinished(ctx: *anyopaque, how: Player.Finish) void {
     const s: *State = @ptrCast(@alignCast(ctx));
     switch (how) {
         .ended => if (!s.timer.ended(s.queue.isAtLast())) s.queue.goOn(),
+        .lost => s.playback.fetchAgain(),
+        .gave_up => {
+            s.notices.warnUntilSeen("The connection was lost", "Play it to try again.");
+            // Nobody may be there to do that, and the computer is to sleep.
+            s.playlistOver();
+        },
         .failed => |why| {
             s.queue.failed(why);
             if (!s.player.open and s.queue.waiting == .no) s.playlistOver();

@@ -29,6 +29,8 @@ file: ?[:0]u8 = null,
 adjustments: core.Adjustments = .default,
 remembered_at: f64 = 0,
 was_paused: bool = false,
+/// `lookAfterLost` is to be called.
+looking: bool = false,
 alone: Alone = .{},
 
 pub fn deinit(p: *Playback) void {
@@ -164,6 +166,27 @@ fn awaitPicture(p: *Playback) void {
     if (back.looked or !(late or player.paused)) return;
     back.looked = true;
     player.lookAgain();
+}
+
+/// A link whose connection was lost: at once, and then until it plays on.
+pub fn fetchAgain(p: *Playback) void {
+    const lost = p.player.lost orelse return;
+    // Mostly it is back before what was read ahead is played.
+    if (lost.tries > 0) p.notices.say("The connection was lost. Trying again.", .{});
+    p.player.fetchAgain();
+    if (p.looking) return;
+    p.looking = true;
+    const seconds: u32 = @min(3, lost.tries + 1);
+    p.notices.screen.after(seconds * std.time.ms_per_s, .of(p, lookAfterLost));
+}
+
+fn lookAfterLost(p: *Playback) void {
+    p.looking = false;
+    const lost = p.player.lost orelse return;
+    // About a minute.
+    const most_tries = 20;
+    if (p.player.paused) return;
+    if (lost.tries >= most_tries) p.player.giveUp() else p.fetchAgain();
 }
 
 pub fn seekBy(p: *Playback, seconds: i32) void {

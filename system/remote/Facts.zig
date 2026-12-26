@@ -4,6 +4,8 @@ const std = @import("std");
 const Facts = @This();
 
 state: enum { stopped, paused, playing } = .stopped,
+/// It plays as soon as more of it is there, and its time stands still.
+waits: bool = false,
 /// Another number for every file opened.
 file: u32 = 0,
 title: Text = .{},
@@ -25,7 +27,7 @@ locked: bool = false,
 
 /// Where playback gets to in so many seconds from `time`.
 pub fn timeAfter(f: *const Facts, time: f64, seconds: f64) f64 {
-    if (f.state != .playing) return time;
+    if (f.state != .playing or f.waits) return time;
     const now = time + seconds * f.speed;
     return if (f.duration > 0) @min(now, f.duration) else now;
 }

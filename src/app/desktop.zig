@@ -34,6 +34,7 @@ pub fn facts(s: *const State) Facts {
     const path = s.playback.file orelse return f;
     if (!p.open) return f;
     f.state = if (p.paused) .paused else .playing;
+    f.waits = p.lost != null;
     f.path = .init(path);
     f.time = p.time;
     f.duration = p.duration;

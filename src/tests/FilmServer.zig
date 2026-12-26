@@ -1,12 +1,16 @@
 const std = @import("std");
-const Fixture = @import("Fixture.zig");
 
-/// A web server with one film, the clip with much more behind it than anybody
-/// needs. It counts what is fetched.
+/// A web server with one file. It counts what is fetched, and its line can be
+/// cut.
 const FilmServer = @This();
 
 const io = std.testing.io;
-const behind = 16 << 20;
+
+/// How much more follows `film`, of nothing.
+behind: usize,
+/// Reading on from before it waits here until the line is cut.
+holds_at: usize = std.math.maxInt(usize),
+is_cut: std.atomic.Value(bool) = .init(false),
 
 film: []const u8,
 listener: std.Io.net.Server,
@@ -14,11 +18,9 @@ fetched: std.atomic.Value(usize) = .init(0),
 work: std.Io.Group = .init,
 
 /// `s` must stay where it is until `deinit`.
-pub fn init(s: *FilmServer) !void {
-    const film = try std.Io.Dir.cwd().readFileAlloc(io, Fixture.clip, std.testing.allocator, .limited(1 << 20));
-    errdefer std.testing.allocator.free(film);
+pub fn init(s: *FilmServer, film: []const u8, behind: usize) !void {
     const here: std.Io.net.IpAddress = .{ .ip4 = .loopback(0) };
-    s.* = .{ .film = film, .listener = try here.listen(io, .{}) };
+    s.* = .{ .behind = behind, .film = film, .listener = try here.listen(io, .{}) };
     errdefer s.listener.deinit(io);
     // What waits on this side would count as fetched.
     try std.posix.setsockopt(s.listener.socket.handle, std.posix.SOL.SOCKET, std.posix.SO.SNDBUF, std.mem.asBytes(&@as(c_int, 16 << 10)));
@@ -28,11 +30,10 @@ pub fn init(s: *FilmServer) !void {
 pub fn deinit(s: *FilmServer) void {
     s.work.cancel(io);
     s.listener.deinit(io);
-    std.testing.allocator.free(s.film);
 }
 
 pub fn link(s: *const FilmServer, buf: []u8) ![]const u8 {
-    return std.fmt.bufPrint(buf, "http://127.0.0.1:{d}/film.mkv", .{s.listener.socket.address.getPort()});
+    return std.fmt.bufPrint(buf, "http://127.0.0.1:{d}/film", .{s.listener.socket.address.getPort()});
 }
 
 /// All that was fetched, once nothing more has been for a while.
@@ -52,6 +53,10 @@ pub fn settled(s: *const FilmServer) !usize {
 fn accept(s: *FilmServer) std.Io.Cancelable!void {
     while (true) {
         const stream = s.listener.accept(io) catch |e| return if (e == error.Canceled) error.Canceled;
+        if (s.is_cut.load(.monotonic)) {
+            stream.close(io);
+            continue;
+        }
         s.work.concurrent(io, serve, .{ s, stream }) catch return stream.close(io);
     }
 }
@@ -75,10 +80,13 @@ fn answer(s: *FilmServer, in: *std.Io.Reader, out: *std.Io.Writer) !void {
         if (std.ascii.startsWithIgnoreCase(line, range)) from = try std.fmt.parseInt(usize, std.mem.sliceTo(line[range.len..], '-'), 10);
     }
 
-    const size = s.film.len + behind;
+    const size = s.film.len + s.behind;
+    const holds_at = if (from < s.holds_at) s.holds_at else size;
     if (from >= size) return error.NotThere;
     try out.print("HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {d}-{d}/{d}\r\nContent-Length: {d}\r\n\r\n", .{ from, size - 1, size, size - from });
     while (from < size) {
+        while (from >= holds_at and !s.is_cut.load(.monotonic)) try io.sleep(.fromMilliseconds(5), .awake);
+        if (s.is_cut.load(.monotonic)) return error.Cut;
         const n = @min(4096, size - from);
         for (from..from + n) |at| try out.writeByte(if (at < s.film.len) s.film[at] else 0);
         try out.flush();

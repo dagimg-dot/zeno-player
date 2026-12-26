@@ -37,7 +37,10 @@ test "each moment of a file has its own picture, opaque" {
 
 test "a picture of a film on the web fetches little more than itself" {
     var server: FilmServer = undefined;
-    try server.init();
+    const film = try std.Io.Dir.cwd().readFileAlloc(std.testing.io, Fixture.clip, std.testing.allocator, .limited(1 << 20));
+    defer std.testing.allocator.free(film);
+    // Much more than anybody needs.
+    try server.init(film, 16 << 20);
     defer server.deinit();
     var p: Previews = .init(std.testing.allocator, std.testing.io);
     defer p.deinit();
