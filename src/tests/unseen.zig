@@ -1,5 +1,6 @@
 const std = @import("std");
 const app = @import("zeno-app");
+const system = @import("zeno-system");
 const Fixture = @import("Fixture.zig");
 const Folder = @import("Folder.zig");
 const expect = std.testing.expect;
@@ -45,6 +46,12 @@ fn soundOnly(f: *Fixture) bool {
 
 fn pictured(f: *Fixture) bool {
     return f.player.left_out == null and f.player.client.hasPicture();
+}
+
+/// The picture has been back for a moment.
+fn lookedAt(f: *Fixture) bool {
+    const alone = &f.state.playback.alone;
+    return pictured(f) and alone.back == null and alone.began == null;
 }
 
 /// Lets the film go on a little, and says whether it did.
@@ -347,13 +354,13 @@ test "a picture that was missed for a moment is left out again only much later" 
     f.state.playback.alone.terms.patience_then = 2;
     hide(&f);
     try f.wait(soundOnly);
+    try goesOn(&f);
     look(&f);
-    try f.wait(pictured);
+    try f.wait(lookedAt);
     hide(&f);
-    try goesOn(&f);
-    try goesOn(&f);
-    try expect(!soundOnly(&f));
+    const hidden_at = system.clock.now(std.testing.io);
     try f.wait(soundOnly);
+    try expect(system.clock.now(std.testing.io) - hidden_at >= 2);
 }
 
 /// A clock that can be put forward, as if it had gone on while the computer
