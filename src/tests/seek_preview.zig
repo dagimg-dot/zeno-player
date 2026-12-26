@@ -1,4 +1,5 @@
 const std = @import("std");
+const FilmServer = @import("FilmServer.zig");
 const Fixture = @import("Fixture.zig");
 const Previews = @import("zeno-player").Previews;
 const controls_bar = @import("zeno-views").controls_bar;
@@ -32,6 +33,19 @@ test "each moment of a file has its own picture, opaque" {
     for (std.mem.bytesAsSlice([4]u8, p.latest().?.pixels.bytes)) |pixel| try expect(pixel[3] == 255);
     p.setFile(null);
     try expectEqual(null, p.latest());
+}
+
+test "a picture of a film on the web fetches little more than itself" {
+    var server: FilmServer = undefined;
+    try server.init();
+    defer server.deinit();
+    var p: Previews = .init(std.testing.allocator, std.testing.io);
+    defer p.deinit();
+    var buf: [64]u8 = undefined;
+    p.setFile(try server.link(&buf));
+
+    _ = try picture(&p, 8, 0);
+    try expect(try server.settled() < 2 << 20);
 }
 
 /// The seek bar's middle in a window of 1180 by 700.
