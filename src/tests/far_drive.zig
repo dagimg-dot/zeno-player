@@ -317,7 +317,12 @@ test "the last playlist is kept whole, not as much of it as was found first" {
     far.drive.answer(to_first);
     try far.f.wait(Fixture.opened);
     try far.finish();
-    const last = far.f.state.memory.session(far.folder.arena.allocator());
-    try expectEqual(3, last.paths.len);
-    try expectEqual(0, last.current);
+    try far.f.wait(struct {
+        fn whole(f: *Fixture) bool {
+            var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+            defer arena.deinit();
+            const last = f.state.memory.session(arena.allocator());
+            return last.paths.len == 3 and last.current == 0;
+        }
+    }.whole);
 }
