@@ -137,6 +137,7 @@ pub extern "c" fn mpv_create() ?*Handle;
 pub extern "c" fn mpv_initialize(h: *Handle) c_int;
 pub extern "c" fn mpv_terminate_destroy(h: *Handle) void;
 pub extern "c" fn mpv_set_option_string(h: *Handle, name: [*:0]const u8, value: [*:0]const u8) c_int;
+pub extern "c" fn mpv_command(h: *Handle, args: [*:null]const ?[*:0]const u8) c_int;
 pub extern "c" fn mpv_command_async(h: *Handle, reply: u64, args: [*:null]const ?[*:0]const u8) c_int;
 pub extern "c" fn mpv_get_property(h: *Handle, name: [*:0]const u8, format: Format, data: *anyopaque) c_int;
 pub extern "c" fn mpv_get_property_string(h: *Handle, name: [*:0]const u8) ?[*:0]u8;

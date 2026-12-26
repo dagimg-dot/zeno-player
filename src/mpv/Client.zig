@@ -178,7 +178,7 @@ pub fn open(client: Client, file: File, path: [:0]const u8, o: Opening) void {
 
     // Tracks are chosen anew: mpv would go by the last file's numbers.
     var buf: [160]u8 = undefined;
-    const for_file = std.fmt.bufPrintSentinel(&buf, "start={d:.1},sub-auto={s},sid={s},aid=auto,alang={s}", .{
+    const for_file = std.fmt.bufPrintSentinel(&buf, "start={d:.1},sub-auto={s},vid=auto,sid={s},aid=auto,alang={s}", .{
         o.start,
         if (o.strict) "exact" else "fuzzy",
         if (o.subtitles_off) "no" else "auto",
@@ -282,6 +282,50 @@ pub fn selectTrack(client: Client, kind: core.Track.Kind, id: ?i64) void {
         .subtitle => "sid",
     };
     if (id) |n| client.setTo(name, "{d}", .{n}) else client.set(.{ name, "no" });
+}
+
+/// The number of the video track, if the file can go on without it and have
+/// it back soon: it has sound, more than one picture, and the processor makes
+/// them. Over a network going back for them would take long.
+pub fn spareVideo(client: Client) ?i64 {
+    const facts = [_]struct { [:0]const u8, []const u8 }{
+        .{ "current-tracks/video/image", "no" },
+        .{ "current-tracks/audio/selected", "yes" },
+        .{ "hwdec-current", "no" },
+        .{ "seekable", "yes" },
+        .{ "partially-seekable", "no" },
+        .{ "demuxer-via-network", "no" },
+    };
+    var buf: [64]u8 = undefined;
+    for (facts) |fact| if (!std.mem.eql(u8, client.text(fact[0], &buf), fact[1])) return null;
+
+    // It comes back with its next picture, and a talk's next slide may be far.
+    if (client.int("estimated-vf-fps") < 10) return null;
+    // In others, as MPEG-TS, mpv waits for the next keyframe instead.
+    const format = client.text("file-format", &buf);
+    for ([_][]const u8{ "mkv", "mp4", "avi" }) |kind| {
+        if (std.mem.indexOf(u8, format, kind) != null) return client.int("current-tracks/video/id");
+    }
+    return null;
+}
+
+/// Makes no pictures until `takeVideo`. Waits until the last one is gone, so
+/// that none comes late.
+pub fn dropVideo(client: Client) void {
+    var args = [_:null]?[*:0]const u8{ "set", "vid", "no" };
+    _ = c.mpv_command(client.handle, &args);
+}
+
+pub fn takeVideo(client: Client, id: i64) void {
+    client.setTo("vid", "{d}", .{id});
+}
+
+/// Whether there is a picture to save.
+pub fn hasPicture(client: Client) bool {
+    var node: c.Node = undefined;
+    if (c.mpv_get_property(client.handle, "video-frame-info", .node, &node) < 0) return false;
+    c.mpv_free_node_contents(&node);
+    return true;
 }
 
 /// To `file`, which is the one open.
