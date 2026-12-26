@@ -9,6 +9,10 @@ pub const Terms = struct {
     /// Seconds nobody must have seen it before. A shorter look elsewhere would
     /// cost more work than it saves.
     patience: f64 = 10,
+    /// Seconds a person sees the picture stand still. Once a file took longer to
+    /// have it back, nobody must have seen it for `patience_then`.
+    noticed: f64 = 0.5,
+    patience_then: f64 = 60,
     /// How much of the computer the film may take: at an eighth, ten seconds
     /// of it are made in little over one.
     most_load: f64 = 1.0 / 8.0,
@@ -20,6 +24,8 @@ pub const Terms = struct {
 terms: Terms = .{},
 /// Since when it has played on with nobody looking.
 began: ?Moment = null,
+/// This file's picture was missed once.
+missed: bool = false,
 /// The picture was asked for again, and isn't there yet.
 back: ?struct {
     since: f64,
@@ -28,6 +34,17 @@ back: ?struct {
 } = null,
 /// It is to be saved once it is there.
 picture_wanted: bool = false,
+
+pub fn patience(a: *const Alone) f64 {
+    return if (a.missed) a.terms.patience_then else a.terms.patience;
+}
+
+/// Since when it has played on, until `now`.
+pub fn since(a: *Alone, now: Moment) Moment {
+    const began = a.began orelse now;
+    a.began = began;
+    return began;
+}
 
 pub const Moment = struct {
     time: f64,
