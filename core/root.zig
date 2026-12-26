@@ -14,6 +14,7 @@ pub const Adjustments = @import("playback/Adjustments.zig");
 pub const Callback = @import("Callback.zig");
 pub const Chapter = @import("playback/Chapter.zig");
 pub const History = @import("history.zig").History;
+pub const LinkNames = @import("files/LinkNames.zig");
 pub const Loop = @import("playback/Loop.zig");
 pub const Playlist = @import("playlist/Playlist.zig");
 pub const Positions = @import("playlist/Positions.zig");

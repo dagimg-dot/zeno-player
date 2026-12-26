@@ -43,7 +43,7 @@ pub fn facts(s: *const State) Facts {
 
     // What videos say of themselves is as often an advert.
     const tags = if (core.media.kindOf(path) == .audio) p.tags else @TypeOf(p.tags){};
-    f.title = .init(if (tags.title.len > 0) tags.title else core.media.title(path));
+    f.title = .init(if (tags.title.len > 0) tags.title else s.memory.names.of(path));
     f.artist = .init(tags.artist);
     f.album = .init(tags.album);
     return f;

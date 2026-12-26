@@ -24,6 +24,8 @@ pub const End = struct {
     only: ?media_files.Folder = null,
     /// Those opened with the files, sorted.
     subtitles: []const []const u8 = &.{},
+    /// What playlists among them call their links.
+    names: []const core.m3u.Name = &.{},
     /// Some of the subtitles are in no folder that has one of the files.
     astray: bool = false,
     out_of_memory: bool = false,
@@ -66,7 +68,10 @@ pub fn take(e: *Running) Found {
 pub fn run(s: *Search, e: *Running) error{OutOfMemory}!void {
     const a = e.arena.allocator();
     var finder: media_files.Finder = try .init(e.monitor.io, a, s.paths, &e.dropped);
-    defer s.end.subtitles = finder.subtitles.items;
+    defer {
+        s.end.subtitles = finder.subtitles.items;
+        s.end.names = finder.names.items;
+    }
     const first = try finder.next() orelse return;
     var all: std.ArrayList([]const u8) = .empty;
     var following: ?[]const u8 = first;

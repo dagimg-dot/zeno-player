@@ -434,6 +434,15 @@ pub fn tags(client: Client, a: std.mem.Allocator) error{OutOfMemory}!Tags {
     return found;
 }
 
+/// What the open file or the page it is on calls itself, "" when neither does.
+pub fn title(client: Client) core.LinkNames.Name {
+    var said: [1024]u8 = undefined;
+    var written: [1024]u8 = undefined;
+    const it = client.text("media-title", &said);
+    // What mpv says instead.
+    return .init(if (std.mem.eql(u8, it, client.text("filename", &written))) "" else it);
+}
+
 /// As mpv words it, copied into `buf`.
 pub fn version(client: Client, buf: []u8) []const u8 {
     return client.text("mpv-version", buf);

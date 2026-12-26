@@ -48,10 +48,10 @@ pub fn folderOf(io: std.Io, a: std.mem.Allocator, path: []const u8) error{OutOfM
     return .{ .files = files.items, .index = index };
 }
 
-pub fn savePlaylist(io: std.Io, gpa: std.mem.Allocator, path: []const u8, files: []const [:0]const u8) !void {
+pub fn savePlaylist(io: std.Io, gpa: std.mem.Allocator, path: []const u8, files: []const [:0]const u8, names: *const core.LinkNames) !void {
     var out: std.Io.Writer.Allocating = .init(gpa);
     defer out.deinit();
-    try core.m3u.write(&out.writer, files);
+    try core.m3u.write(&out.writer, files, names);
     try replace.file(io, path, out.written());
 }
 
@@ -70,6 +70,8 @@ pub const Finder = struct {
     listed: []const []const u8 = &.{},
     /// Sorted, and all there once `next` has given the last file.
     subtitles: std.ArrayList([]const u8) = .empty,
+    /// What the playlists call their links; all there as the subtitles are.
+    names: std.ArrayList(core.m3u.Name) = .empty,
     /// Named outright but of no kind known: played only when nothing else is.
     unknown: std.ArrayList([]const u8) = .empty,
     found_any: bool = false,
@@ -190,7 +192,9 @@ pub const Finder = struct {
             else => return &.{},
         };
         if (core.m3u.isStream(text)) return f.a.dupe([]const u8, &.{path});
-        return core.m3u.parse(f.a, text, std.fs.path.dirname(path) orelse ".");
+        const list = try core.m3u.parse(f.a, text, std.fs.path.dirname(path) orelse ".");
+        try f.names.appendSlice(f.a, list.names);
+        return list.paths;
     }
 };
 
@@ -292,7 +296,7 @@ test "a saved playlist opens in its own order" {
     defer fx.deinit();
     const a = fx.arena.allocator();
     const list = try std.fs.path.join(a, &.{ fx.root, "mine.m3u8" });
-    try savePlaylist(testing.io, testing.allocator, list, &.{ "/v/b.mkv", "/v/a.mkv" });
+    try savePlaylist(testing.io, testing.allocator, list, &.{ "/v/b.mkv", "/v/a.mkv" }, &.init(testing.allocator));
     const found = try findAll(a, &.{list});
     try testing.expectEqualDeep(&[_][]const u8{ "/v/b.mkv", "/v/a.mkv" }, found.media);
 }

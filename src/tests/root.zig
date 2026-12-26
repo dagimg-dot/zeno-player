@@ -5,6 +5,7 @@ test {
     _ = @import("icons.zig");
     _ = @import("keyboard.zig");
     _ = @import("layout.zig");
+    _ = @import("links.zig");
     _ = @import("lock.zig");
     _ = @import("lost_connection.zig");
     _ = @import("media_keys.zig");

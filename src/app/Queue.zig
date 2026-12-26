@@ -98,7 +98,7 @@ fn unfound(q: *const Queue) ?Opening {
 pub fn tellOfOpening(q: *Queue) void {
     const opening = q.unfound() orelse return;
     const paths = opening.search.task.paths;
-    if (paths.len > 0) q.notices.say("Opening {s}…", .{core.media.title(paths[0])});
+    if (paths.len > 0) q.notices.say("Opening {s}…", .{q.memory.names.of(paths[0])});
 }
 
 /// On the main thread: what was found since the last time.
@@ -134,6 +134,9 @@ pub fn take(q: *Queue) void {
 
 fn receive(q: *Queue, opening: *Opening, found: system.Search.Found) error{OutOfMemory}!void {
     const had_some = opening.found;
+    if (found.end) |end| for (end.names) |it| {
+        _ = try q.memory.names.learn(it.link, it.name);
+    };
     if (found.files.len > 0) try q.put(opening, found.files, 0, &.{});
     const end = found.end orelse return;
     if (end.out_of_memory) return error.OutOfMemory;
@@ -159,6 +162,7 @@ fn put(q: *Queue, opening: *Opening, files: []const []const u8, first: usize, su
     }
     const at = q.playlist.paths.items.len;
     try q.playlist.append(files);
+    for (files) |path| try q.memory.names.read(path);
     opening.found = true;
     q.notices.screen.redraw();
 
@@ -255,8 +259,8 @@ pub fn setPaused(q: *Queue, paused: bool) void {
 
 pub fn failed(q: *Queue, why: []const u8) void {
     const path = q.playlist.currentPath() orelse return;
-    var buf: [256]u8 = undefined;
-    q.notices.warn(std.fmt.bufPrint(&buf, "Couldn't play {s}", .{core.media.title(path)}) catch "Couldn't play the file", why);
+    var buf: [300]u8 = undefined;
+    q.notices.warn(std.fmt.bufPrint(&buf, "Couldn't play {s}", .{q.memory.names.of(path)}) catch "Couldn't play the file", why);
     q.failures +|= 1;
     if (q.failures < most_failures) q.goOn();
 }
@@ -279,11 +283,21 @@ pub fn finishRemoving(q: *Queue) void {
 }
 
 pub fn title(q: *const Queue) []const u8 {
-    return core.media.title(q.playlist.currentPath() orelse return "");
+    return q.memory.names.of(q.playlist.currentPath() orelse return "");
+}
+
+/// What the link that plays calls itself. A link to a file has its name, as
+/// files have. False when that changes nothing.
+pub fn named(q: *Queue, name: []const u8) bool {
+    const link = q.playlist.currentPath() orelse return false;
+    if (core.media.fileIn(link) != null) return false;
+    if (!(q.memory.names.learn(link, name) catch false)) return false;
+    q.memory.saveSession(&q.playlist);
+    return true;
 }
 
 pub fn save(q: *Queue, path: []const u8) void {
-    system.media_files.savePlaylist(q.io, q.gpa, path, q.playlist.paths.items) catch |e|
+    system.media_files.savePlaylist(q.io, q.gpa, path, q.playlist.paths.items, &q.memory.names) catch |e|
         q.notices.warn("Couldn't save the playlist", @errorName(e));
 }
 
@@ -292,5 +306,8 @@ pub fn restore(q: *Queue) void {
     defer arena.deinit();
     const last = q.memory.session(arena.allocator());
     q.playlist.append(last.paths) catch return;
+    // Without the memory for a name, the link is there to be read.
+    for (last.names) |it| _ = q.memory.names.learn(it.link, it.name) catch {};
+    for (last.paths) |path| q.memory.names.read(path) catch {};
     q.playlist.current = last.current;
 }

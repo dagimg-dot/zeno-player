@@ -5,7 +5,7 @@ const Notices = @import("Notices.zig");
 const Saver = @import("Saver.zig");
 
 /// What lasts from one run to the next: the settings, where each file was
-/// left, and the last playlist. Without folders to keep them in, as in most
+/// left, and the last playlist with the names of its links. Without folders to keep them in, as in most
 /// tests, nothing is saved.
 const Memory = @This();
 
@@ -16,13 +16,14 @@ folders: ?system.Folders,
 settings: core.Settings,
 /// As last read or saved here: what differs from it was changed in this window.
 saved: core.Settings = .{},
+names: core.LinkNames,
 /// Saves the rest. Null without `folders`.
 saver: ?Saver = null,
 
 pub fn init(gpa: std.mem.Allocator, io: std.Io, notices: *Notices, folders: ?system.Folders) Memory {
     var scratch: std.heap.ArenaAllocator = .init(gpa);
     defer scratch.deinit();
-    var m: Memory = .{ .gpa = gpa, .io = io, .notices = notices, .folders = folders, .settings = .{} };
+    var m: Memory = .{ .gpa = gpa, .io = io, .notices = notices, .folders = folders, .settings = .{}, .names = .init(gpa) };
     if (folders) |at| switch (system.settings.load(io, scratch.allocator(), at)) {
         .settings => |s| m.settings = s,
         .missing => {},
@@ -35,6 +36,7 @@ pub fn init(gpa: std.mem.Allocator, io: std.Io, notices: *Notices, folders: ?sys
 
 pub fn deinit(m: *Memory) void {
     if (m.saver) |*saver| saver.deinit();
+    m.names.deinit();
 }
 
 /// Waits until places and the playlist are saved. False when the disk takes
@@ -111,6 +113,6 @@ pub fn saveSession(m: *Memory, playlist: *const core.Playlist) void {
     const saver = if (m.saver) |*saver| saver else return;
     // Without the file that was playing, the one after it goes on.
     const current = playlist.current orelse playlist.next();
-    saver.saveSession(playlist.paths.items, current) catch |e|
+    saver.saveSession(playlist.paths.items, &m.names, current) catch |e|
         std.log.warn("the playlist couldn't be saved: {t}", .{e});
 }

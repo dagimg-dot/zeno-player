@@ -1,4 +1,6 @@
 const std = @import("std");
+const uri = @import("uri.zig");
+const Text = @import("../text.zig").Text;
 
 pub const Kind = enum {
     video,
@@ -41,25 +43,42 @@ pub fn kindOf(path: []const u8) Kind {
     return if (ext.len < 2) .other else kinds.get(ext[1..]) orelse .other;
 }
 
+/// A link that leads to no file by name is called by its address.
 pub fn title(path: []const u8) []const u8 {
+    if (uri.isLink(path)) return if (fileIn(path)) |file| std.fs.path.stem(file) else address(path);
     const name = std.fs.path.basename(path);
     return if (kindOf(name) == .other) name else std.fs.path.stem(name);
 }
 
-pub fn pictureName(a: std.mem.Allocator, path: []const u8, seconds: f64) error{OutOfMemory}![:0]u8 {
+/// The video or song a link names, as in "https://example.com/film.mkv?key=1".
+pub fn fileIn(link: []const u8) ?[]const u8 {
+    const name = std.fs.path.basename(link[0 .. std.mem.indexOfAny(u8, link, "?#") orelse link.len]);
+    return if (kindOf(name).plays()) name else null;
+}
+
+/// Without what all of them have, and the password some do.
+fn address(link: []const u8) []const u8 {
+    var rest = link[std.mem.indexOf(u8, link, "://").? + 3 ..];
+    const host_end = std.mem.indexOfAny(u8, rest, "/?#") orelse rest.len;
+    if (std.mem.lastIndexOfScalar(u8, rest[0..host_end], '@')) |at| rest = rest[at + 1 ..];
+    return std.mem.trimEnd(u8, std.mem.cutPrefix(u8, rest, "www.") orelse rest, "/");
+}
+
+/// `name` is that of the video.
+pub fn pictureName(a: std.mem.Allocator, name: []const u8, seconds: f64) error{OutOfMemory}![:0]u8 {
     const ms: u64 = @intFromFloat(@round(std.math.clamp(seconds, 0, 1e6) * 1000));
     // Names end at 255 bytes, and the time has to go in.
-    var name = title(path);
-    var end = @min(name.len, 220);
-    while (end > 0 and end < name.len and name[end] & 0xC0 == 0x80) end -= 1;
-    name = name[0..end];
-    return std.fmt.allocPrintSentinel(a, "{s} {d}-{d:0>2}-{d:0>2}.{d:0>3}.png", .{ name, ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000 }, 0);
+    const short: Text(220) = .init(name);
+    const whole = try std.fmt.allocPrintSentinel(a, "{s} {d}-{d:0>2}-{d:0>2}.{d:0>3}.png", .{ short.slice(), ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000 }, 0);
+    // That of a page may have any letter.
+    std.mem.replaceScalar(u8, whole, '/', '-');
+    return whole;
 }
 
 test "a picture is named by its video and time" {
-    const name = try pictureName(std.testing.allocator, "/v/Show E1.mkv", 3725.0417);
+    const name = try pictureName(std.testing.allocator, "AC/DC E1", 3725.0417);
     defer std.testing.allocator.free(name);
-    try std.testing.expectEqualStrings("Show E1 1-02-05.042.png", name);
+    try std.testing.expectEqualStrings("AC-DC E1 1-02-05.042.png", name);
 }
 
 test "a picture of a video with the longest name still has a name that can be saved" {
@@ -130,6 +149,19 @@ test "a file's kind is its ending, in any case" {
     try std.testing.expectEqual(Kind.playlist, kindOf("list.m3u8"));
     try std.testing.expectEqual(Kind.other, kindOf("notes.txt"));
     try std.testing.expectEqual(Kind.other, kindOf("mkv"));
+}
+
+test "a link is called by the file it leads to, or by its address" {
+    const cases = [_][2][]const u8{
+        .{ "https://example.com/films/The%20General.mkv?key=1#t=5", "The%20General" },
+        .{ "https://www.youtube.com/watch?v=abc", "youtube.com/watch?v=abc" },
+        .{ "https://me:secret@example.com/live/index.m3u8", "example.com/live/index.m3u8" },
+        .{ "https://example.com/", "example.com" },
+        .{ "rtsp://camera", "camera" },
+        .{ "https://example.com/?file=a@b.mkv", "example.com/?file=a@b.mkv" },
+        .{ "https://", "" },
+    };
+    for (cases) |case| try std.testing.expectEqualStrings(case[1], title(case[0]));
 }
 
 test "a title keeps dots that are part of the name" {

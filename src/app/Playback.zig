@@ -52,7 +52,7 @@ pub fn open(p: *Playback, path: [:0]const u8, subtitles: []const [:0]const u8) v
     p.remembered_at = system.clock.now(p.io);
 
     var buf: [16]u8 = undefined;
-    const title = core.media.title(path);
+    const title = p.memory.names.of(path);
     if (start > 0) p.notices.say("{s}, from {s}", .{ title, core.timecode.write(&buf, start, 0) }) else p.notices.say("{s}", .{title});
 }
 
@@ -311,7 +311,7 @@ pub fn savePicture(p: *Playback) void {
     const a = arena.allocator();
 
     std.Io.Dir.cwd().createDirPath(p.io, folder) catch |e| return p.notices.warn("Couldn't save the picture", @errorName(e));
-    const name = core.media.pictureName(a, path, p.player.time) catch return;
+    const name = core.media.pictureName(a, p.memory.names.of(path), p.player.time) catch return;
     p.player.savePicture(std.fs.path.joinZ(a, &.{ folder, name }) catch return);
 }
 

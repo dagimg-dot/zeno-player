@@ -91,10 +91,10 @@ pub fn setPosition(s: *Saver, path: []const u8, seconds: ?f64) error{OutOfMemory
     s.start();
 }
 
-pub fn saveSession(s: *Saver, paths: []const [:0]const u8, current: ?usize) error{OutOfMemory}!void {
+pub fn saveSession(s: *Saver, paths: []const [:0]const u8, names: *const core.LinkNames, current: ?usize) error{OutOfMemory}!void {
     var out: std.Io.Writer.Allocating = .init(s.gpa);
     defer out.deinit();
-    core.session.write(&out.writer, paths, current) catch return error.OutOfMemory;
+    core.session.write(&out.writer, paths, names, current) catch return error.OutOfMemory;
     const text = try out.toOwnedSlice();
     {
         s.monitor.lock();

@@ -20,6 +20,8 @@ pub const Listener = struct {
     ctx: *anyopaque,
     changed: *const fn (ctx: *anyopaque) void,
     finished: *const fn (ctx: *anyopaque, how: Finish) void,
+    /// What the link that opened calls itself.
+    named: *const fn (ctx: *anyopaque, name: []const u8) void,
     picture_saved: *const fn (ctx: *anyopaque, saved: bool) void,
     subtitles_refused: *const fn (ctx: *anyopaque) void,
 };
@@ -132,6 +134,7 @@ pub fn drain(p: *Player) void {
             .loaded => if (p.isOnFile()) {
                 p.preferLanguage();
                 p.tags = p.client.tags(p.tags_arena.allocator()) catch .{};
+                if (p.link) p.tellName();
                 changed = true;
             },
             .arrived => if (p.isOnFile()) {
@@ -151,6 +154,11 @@ pub fn drain(p: *Player) void {
     if (!changed) return;
     p.stirSample();
     if (p.listener) |l| l.changed(l.ctx);
+}
+
+fn tellName(p: *Player) void {
+    const name = p.client.title();
+    if (name.len > 0) if (p.listener) |l| l.named(l.ctx, name.slice());
 }
 
 fn isOnFile(p: *const Player) bool {

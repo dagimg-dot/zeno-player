@@ -124,7 +124,7 @@ pub fn listen(s: *State) void {
 }
 
 pub fn listener(s: *State) Player.Listener {
-    return .{ .ctx = s, .changed = onChanged, .finished = onFinished, .picture_saved = onPictureSaved, .subtitles_refused = onSubtitlesRefused };
+    return .{ .ctx = s, .changed = onChanged, .finished = onFinished, .named = onNamed, .picture_saved = onPictureSaved, .subtitles_refused = onSubtitlesRefused };
 }
 
 fn onChanged(ctx: *anyopaque) void {
@@ -153,6 +153,13 @@ fn onFinished(ctx: *anyopaque, how: Player.Finish) void {
             if (!s.player.open and s.queue.waiting == .no) s.playlistOver();
         },
     }
+}
+
+fn onNamed(ctx: *anyopaque, name: []const u8) void {
+    const s: *State = @ptrCast(@alignCast(ctx));
+    if (!s.queue.named(name)) return;
+    s.screen.setTitle(s.queue.title());
+    s.notices.say("{s}", .{s.queue.title()});
 }
 
 fn playlistOver(s: *State) void {

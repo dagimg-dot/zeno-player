@@ -86,7 +86,7 @@ fn empty(c: *ui.Context, k: zeno_ui.Colors) void {
 fn file(c: *ui.Context, s: *State, k: zeno_ui.Colors, i: usize, width: f32) bool {
     const path = s.queue.playlist.paths.items[i];
     const current = s.queue.playlist.current == i;
-    const name = core.media.title(path);
+    const name = s.memory.names.of(path);
     const row = ui.div(c).row().wFull().h(row_height).pl(row_padding.left).pr(row_padding.right).gap(row_gap).itemsCenter().rounded(zeno_ui.round.control).control();
     defer row.end();
     _ = if (current) row.bg(k.selected) else row.hover(k.hover);

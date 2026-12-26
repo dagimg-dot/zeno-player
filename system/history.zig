@@ -141,7 +141,7 @@ test "the last playlist comes back" {
     const dir = try std.fmt.allocPrint(a, ".zig-cache/tmp/{s}/state", .{tmp.sub_path});
     try testing.expectEqual(0, session(io, a, dir).paths.len);
     var out: std.Io.Writer.Allocating = .init(a);
-    try core.session.write(&out.writer, &.{ "/a.mkv", "/b.mkv" }, 1);
+    try core.session.write(&out.writer, &.{ "/a.mkv", "/b.mkv" }, &.init(testing.allocator), 1);
     try saveSession(io, testing.allocator, dir, out.written());
     const back = session(io, a, dir);
     try testing.expectEqual(2, back.paths.len);
