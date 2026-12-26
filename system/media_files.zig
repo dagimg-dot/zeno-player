@@ -9,18 +9,6 @@ const max_files = 20_000;
 /// Of any kind: folders full of other things are given up on in a second or so.
 const max_entries = 200_000;
 
-pub const Found = struct {
-    media: []const []const u8 = &.{},
-    subtitles: []const []const u8 = &.{},
-};
-
-/// Files sort by name; a playlist keeps its own order.
-pub fn find(io: std.Io, a: std.mem.Allocator, paths: []const []const u8) error{OutOfMemory}!Found {
-    var finder: Finder = .{ .io = io, .a = a };
-    for (paths) |path| try finder.add(path);
-    return finder.finish();
-}
-
 /// So that it means the same file wherever Zeno is started from.
 pub fn absolute(io: std.Io, a: std.mem.Allocator, path: []const u8) error{OutOfMemory}![]const u8 {
     if (try core.uri.filePath(a, path)) |file| return file;
@@ -67,79 +55,147 @@ pub fn savePlaylist(io: std.Io, gpa: std.mem.Allocator, path: []const u8, files:
     try replace.file(io, path, out.written());
 }
 
-const Finder = struct {
+/// Goes through files and folders in the order they play in, and asks the
+/// drive no more than it takes to know the next. Files sort by name, those of
+/// all folders together; what playlists list keeps its own order, after them.
+pub const Finder = struct {
     io: std.Io,
+    /// An arena's.
     a: std.mem.Allocator,
-    media: std.ArrayList([]const u8) = .empty,
-    listed: std.ArrayList([]const u8) = .empty,
+    /// As they were given. Those the first pass is done with are gone.
+    paths: []const []const u8,
+    dropped: *const std.atomic.Value(bool),
+    /// What each folder gave, sorted, without what was gone through.
+    ahead: std.PriorityQueue([]const Step, void, firstOrder) = .empty,
+    listed: []const []const u8 = &.{},
+    /// Sorted, and all there once `next` has given the last file.
     subtitles: std.ArrayList([]const u8) = .empty,
     /// Named outright but of no kind known: played only when nothing else is.
     unknown: std.ArrayList([]const u8) = .empty,
-    left: usize = max_entries,
+    found_any: bool = false,
+    files_left: usize = max_files,
+    entries_left: usize = max_entries,
 
-    fn add(f: *Finder, path: []const u8) !void {
-        if (core.uri.isLink(path)) return f.listed.append(f.a, try f.a.dupe(u8, path));
-        if (std.Io.Dir.cwd().openDir(f.io, path, .{ .iterate = true })) |opened| {
-            var dir = opened;
-            defer dir.close(f.io);
-            return f.addFolder(dir, path);
-        } else |_| {}
-        const kind = core.media.kindOf(path);
-        if (kind == .playlist) return f.addPlaylist(path);
-        const list = f.listFor(kind) orelse &f.unknown;
-        try list.append(f.a, try f.a.dupe(u8, path));
+    const Step = struct {
+        /// A folder's ends in a separator. No path in it sorts before it, so
+        /// it is soon enough to look inside when it is the first of all.
+        path: []const u8,
+        what: enum { named, folder, file },
+
+        fn lessThan(_: void, x: Step, y: Step) bool {
+            return core.natural.lessThan({}, x.path, y.path);
+        }
+    };
+
+    fn firstOrder(_: void, x: []const Step, y: []const Step) std.math.Order {
+        return core.natural.order(x[0].path, y[0].path);
     }
 
-    fn addFolder(f: *Finder, dir: std.Io.Dir, path: []const u8) !void {
-        var walker = try dir.walkSelectively(f.a);
-        defer walker.deinit();
-        while (f.left > 0 and f.media.items.len < max_files) {
-            f.left -= 1;
-            // A folder that can't be read is passed over, not the rest.
-            var entry = (walker.next(f.io) catch continue) orelse return;
+    /// It gives up soon after `dropped` is set.
+    pub fn init(io: std.Io, a: std.mem.Allocator, paths: []const []const u8, dropped: *const std.atomic.Value(bool)) error{OutOfMemory}!Finder {
+        var f: Finder = .{ .io = io, .a = a, .paths = paths, .dropped = dropped };
+        var steps: std.ArrayList(Step) = .empty;
+        for (paths) |path| if (!core.uri.isLink(path)) try steps.append(a, .{ .path = path, .what = .named });
+        try f.add(steps.items);
+        return f;
+    }
+
+    fn add(f: *Finder, steps: []Step) !void {
+        if (steps.len == 0) return;
+        std.mem.sort(Step, steps, {}, Step.lessThan);
+        try f.ahead.push(f.a, steps);
+    }
+
+    /// Null after the last.
+    pub fn next(f: *Finder) error{OutOfMemory}!?[]const u8 {
+        const path = try f.nextSorted() orelse try f.nextListed() orelse return null;
+        f.found_any = true;
+        return path;
+    }
+
+    fn nextSorted(f: *Finder) !?[]const u8 {
+        while (f.ahead.pop()) |steps| {
+            if (f.dropped.load(.acquire)) return null;
+            const step = steps[0];
+            if (steps.len > 1) try f.ahead.push(f.a, steps[1..]);
+            switch (step.what) {
+                .file => return step.path,
+                .folder => if (!f.isFull()) {
+                    _ = try f.enter(step.path);
+                },
+                .named => if (!try f.enter(step.path)) switch (core.media.kindOf(step.path)) {
+                    .video, .audio => return step.path,
+                    .subtitle => try f.subtitles.append(f.a, step.path),
+                    .playlist => {}, // Read after all else.
+                    .other => try f.unknown.append(f.a, step.path),
+                },
+            }
+        }
+        return null;
+    }
+
+    /// False when it isn't a folder, or can't be read.
+    fn enter(f: *Finder, path: []const u8) !bool {
+        var dir = std.Io.Dir.cwd().openDir(f.io, path, .{ .iterate = true }) catch return false;
+        defer dir.close(f.io);
+        var buffer: [32 << 10]u8 align(@alignOf(usize)) = undefined;
+        var entries: std.Io.Dir.Reader = .init(dir, &buffer);
+        var steps: std.ArrayList(Step) = .empty;
+        while (!f.isFull() and !f.dropped.load(.acquire)) {
+            f.entries_left -= 1;
+            const entry = (entries.next(f.io) catch break) orelse break;
             // Among the hidden are the "._" files macOS leaves beside each
             // video, and the folders a drive keeps what was deleted in.
-            if (entry.basename[0] == '.') continue;
+            if (entry.name[0] == '.') continue;
             // Some network drives don't say what is a folder.
-            if (entry.kind == .unknown) entry.kind = (entry.dir.statFile(f.io, entry.basename, .{ .follow_symlinks = false }) catch continue).kind;
-            if (entry.kind == .directory) {
-                walker.enter(f.io, entry) catch {}; // Passed over too.
+            const kind = if (entry.kind != .unknown) entry.kind else (dir.statFile(f.io, entry.name, .{ .follow_symlinks = false }) catch continue).kind;
+            if (kind == .directory) {
+                try steps.append(f.a, .{ .path = try std.fs.path.join(f.a, &.{ path, entry.name, std.fs.path.sep_str }), .what = .folder });
                 continue;
             }
-            const kind = core.media.kindOf(entry.basename);
             // A folder's subtitles belong to its videos, which find their own.
-            if (!kind.plays()) continue;
-            try f.media.append(f.a, try std.fs.path.join(f.a, &.{ path, entry.path }));
+            if (!core.media.kindOf(entry.name).plays()) continue;
+            f.files_left -= 1;
+            try steps.append(f.a, .{ .path = try std.fs.path.join(f.a, &.{ path, entry.name }), .what = .file });
         }
+        try f.add(steps.items);
+        return true;
     }
 
-    fn addPlaylist(f: *Finder, path: []const u8) !void {
+    fn isFull(f: *const Finder) bool {
+        return f.files_left == 0 or f.entries_left == 0;
+    }
+
+    /// The links, and what is in the playlists.
+    fn nextListed(f: *Finder) !?[]const u8 {
+        while (f.listed.len == 0) {
+            if (f.dropped.load(.acquire)) return null;
+            if (f.paths.len == 0) {
+                if (f.found_any or f.subtitles.items.len > 0 or f.unknown.items.len == 0) return null;
+                f.listed = f.unknown.items;
+                break;
+            }
+            const path = f.paths[0];
+            f.paths = f.paths[1..];
+            if (core.uri.isLink(path)) return path;
+            if (core.media.kindOf(path) == .playlist) f.listed = try f.readPlaylist(path);
+        }
+        defer f.listed = f.listed[1..];
+        return f.listed[0];
+    }
+
+    fn readPlaylist(f: *Finder, path: []const u8) ![]const []const u8 {
         const text = std.Io.Dir.cwd().readFileAlloc(f.io, path, f.a, .limited(8 << 20)) catch |e| switch (e) {
             error.OutOfMemory => |oom| return oom,
-            else => return,
+            else => return &.{},
         };
-        if (core.m3u.isStream(text)) return f.listed.append(f.a, try f.a.dupe(u8, path));
-        try f.listed.appendSlice(f.a, try core.m3u.parse(f.a, text, std.fs.path.dirname(path) orelse "."));
-    }
-
-    fn listFor(f: *Finder, kind: Kind) ?*std.ArrayList([]const u8) {
-        return switch (kind) {
-            .video, .audio => &f.media,
-            .subtitle => &f.subtitles,
-            .playlist, .other => null,
-        };
-    }
-
-    fn finish(f: *Finder) !Found {
-        if (f.media.items.len + f.listed.items.len + f.subtitles.items.len == 0) f.media = f.unknown;
-        std.mem.sort([]const u8, f.media.items, {}, core.natural.lessThan);
-        std.mem.sort([]const u8, f.subtitles.items, {}, core.natural.lessThan);
-        try f.media.appendSlice(f.a, f.listed.items);
-        return .{ .media = f.media.items, .subtitles = f.subtitles.items };
+        if (core.m3u.isStream(text)) return f.a.dupe([]const u8, &.{path});
+        return core.m3u.parse(f.a, text, std.fs.path.dirname(path) orelse ".");
     }
 };
 
 const testing = std.testing;
+const TestDrive = @import("TestDrive.zig");
 
 const Fixture = struct {
     tmp: testing.TmpDir,
@@ -165,7 +221,7 @@ const Fixture = struct {
         const a = fx.arena.allocator();
         const paths = try a.alloc([]const u8, names.len);
         for (names, paths) |name, *path| path.* = try std.fs.path.join(a, &.{ fx.root, name });
-        return media_files.find(testing.io, a, paths);
+        return findAll(a, paths);
     }
 
     fn expect(fx: *Fixture, want: []const []const u8, got: []const []const u8) !void {
@@ -173,7 +229,17 @@ const Fixture = struct {
         for (want, got) |w, g| try testing.expectEqualStrings(w, g[fx.root.len + 1 ..]);
     }
 };
-const media_files = @This();
+
+const Found = struct { media: []const []const u8, subtitles: []const []const u8 };
+
+const never: std.atomic.Value(bool) = .init(false);
+
+fn findAll(a: std.mem.Allocator, paths: []const []const u8) !Found {
+    var finder: Finder = try .init(testing.io, a, paths, &never);
+    var media: std.ArrayList([]const u8) = .empty;
+    while (try finder.next()) |path| try media.append(a, path);
+    return .{ .media = media.items, .subtitles = finder.subtitles.items };
+}
 
 test "files dropped in any order play sorted, with subtitles set apart" {
     var fx: Fixture = try .init(&.{ "E10.mkv", "E2.mkv", "E1.mp4", "E1.srt", "cover.jpg" });
@@ -227,7 +293,7 @@ test "a saved playlist opens in its own order" {
     const a = fx.arena.allocator();
     const list = try std.fs.path.join(a, &.{ fx.root, "mine.m3u8" });
     try savePlaylist(testing.io, testing.allocator, list, &.{ "/v/b.mkv", "/v/a.mkv" });
-    const found = try find(testing.io, a, &.{list});
+    const found = try findAll(a, &.{list});
     try testing.expectEqualDeep(&[_][]const u8{ "/v/b.mkv", "/v/a.mkv" }, found.media);
 }
 
@@ -253,13 +319,138 @@ test "a folder that can't be read doesn't hide the videos after it" {
     defer closed.close(io);
     try closed.setPermissions(io, .fromMode(0));
     defer closed.setPermissions(io, .fromMode(0o755)) catch {};
-    try fx.expect(&.{ "a/1.mkv", "c/3.mkv", "d/4.mkv" }, (try media_files.find(io, fx.arena.allocator(), &.{fx.root})).media);
+    try fx.expect(&.{ "a/1.mkv", "c/3.mkv", "d/4.mkv" }, (try findAll(fx.arena.allocator(), &.{fx.root})).media);
 }
 
 test "looking through folders comes to an end" {
     var fx: Fixture = try .init(&.{ "1.txt", "2.txt", "3.txt", "4.txt", "5.txt" });
     defer fx.deinit();
-    var finder: Finder = .{ .io = testing.io, .a = fx.arena.allocator(), .left = 3 };
-    try finder.add(fx.root);
-    try testing.expectEqual(0, finder.left);
+    var finder: Finder = try .init(testing.io, fx.arena.allocator(), &.{fx.root}, &never);
+    finder.entries_left = 3;
+    try testing.expectEqual(null, try finder.next());
+    try testing.expectEqual(0, finder.entries_left);
+}
+
+test "of too many files the first are taken, and the ones named outright all the same" {
+    var fx: Fixture = try .init(&.{ "a/1.mkv", "a/2.mkv", "b/3.mkv", "b/4.mkv", "c/5.mkv", "z.mkv" });
+    defer fx.deinit();
+    const a = fx.arena.allocator();
+    var finder: Finder = try .init(testing.io, a, &.{ try std.fs.path.join(a, &.{ fx.root, "z.mkv" }), fx.root }, &never);
+    finder.files_left = 3;
+    var found: std.ArrayList([]const u8) = .empty;
+    while (try finder.next()) |path| try found.append(a, path);
+    try testing.expectEqual(4, found.items.len);
+    try fx.expect(&.{ "a/1.mkv", "a/2.mkv" }, found.items[0..2]);
+    try fx.expect(&.{"z.mkv"}, found.items[3..]);
+}
+
+test "links and playlists play after the files dropped with them, in their own order" {
+    var fx: Fixture = try .init(&.{ "b.mkv", "a.mkv", "list.m3u/inside.mkv", "sub/c.mkv", "sub/d.mkv" });
+    defer fx.deinit();
+    const a = fx.arena.allocator();
+    try fx.tmp.dir.writeFile(testing.io, .{ .sub_path = "two.m3u8", .data = "sub/d.mkv\nsub/c.mkv\n" });
+    var paths: [5][]const u8 = undefined;
+    for ([_][]const u8{ "two.m3u8", "b.mkv", "", "list.m3u", "a.mkv" }, &paths) |name, *path| path.* = try std.fs.path.join(a, &.{ fx.root, name });
+    paths[2] = "https://example.com/film.mkv";
+    const found = (try findAll(a, &paths)).media;
+    try fx.expect(&.{ "a.mkv", "b.mkv", "list.m3u/inside.mkv", "sub/d.mkv", "sub/c.mkv" }, found[0..5]);
+    try testing.expectEqualStrings("https://example.com/film.mkv", found[5]);
+    try testing.expectEqual(6, found.len);
+}
+
+/// Names that sort oddly beside each other: alike but for case or zeros,
+/// before and after the end of a folder, and not in any language.
+const odd_names = [_][]const u8{
+    "a",        "A",      "a1",      "a01",     "a 1",      "a-1",      "a.b",      "S1",       "S01",     "s1",     "S1 extra",  "1",
+    "01",       "001",    "10",      "2",       "!x",       "~x",       "(x)",      " x",       "x.mkv",   "X.mkv",  "x.mkv.mp4", "x 1.mkv",
+    "1.mkv",    "01.mkv", "10.mkv",  "2.mp3",   "\x01",     "\xff\xfe", "\xff.mkv", "\u{12A0}", ".hidden", ".x.mkv", "x.srt",     "list.m3u",
+    "a.mkv",    "A.mkv",  "a01.mkv", "a1b.mkv",
+    "é",
+    "a\nb.mkv", "-.mkv",  "a_b.mkv", "x.",      "\xc3.mkv", "a..mkv",   "#.mkv",
+};
+
+/// What is under `path` the plain way: all of it, and then sorted.
+fn listSorted(a: std.mem.Allocator, paths: []const []const u8) ![]const []const u8 {
+    var all: std.ArrayList([]const u8) = .empty;
+    var folders: std.ArrayList([]const u8) = .empty;
+    for (paths) |path| {
+        const kind = (try std.Io.Dir.cwd().statFile(testing.io, path, .{})).kind;
+        if (kind == .directory) try folders.append(a, path) else if (core.media.kindOf(path).plays()) try all.append(a, path);
+    }
+    while (folders.pop()) |path| {
+        var dir = try std.Io.Dir.cwd().openDir(testing.io, path, .{ .iterate = true });
+        defer dir.close(testing.io);
+        var entries = dir.iterate();
+        while (try entries.next(testing.io)) |entry| {
+            if (entry.name[0] == '.') continue;
+            const whole = try std.fs.path.join(a, &.{ path, entry.name });
+            if (entry.kind == .directory) try folders.append(a, whole) else if (core.media.kindOf(whole).plays()) try all.append(a, whole);
+        }
+    }
+    std.mem.sort([]const u8, all.items, {}, core.natural.lessThan);
+    return all.items;
+}
+
+test "whatever the names, files come one by one just as they would be sorted all together" {
+    if (@import("builtin").os.tag != .linux) return error.SkipZigTest; // Others don't allow such names.
+    const io = testing.io;
+    var prng: std.Random.DefaultPrng = .init(testing.random_seed);
+    const random = prng.random();
+    var most: usize = 0;
+    for (0..60) |_| {
+        var fx: Fixture = try .init(&.{});
+        defer fx.deinit();
+        const a = fx.arena.allocator();
+        // Folders and files, each in one of those before it.
+        var folders: std.ArrayList([]const u8) = .empty;
+        var all: std.ArrayList([]const u8) = .empty;
+        try folders.append(a, fx.root);
+        for (0..120) |_| {
+            const parent = folders.items[random.uintLessThan(usize, folders.items.len)];
+            const path = try std.fs.path.join(a, &.{ parent, odd_names[random.uintLessThan(usize, odd_names.len)] });
+            const cwd = std.Io.Dir.cwd();
+            if (cwd.access(io, path, .{})) |_| continue else |_| {}
+            if (random.uintLessThan(u8, 3) == 0) {
+                try cwd.createDir(io, path, .default_dir);
+                try folders.append(a, path);
+            } else try cwd.writeFile(io, .{ .sub_path = path, .data = "" });
+            try all.append(a, path);
+        }
+
+        // The whole of it, and then a few dropped together, in and beside each other.
+        const chosen = try a.alloc([]const u8, 1 + random.uintLessThan(usize, 12));
+        for (chosen) |*path| path.* = all.items[random.uintLessThan(usize, all.items.len)];
+        for ([_][]const []const u8{ &.{fx.root}, chosen }) |paths| {
+            const want = try listSorted(a, paths);
+            var got = (try findAll(a, paths)).media;
+            // Found when there is nothing else: files of no kind, which the plain way leaves out.
+            if (want.len == 0) got = &.{};
+            try testing.expectEqual(want.len, got.len);
+            for (want, got) |w, g| try testing.expectEqualStrings(w, g);
+            most = @max(most, want.len);
+        }
+    }
+    try testing.expect(most > 20);
+}
+
+test "the first file is known before the rest of the folders are looked through" {
+    var fx: Fixture = try .init(&.{ "Films/A/a.mkv", "Films/B/b.mkv", "Films/C/c.mkv", "Films/D/d.mkv" });
+    defer fx.deinit();
+    const a = fx.arena.allocator();
+    var drive: TestDrive = undefined;
+    drive.init("Films");
+    defer drive.deinit();
+    var finder: Finder = try .init(drive.io(), a, &.{try std.fs.path.join(a, &.{ fx.root, "Films" })}, &never);
+    try fx.expect(&.{"Films/A/a.mkv"}, &.{(try finder.next()).?});
+    try testing.expectEqual(2, drive.questions);
+}
+
+test "a search that nobody waits for any more stops asking" {
+    var fx: Fixture = try .init(&.{ "A/a.mkv", "B/b.mkv", "C/c.mkv" });
+    defer fx.deinit();
+    var dropped: std.atomic.Value(bool) = .init(false);
+    var finder: Finder = try .init(testing.io, fx.arena.allocator(), &.{ fx.root, "https://example.com/film.mkv" }, &dropped);
+    try testing.expect(try finder.next() != null);
+    dropped.store(true, .release);
+    try testing.expectEqual(null, try finder.next());
 }

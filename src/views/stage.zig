@@ -33,14 +33,15 @@ pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors, width: f32) void {
     const takes_drops = !side_panel.covers(c, s) and !s.overlay.locked;
     // Before anything is drawn: it frees the names of the last playlist.
     if (takes_drops) if (drop_zone.take(c, stage)) |links| s.queue.openLinks(links, .replace);
-    const opening = motion.since(c, "start screen", !s.player.open);
-    const loading = motion.since(c, "loading", s.player.open and s.player.loading);
+    const searching = !s.player.open and s.queue.isOpening();
+    const opening = motion.since(c, "start screen", !s.player.open and !searching);
+    const loading = motion.since(c, "loading", if (s.player.open) s.player.loading else searching);
     if (opening) |seconds| {
         welcome(c, s, k, stage, seconds);
     } else {
-        pointer(c, s, stage);
-        if (s.screen.trouble) |trouble| {
-            noVideo(c, k, stage, trouble);
+        if (searching) page(c, s, k, stage) else pointer(c, s, stage);
+        if (s.screen.trouble != null and !searching) {
+            noVideo(c, k, stage, s.screen.trouble.?);
         } else if (loading) |seconds| {
             if (seconds < patience) c.frameIn(patience - seconds) else logo.busy(c, logo_side, seconds - patience);
         }
@@ -92,9 +93,14 @@ fn noVideo(c: *ui.Context, k: zeno_ui.Colors, stage: ui.Div, trouble: Trouble) v
     ui.text(c, "The sound still plays.", .{ .size = zeno_ui.text_size.body, .color = k.secondary });
 }
 
-fn welcome(c: *ui.Context, s: *State, k: zeno_ui.Colors, stage: ui.Div, seconds: f32) void {
+/// What is there without a video.
+fn page(c: *ui.Context, s: *State, k: zeno_ui.Colors, stage: ui.Div) void {
     _ = stage.bg(k.page);
     if (stage.interaction().secondary_clicked) s.overlay.openContextMenu(c.input.mouse);
+}
+
+fn welcome(c: *ui.Context, s: *State, k: zeno_ui.Colors, stage: ui.Div, seconds: f32) void {
+    page(c, s, k, stage);
     const hint = "Drop videos or folders here";
     const last = s.queue.playlist.current != null;
     if (c.size.h >= logo_height) logo.opening(c, logo_side, seconds);

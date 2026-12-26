@@ -73,6 +73,7 @@ pub fn init(s: *State, gpa: std.mem.Allocator, io: std.Io, player: *Player, scre
         .tracks = &s.tracks,
         .playback = &s.playback,
         .opened = .of(s, fileOpened),
+        .over = .of(s, playlistOver),
         .playlist = .init(gpa),
         .thumbnails = .init(gpa, io),
     };
@@ -114,6 +115,7 @@ pub fn listen(s: *State) void {
     s.screen.onSeenAgain(.of(&s.playback, Playback.attend));
     s.playback.previews.ready = screen_layer.onMain(s.screen, Screen.redraw);
     s.queue.thumbnails.ready = s.playback.previews.ready;
+    s.queue.found = screen_layer.onMain(&s.queue, Queue.take);
     s.timer.computer = .{ .obey = system.power.obey, .heard = screen_layer.onMain(&s.timer, Timer.hear) };
     s.remote = system.Remote.start(s.queue.gpa, s.queue.io, desktop.media_types, screen_layer.onMain(s, desktop.obey)) catch |e| none: {
         std.log.warn("media keys: {t}", .{e});
@@ -139,12 +141,16 @@ fn onChanged(ctx: *anyopaque) void {
 fn onFinished(ctx: *anyopaque, how: Player.Finish) void {
     const s: *State = @ptrCast(@alignCast(ctx));
     switch (how) {
-        .ended => if (!s.timer.ended(s.queue.playlist.next() == null)) s.queue.next(),
+        .ended => if (!s.timer.ended(s.queue.isAtLast())) s.queue.goOn(),
         .failed => |why| {
             s.queue.failed(why);
-            if (!s.player.open) _ = s.timer.ended(true);
+            if (!s.player.open and s.queue.waiting == .no) s.playlistOver();
         },
     }
+}
+
+fn playlistOver(s: *State) void {
+    _ = s.timer.ended(true);
 }
 
 fn onPictureSaved(ctx: *anyopaque, saved: bool) void {
