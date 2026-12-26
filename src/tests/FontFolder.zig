@@ -18,6 +18,8 @@ pub const Letters = enum {
     disputed,
     /// A keyboard's, and none beyond.
     keyboard,
+    /// What a window needs to be written in, and none beyond.
+    english,
     /// Amharic's, and none of a keyboard's.
     amharic,
     /// Chinese ones, by the thousand.
@@ -63,6 +65,7 @@ pub fn add(f: FontFolder, font: Font) !void {
         .all => {},
         .disputed => try replace(a, &file, "cmap", try characters(a, &.{ &.{.{ 0xf020, 0xf07e }}, &.{ .{ ' ', '~' }, .{ '…', '…' } } })),
         .keyboard => try replace(a, &file, "cmap", try characters(a, &.{&.{.{ ' ', '~' }}})),
+        .english => try replace(a, &file, "cmap", try characters(a, &.{&.{ .{ ' ', '~' }, .{ '…', '…' } }})),
         .amharic => try replace(a, &file, "cmap", try characters(a, &.{&.{.{ 'ሀ', 'ፚ' }}})),
         .chinese => try replace(a, &file, "cmap", try characters(a, &.{&chinese})),
     }

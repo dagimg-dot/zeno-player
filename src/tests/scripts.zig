@@ -1,4 +1,5 @@
 const std = @import("std");
+const nanoui = @import("nanoui");
 const system = @import("zeno-system");
 const Fixture = @import("Fixture.zig");
 const Folder = @import("Folder.zig");
@@ -112,4 +113,40 @@ test "names in Amharic are bold in the bold of their own font" {
     }
     // The other weights wait until something is written in them.
     try expect(db.loaded.count() <= 3);
+}
+
+test "letters come from the font chosen last, in a settings window opened again too" {
+    var folder: Folder = .init();
+    defer folder.deinit();
+    const fonts: FontFolder = try .init(&folder);
+    defer fonts.deinit();
+    try fonts.add(.{ .name = "Accents" });
+    try fonts.add(.{ .name = "Plain", .letters = .english });
+    var f: Fixture = undefined;
+    try f.initAt(1180, 700, try folder.home());
+    defer f.deinit();
+    f.state.installed_fonts.start();
+    try f.wait(Fixture.fontsKnown);
+
+    for ([_]bool{ false, true }) |again| {
+        // Where the first stood, as a real one may be.
+        if (again) {
+            f.settings.deinit();
+            try f.openSettings();
+        }
+        f.state.look.setFont("Accents");
+        f.dress();
+        try expect(f.state.script_fonts.covers(&f.settings.ctx, "é"));
+        // It has the letter itself: no other font was looked for.
+        try expect(!f.settings.text.db.found.contains(.{ .cp = 'é', .weight = 400 }));
+
+        f.state.look.setFont("Plain");
+        f.dress();
+        for ([_]*nanoui.ui.Tester{ &f.t, &f.settings }) |t| {
+            const db = &t.text.db;
+            try expect(f.state.script_fonts.covers(&t.ctx, "é"));
+            const face = (db.found.get(.{ .cp = 'é', .weight = 400 }) orelse null) orelse return error.NoFont;
+            try std.testing.expectEqualStrings("Accents 400", std.fs.path.stem(db.faces.items[face].path));
+        }
+    }
 }
