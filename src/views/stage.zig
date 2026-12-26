@@ -101,7 +101,7 @@ fn page(c: *ui.Context, s: *State, k: zeno_ui.Colors, stage: ui.Div) void {
 
 fn welcome(c: *ui.Context, s: *State, k: zeno_ui.Colors, stage: ui.Div, seconds: f32) void {
     page(c, s, k, stage);
-    const hint = "Drop videos or folders here";
+    const hint = "Drop videos, folders or links here";
     const last = s.queue.playlist.current != null;
     if (c.size.h >= logo_height) logo.opening(c, logo_side, seconds);
     if (last)

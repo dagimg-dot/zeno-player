@@ -17,9 +17,9 @@ pub fn begin(c: *const nanoui.ui.Context, keyboard: *bool) bool {
 
 /// Runs the commands of the keys that nothing drawn before took.
 pub fn handle(c: *nanoui.ui.Context, s: *State, typing: bool, keyboard: bool, escape: fn (s: *State) void) void {
-    // With Ctrl it isn't text, so it also works in a field.
+    // With Ctrl it isn't text, so it also works in a field, which only pastes.
     if (c.input.shortcut) |pressed| if (Command.forCtrl(pressed.key)) |command| {
-        if (c.shortcut(.{ .key = pressed.key, .cmd = true })) run(s, command);
+        if (!(typing and command == .open_link) and c.shortcut(.{ .key = pressed.key, .cmd = true })) run(s, command);
     };
     if (c.input.key) |key| switch (key) {
         .escape => if (typing) {

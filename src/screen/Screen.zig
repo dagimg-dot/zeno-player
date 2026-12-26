@@ -29,6 +29,7 @@ without_window: struct {
     title_bar: f32 = 0,
     full: bool = false,
     closed: bool = false,
+    copied: []const u8 = "",
     unseen_for: f64 = 0,
     picture: Picture = .current,
 } = .{},
@@ -80,6 +81,12 @@ pub fn moveDialog(s: *Screen) void {
 
 pub fn setTitle(s: *Screen, title: []const u8) void {
     if (s.window) |window| window.setTitle(title);
+}
+
+/// The text copied last, in any app, or null.
+pub fn copied(s: *const Screen, gpa: std.mem.Allocator) ?[]u8 {
+    if (s.window == null) return gpa.dupe(u8, s.without_window.copied) catch null;
+    return nanoui.clipboard.readText(gpa) catch null;
 }
 
 /// Calls back once, on the main thread, whether or not the window is in sight

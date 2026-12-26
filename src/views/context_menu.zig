@@ -27,6 +27,7 @@ pub fn draw(c: *ui.Context, s: *State, k: zeno_ui.Colors) void {
         .save_picture,
         null,
         .open_files,
+        .open_link,
         .add_subtitles,
         null,
         .playlist,

@@ -19,7 +19,7 @@ const groups = [_]Group{
     .{ .title = "Speed and repeat", .commands = &.{ .slower, .faster, .usual_speed, .frame_back, .frame_forward, .loop_begin, .loop_end, .loop_clear } },
     .{ .title = "Sound and subtitles", .commands = &.{ .volume_up, .volume_down, .mute, .next_audio, .next_subtitles, .subtitles_sooner, .subtitles_later, .subtitles_on_time } },
     .{ .title = "Window", .commands = &.{ .full_screen, .lock, .playlist, .settings, .subtitle_settings, .picture_settings, .timer, .appearance, .shortcuts } },
-    .{ .title = "Files", .commands = &.{ .open_files, .save_picture, .quit }, .also = .{ .label = "Take a file out of the playlist", .keys = &.{"Delete"} } },
+    .{ .title = "Files", .commands = &.{ .open_files, .open_link, .save_picture, .quit }, .also = .{ .label = "Take a file out of the playlist", .keys = &.{"Delete"} } },
 };
 
 pub fn draw(p: Page) void {

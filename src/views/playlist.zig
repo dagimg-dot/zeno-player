@@ -79,7 +79,7 @@ fn toPlaying(c: *ui.Context, s: *State) ?f32 {
 fn empty(c: *ui.Context, k: zeno_ui.Colors) void {
     const box = ui.div(c).column().wFull().grow().center().px(30);
     defer box.end();
-    ui.text(c, "Drop videos or folders here to add them.", .{ .size = zeno_ui.text_size.body, .color = k.secondary, .wrap = true });
+    ui.text(c, "Drop videos, folders or links here to add them.", .{ .size = zeno_ui.text_size.body, .color = k.secondary, .wrap = true });
 }
 
 /// True when the file is to be taken out.

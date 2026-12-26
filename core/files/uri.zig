@@ -4,6 +4,17 @@ pub fn isLink(path: []const u8) bool {
     return std.mem.indexOf(u8, path, "://") != null;
 }
 
+/// Of the links mpv knows, those that lead to another computer. The rest reach
+/// into this one, which is not for whoever made a link to say.
+const remote_schemes = [_][]const u8{ "http", "https", "ftp", "ftps", "rtmp", "rtmps", "rtsp", "rtsps", "rtp", "srt", "udp", "mms", "mmsh" };
+
+pub fn isRemote(link: []const u8) bool {
+    const scheme = link[0 .. std.mem.indexOf(u8, link, "://") orelse return false];
+    return for (remote_schemes) |one| {
+        if (std.ascii.eqlIgnoreCase(scheme, one)) break true;
+    } else false;
+}
+
 pub fn filePath(a: std.mem.Allocator, link: []const u8) error{OutOfMemory}!?[]u8 {
     const rest = std.mem.cutPrefix(u8, link, "file:") orelse return null;
     // file:///path, file://localhost/path or file:/path
@@ -83,6 +94,11 @@ test "a file link becomes its path, spaces and other scripts decoded" {
         defer a.free(path);
         try std.testing.expectEqualStrings(case[1], path);
     }
+}
+
+test "only links to other computers are remote" {
+    for ([_][]const u8{ "https://example.com/a.mkv", "HTTP://example.com", "rtsp://camera/1" }) |link| try std.testing.expect(isRemote(link));
+    for ([_][]const u8{ "file:///v/a.mkv", "edl:///v/a.mkv", "/v/http://a", "javascript:alert(1)", "example.com", "" }) |link| try std.testing.expect(!isRemote(link));
 }
 
 test "links that aren't files here are refused" {

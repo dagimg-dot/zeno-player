@@ -265,12 +265,12 @@ test "a slow drive with nothing to play on it says so, and one with something sa
     f.state.queue.tellOfOpening();
     f.t.advance(1.2);
     try expect(f.t.hasText("Opening far…"));
-    try expect(!f.t.hasText("Drop videos or folders here"));
+    try expect(!f.t.hasText("Drop videos, folders or links here"));
     try f.shoot("opening-far");
     try far.finish();
     try expectEqualStrings("Nothing to play in that", f.state.notices.warnings.items[0].title);
     f.t.settle(0.5);
-    try expect(f.t.hasText("Drop videos or folders here"));
+    try expect(f.t.hasText("Drop videos, folders or links here"));
 
     // By then something may have been found.
     try far.open("near", .replace);

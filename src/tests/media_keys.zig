@@ -139,7 +139,7 @@ test "the desktop is told a song's own name, but a video's file name" {
 
     // Taken out of the playlist, it plays on under its name.
     s.queue.remove(s.queue.playlist.current.?);
-    s.queue.finishRemoving();
+    s.queue.beforeFrame();
     try std.testing.expectEqualStrings("clip", desktop.facts(s).title.slice());
 }
 

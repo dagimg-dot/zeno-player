@@ -12,7 +12,7 @@ test "videos dropped on the window play sorted, and the panel lists them" {
     var f: Fixture = undefined;
     try f.init(1180, 700);
     defer f.deinit();
-    try expect(f.t.hasText("Drop videos or folders here"));
+    try expect(f.t.hasText("Drop videos, folders or links here"));
 
     f.t.drop(300, 300, links, "");
     try f.wait(Fixture.opened);

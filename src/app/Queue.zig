@@ -48,6 +48,8 @@ playlist: core.Playlist,
 thumbnails: Thumbnails,
 /// To be taken out before the next frame.
 removing: ?usize = null,
+/// What is copied is to be opened before the next frame.
+opening_copied: bool = false,
 failures: u8 = 0,
 files_opened: u32 = 0,
 
@@ -186,9 +188,27 @@ pub fn openLinks(q: *Queue, links: []const []const u8, how: How) void {
     var paths: std.ArrayList([]const u8) = .empty;
     for (links) |link| {
         const path = core.uri.filePath(a, link) catch return;
-        paths.append(a, path orelse continue) catch return;
+        paths.append(a, path orelse if (core.uri.isRemote(link)) link else continue) catch return;
     }
     q.open(paths.items, how);
+}
+
+/// Plays the links in the text copied last, once the frame that draws the
+/// names it frees is done with them.
+pub fn openCopied(q: *Queue) void {
+    q.opening_copied = true;
+    q.notices.screen.redraw();
+}
+
+fn openCopiedNow(q: *Queue) void {
+    const text = q.notices.screen.copied(q.gpa) orelse "";
+    defer q.gpa.free(text);
+    var links: std.ArrayList([]const u8) = .empty;
+    defer links.deinit(q.gpa);
+    var words = std.mem.tokenizeAny(u8, text, &std.ascii.whitespace);
+    while (words.next()) |word| if (core.uri.isRemote(word) or std.mem.startsWith(u8, word, "file://")) links.append(q.gpa, word) catch return;
+    if (links.items.len == 0) return q.notices.say("No link is copied", .{});
+    q.openLinks(links.items, .replace);
 }
 
 pub fn play(q: *Queue, i: usize) void {
@@ -260,7 +280,11 @@ pub fn setPaused(q: *Queue, paused: bool) void {
 pub fn failed(q: *Queue, why: []const u8) void {
     const path = q.playlist.currentPath() orelse return;
     var buf: [300]u8 = undefined;
-    q.notices.warn(std.fmt.bufPrint(&buf, "Couldn't play {s}", .{q.memory.names.of(path)}) catch "Couldn't play the file", why);
+    var more: [300]u8 = undefined;
+    // mpv finds the video on a page with it, and says no more than that it failed.
+    const is_page = core.uri.isRemote(path) and core.media.fileIn(path) == null and q.playback.player.loading;
+    const reason = if (is_page) std.fmt.bufPrint(&more, "Videos on pages like YouTube's need yt-dlp, up to date. mpv says: {s}.", .{why}) catch why else why;
+    q.notices.warn(std.fmt.bufPrint(&buf, "Couldn't play {s}", .{q.memory.names.of(path)}) catch "Couldn't play the file", reason);
     q.failures +|= 1;
     if (q.failures < most_failures) q.goOn();
 }
@@ -272,7 +296,16 @@ pub fn remove(q: *Queue, i: usize) void {
     q.notices.screen.redraw();
 }
 
-pub fn finishRemoving(q: *Queue) void {
+/// To be called before anything is drawn: what was asked for in the last frame.
+pub fn beforeFrame(q: *Queue) void {
+    if (q.opening_copied) {
+        q.opening_copied = false;
+        q.openCopiedNow();
+    }
+    q.finishRemoving();
+}
+
+fn finishRemoving(q: *Queue) void {
     const i = q.removing orelse return;
     q.removing = null;
     if (i >= q.playlist.paths.items.len) return;

@@ -19,7 +19,7 @@ const motion = zeno_ui.motion;
 
 pub fn window(s: *State, c: *ui.Context) void {
     s.frames += 1;
-    s.queue.finishRemoving();
+    s.queue.beforeFrame();
     if (!s.player.open) s.overlay.fileClosed();
     c.wants_moves = true;
     s.activity.pointer(c.input.mouse);

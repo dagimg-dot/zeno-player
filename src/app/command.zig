@@ -45,6 +45,7 @@ pub const Command = enum {
     appearance,
     shortcuts,
     open_files,
+    open_link,
     add_subtitles,
     quit,
 
@@ -86,6 +87,7 @@ pub const Command = enum {
             .appearance => "T",
             .shortcuts => "?",
             .open_files => "O",
+            .open_link => "Ctrl V",
             .add_subtitles => "",
             .quit => "Q",
         };
@@ -115,7 +117,7 @@ pub const Command = enum {
     pub fn forCtrl(char: u21) ?Command {
         for (std.enums.values(Command)) |command| {
             const with = std.mem.cutPrefix(u8, command.key(), "Ctrl ") orelse continue;
-            if (with[0] == char) return command;
+            if (std.ascii.toLower(with[0]) == char) return command;
         }
         return null;
     }
@@ -158,6 +160,7 @@ pub const Command = enum {
             .appearance => "Appearance",
             .shortcuts => "Keyboard shortcuts",
             .open_files => "Open files…",
+            .open_link => "Open copied link",
             .add_subtitles => "Add subtitle file…",
             .quit => "Quit",
         };
@@ -229,6 +232,7 @@ pub const Command = enum {
             .appearance => s.settings_window.toggle(.appearance),
             .shortcuts => s.settings_window.toggle(.shortcuts),
             .open_files => s.picker.show(.open_files),
+            .open_link => s.queue.openCopied(),
             .add_subtitles => s.picker.show(.add_subtitles),
             .quit => s.screen.close(),
         }
@@ -274,6 +278,7 @@ test "a key is known by its character or name, and Shift only where it matters" 
     try expectEqual(.shortcuts, Command.forKey("?", true));
     try expectEqual(.settings, Command.forCtrl(','));
     try expectEqual(.subtitles_sooner, Command.forKey(",", false));
+    try expectEqual(.open_link, Command.forCtrl('v'));
     try expectEqual(null, Command.forCtrl('n'));
     try expectEqual(.subtitles_on_time, Command.forKey("/", false));
     try expectEqual(null, Command.forKey("7", false));

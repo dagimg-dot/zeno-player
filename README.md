@@ -34,6 +34,7 @@ mpv plays the files. The window is drawn natively in Zig, over the video.</p>
 | | |
 |---|---|
 | **Playlist** | Drop files and folders on the window and they play in order, with episode 2 before episode 10. Open one video and the rest of its folder comes along. The playlist sits in a panel on the right, with a picture of each video, and can be saved. |
+| **Links** | Copy a link to a video and press `Ctrl V`, or drag it in from the browser. Videos on pages like YouTube's play too, with [yt-dlp](https://github.com/yt-dlp/yt-dlp) installed and up to date. |
 | **Seek preview** | Hover over the seek bar to see the picture at that moment, and the name of the chapter it is in. |
 | **Resume** | A video goes on from where you left it, and the last playlist is offered again when Zeno opens. |
 | **Subtitles** | Pick from those in the file and beside it, drop in another, and see each at once. Size, position, colour, font, edge and timing can be changed. A sample on the video shows the look while nobody speaks. The language you pick is used in the next video too. |
@@ -111,6 +112,7 @@ It runs in `/bin/sh`, with your rights. When it ends with an error, Zeno says so
 | `Alt Left`, `Alt Right` | In the settings: back to the last page, and forward again |
 | `U`, `I`, `B`, `T`, `?` | Straight to the subtitle settings, the picture, the timer, the appearance (themes and font), or this list |
 | `O` | Open files |
+| `Ctrl V` | Play the link you copied |
 | `Q` | Quit |
 | `Delete` | Take the file `Tab` is on out of the playlist |
 | `Tab` | Move between controls. The arrows then move the slider it is on |
