@@ -223,7 +223,7 @@ fn give(l: *Layer, slot: *Renderer.Slot, size: [2]i32) bool {
     d.request(l.viewport, protocol.wp_viewport.set_source, &.{ .{ .fixed = 0 }, .{ .fixed = 0 }, .{ .fixed = @floatFromInt(slot.look.width) }, .{ .fixed = @floatFromInt(slot.look.height) } });
     l.stretch(size);
     if (l.stats != null) l.askWhenPresented(onPresented);
-    if (l.visibility.gave(system.clock.now(l.io))) l.askForNext();
+    _ = l.askAlong();
     l.renderer.setSeen(l.visibility.seen);
     d.request(l.surface, protocol.wl_surface.commit, &.{});
     return true;
@@ -239,16 +239,21 @@ fn askWhenPresented(l: *Layer, comptime answer: fn (l: *Layer, e: client.Event) 
     l.display.request(l.globals.presentation, protocol.wp_presentation.feedback, &.{ .{ .object = l.surface }, .{ .new_id = id } });
 }
 
+/// With the next commit. True when there was something to ask.
+fn askAlong(l: *Layer) bool {
+    const questions = l.visibility.gave(system.clock.now(l.io));
+    if (questions.next) l.askForNext();
+    if (questions.shown) l.askWhenPresented(onShown);
+    return questions.next or questions.shown;
+}
+
 fn askForNext(l: *Layer) void {
     const id = l.display.make(client.handler(Layer, l, onNextWanted)) catch return;
     l.display.request(l.surface, protocol.wl_surface.frame, &.{.{ .new_id = id }});
-    if (!l.visibility.seen) l.askWhenPresented(onSeenAfterAll);
 }
 
 /// See `Screen.unseenFor`.
 pub fn unseenFor(l: *const Layer) f64 {
-    // Slow to ask and not showing it look the same without `onSeenAfterAll`.
-    if (l.globals.presentation == 0) return 0;
     return l.visibility.unseenFor(system.clock.now(l.io));
 }
 
@@ -260,8 +265,7 @@ pub fn show(l: *Layer, picture: Picture) void {
 
 /// Has the picture on screen asked after, when no other comes to be.
 fn askAgain(l: *Layer) void {
-    if (!l.visibility.gave(system.clock.now(l.io))) return;
-    l.askForNext();
+    if (!l.askAlong()) return;
     l.display.request(l.surface, protocol.wl_surface.commit, &.{});
     l.display.flush();
 }
@@ -300,11 +304,10 @@ fn onNextWanted(l: *Layer, _: client.Event) void {
     if (l.renderer.keeps()) l.askAgain() else l.renderer.drawAgain();
 }
 
-/// A compositor may show the window and still be slow to ask.
-fn onSeenAfterAll(l: *Layer, e: client.Event) void {
+fn onShown(l: *Layer, e: client.Event) void {
     if (e.opcode != protocol.wp_presentation_feedback.event.presented) return;
-    l.visibility.renew(system.clock.now(l.io));
-    if (l.seen_again) |callback| callback.run();
+    l.visibility.shown(system.clock.now(l.io));
+    if (!l.visibility.seen) if (l.seen_again) |callback| callback.run();
 }
 
 fn onPresented(l: *Layer, e: client.Event) void {
