@@ -53,6 +53,12 @@ ended: bool = false,
 open: bool = false,
 /// The file is open but nothing of it has been shown or heard yet.
 loading: bool = false,
+/// The video track it goes on without.
+left_out: ?i64 = null,
+/// It was asked for again, and mpv has made none of its pictures yet.
+catching_up: bool = false,
+/// The file is not to go on without it.
+needs_video: bool = false,
 
 tracks_arena: std.heap.ArenaAllocator,
 tracks: []const core.Track = &.{},
@@ -146,7 +152,10 @@ fn update(p: *Player, event: mpv.Event) void {
         .duration => |seconds| p.duration = plausible(seconds),
         .paused => |paused| p.paused = paused,
         .muted => |muted| p.muted = muted,
-        .width => |width| p.scale(mpv.scaling.wayFor(width)),
+        .width => |width| {
+            p.catching_up = false;
+            p.scale(mpv.scaling.wayFor(width));
+        },
         .subtitled => |real| {
             p.subtitle_sample.real = real;
             if (!real) p.subtitle_sample.gone = p.time;
@@ -162,7 +171,10 @@ fn update(p: *Player, event: mpv.Event) void {
             p.chapters = list.read(p.chapters_arena.allocator()) catch &.{};
         },
         // One that still opens can't have ended: the last one had.
-        .ended => |ended| if (!(ended and p.loading)) {
+        .ended => |ended| if (ended and p.left_out != null and p.time < p.duration - 1) {
+            // Only its sound has.
+            p.needs_video = true;
+        } else if (!(ended and p.loading)) {
             const before = p.ended;
             // Set first: the listener may open the next file.
             p.ended = ended;
@@ -216,6 +228,9 @@ pub fn load(p: *Player, path: [:0]const u8, options: LoadOptions) void {
     p.time = options.start;
     p.duration = 0;
     p.ended = false;
+    p.left_out = null;
+    p.catching_up = false;
+    p.needs_video = false;
     p.tags = .{};
     _ = p.tags_arena.reset(.retain_capacity);
     p.subtitle_language = .init(if (options.subtitles_off) "" else options.subtitle_language);
@@ -259,6 +274,32 @@ pub fn seekBy(p: *Player, seconds: i32) void {
     // Until mpv says so itself, so several quick ones add up on screen.
     const end = if (p.duration > 0) p.duration else std.math.inf(f64);
     p.time = std.math.clamp(p.time + @as(f64, @floatFromInt(seconds)), 0, end);
+}
+
+/// Whether the sound may go on alone for a while.
+pub fn canLeaveOutVideo(p: *const Player) bool {
+    return p.open and !p.loading and !p.paused and !p.ended and !p.needs_video and p.duration > 0;
+}
+
+/// Decoding pictures is nearly all the work of playing a film.
+pub fn leaveOutVideo(p: *Player) void {
+    p.left_out = p.client.spareVideo();
+    if (p.left_out != null) p.client.dropVideo() else p.needs_video = true;
+}
+
+pub fn bringBackVideo(p: *Player) void {
+    p.client.takeVideo(p.left_out orelse return);
+    p.left_out = null;
+    p.catching_up = true;
+    // mpv pauses at what it takes for the end.
+    if (p.needs_video) p.client.setPaused(false);
+}
+
+/// mpv takes a video back from its next picture on, for which a paused film
+/// would wait for ever. This has it show the one there is now, for which the
+/// sound waits.
+pub fn lookAgain(p: *Player) void {
+    p.client.readAgain();
 }
 
 pub fn step(p: *Player, direction: Direction) void {
