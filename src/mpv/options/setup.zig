@@ -35,3 +35,8 @@ pub const previews = [_]Option{
     .{ "sws-scaler", "fast-bilinear" },
     .{ "sws-allow-zimg", "no" },
 };
+
+/// How far a link is read past what a picture takes. mpv's own 4 MiB would be
+/// fetched for each, and most keyframes are far smaller. An mpv without curl
+/// doesn't know the option.
+pub const previews_ahead: Option = .{ "curl-buffer-size", "128KiB" };
