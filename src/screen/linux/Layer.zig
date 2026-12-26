@@ -1,10 +1,12 @@
 const std = @import("std");
+const core = @import("zeno-core");
 const nanoui = @import("nanoui");
 const system = @import("zeno-system");
 const Blur = @import("Blur.zig");
 const Blurred = @import("../Blurred.zig");
 const Globals = @import("Globals.zig");
 const Gpu = @import("Gpu.zig");
+const Picture = @import("../picture.zig").Picture;
 const Renderer = @import("Renderer.zig");
 const Stats = @import("../Stats.zig");
 const Visibility = @import("Visibility.zig");
@@ -47,6 +49,8 @@ travel: enum {
 arrived: bool = false,
 last_came: f64 = 0,
 visibility: Visibility = .{},
+/// Run when the video is seen again.
+seen_again: ?core.Callback = null,
 stats: ?Stats = null,
 shown_at: ?f64 = null,
 
@@ -147,7 +151,7 @@ pub fn showVideo(l: *Layer, place: nanoui.ui.Rect, blurred: ?Blurred) void {
 
     const size = sizeOf(place);
     if (size[0] <= 0 or size[1] <= 0) return;
-    l.asked = size;
+    if (!std.meta.eql(l.asked, size)) l.changeSize(size);
     l.across = l.window.width;
     l.renderer.ask(.{
         .width = l.pixels(size[0]),
@@ -156,6 +160,16 @@ pub fn showVideo(l: *Layer, place: nanoui.ui.Rect, blurred: ?Blurred) void {
         .room = @max(l.pixels(size[0]), l.pixels(@intFromFloat(l.window.width))),
         .blurred = if (blurred) |b| l.region(b) else null,
     });
+}
+
+fn changeSize(l: *Layer, size: [2]i32) void {
+    l.asked = size;
+    l.visibility.renew(system.clock.now(l.io));
+    if (!l.renderer.keeps()) return;
+    // Stretched, rather than beside what lies behind the window.
+    l.stretch(size);
+    l.shown = size;
+    l.display.request(l.surface, protocol.wl_surface.commit, &.{});
 }
 
 fn sizeOf(place: nanoui.ui.Rect) [2]i32 {
@@ -207,23 +221,49 @@ fn give(l: *Layer, slot: *Renderer.Slot, size: [2]i32) bool {
     d.request(l.surface, protocol.wl_surface.attach, &.{ .{ .object = slot.wl_buffer }, .{ .int = 0 }, .{ .int = 0 } });
     d.request(l.surface, protocol.wl_surface.damage_buffer, &.{ .{ .int = 0 }, .{ .int = 0 }, .{ .int = @intCast(b.width) }, .{ .int = @intCast(b.height) } });
     d.request(l.viewport, protocol.wp_viewport.set_source, &.{ .{ .fixed = 0 }, .{ .fixed = 0 }, .{ .fixed = @floatFromInt(slot.look.width) }, .{ .fixed = @floatFromInt(slot.look.height) } });
-    d.request(l.viewport, protocol.wp_viewport.set_destination, &.{ .{ .int = size[0] }, .{ .int = size[1] } });
-    if (l.stats != null) l.askWhenPresented();
+    l.stretch(size);
+    if (l.stats != null) l.askWhenPresented(onPresented);
     if (l.visibility.gave(system.clock.now(l.io))) l.askForNext();
     l.renderer.setSeen(l.visibility.seen);
     d.request(l.surface, protocol.wl_surface.commit, &.{});
     return true;
 }
 
-fn askWhenPresented(l: *Layer) void {
+fn stretch(l: *Layer, size: [2]i32) void {
+    l.display.request(l.viewport, protocol.wp_viewport.set_destination, &.{ .{ .int = size[0] }, .{ .int = size[1] } });
+}
+
+fn askWhenPresented(l: *Layer, comptime answer: fn (l: *Layer, e: client.Event) void) void {
     if (l.globals.presentation == 0) return;
-    const id = l.display.make(client.handler(Layer, l, onPresented)) catch return;
+    const id = l.display.make(client.handler(Layer, l, answer)) catch return;
     l.display.request(l.globals.presentation, protocol.wp_presentation.feedback, &.{ .{ .object = l.surface }, .{ .new_id = id } });
 }
 
 fn askForNext(l: *Layer) void {
     const id = l.display.make(client.handler(Layer, l, onNextWanted)) catch return;
     l.display.request(l.surface, protocol.wl_surface.frame, &.{.{ .new_id = id }});
+    if (!l.visibility.seen) l.askWhenPresented(onSeenAfterAll);
+}
+
+/// See `Screen.unseenFor`.
+pub fn unseenFor(l: *const Layer) f64 {
+    // Slow to ask and not showing it look the same without `onSeenAfterAll`.
+    if (l.globals.presentation == 0) return 0;
+    return l.visibility.unseenFor(system.clock.now(l.io));
+}
+
+/// See `Screen.show`.
+pub fn show(l: *Layer, picture: Picture) void {
+    l.renderer.show(picture);
+    if (picture == .last) l.askAgain();
+}
+
+/// Has the picture on screen asked after, when no other comes to be.
+fn askAgain(l: *Layer) void {
+    if (!l.visibility.gave(system.clock.now(l.io))) return;
+    l.askForNext();
+    l.display.request(l.surface, protocol.wl_surface.commit, &.{});
+    l.display.flush();
 }
 
 fn import(l: *Layer, b: *Gpu.Buffer) !u32 {
@@ -248,10 +288,23 @@ fn onRelease(l: *Layer, e: client.Event) void {
 }
 
 fn onNextWanted(l: *Layer, _: client.Event) void {
+    const was_seen = l.visibility.seen;
     l.visibility.asked(system.clock.now(l.io));
+    if (l.visibility.seen) {
+        l.renderer.setSeen(true);
+        if (!was_seen) if (l.seen_again) |callback| callback.run();
+        return;
+    }
     // Out of sight still gets a picture now and then: how soon it is asked
     // after tells when the window is back.
-    if (l.visibility.seen) l.renderer.setSeen(true) else l.renderer.drawAgain();
+    if (l.renderer.keeps()) l.askAgain() else l.renderer.drawAgain();
+}
+
+/// A compositor may show the window and still be slow to ask.
+fn onSeenAfterAll(l: *Layer, e: client.Event) void {
+    if (e.opcode != protocol.wp_presentation_feedback.event.presented) return;
+    l.visibility.renew(system.clock.now(l.io));
+    if (l.seen_again) |callback| callback.run();
 }
 
 fn onPresented(l: *Layer, e: client.Event) void {

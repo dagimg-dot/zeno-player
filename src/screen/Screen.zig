@@ -5,6 +5,7 @@ const mpv = @import("zeno-mpv");
 const nanoui = @import("nanoui");
 const Blurred = @import("Blurred.zig");
 const Dialog = @import("Dialog.zig");
+const Picture = @import("picture.zig").Picture;
 const Stats = @import("Stats.zig");
 const Trouble = @import("Trouble.zig").Trouble;
 const onMain = @import("main_thread.zig").onMain;
@@ -28,6 +29,8 @@ without_window: struct {
     title_bar: f32 = 0,
     full: bool = false,
     closed: bool = false,
+    unseen_for: f64 = 0,
+    picture: Picture = .current,
 } = .{},
 
 /// `s` must stay where it is until `detach`.
@@ -122,6 +125,23 @@ pub fn showVideo(s: *Screen, at: nanoui.ui.Rect, blurred: ?Blurred) void {
     if (s.window != null) s.backend.showVideo(at, blurred);
 }
 
+/// Seconds nobody has seen the video, as when the window is on another
+/// workspace. It takes a moment to notice.
+pub fn unseenFor(s: *const Screen) f64 {
+    return if (s.window != null) s.backend.unseenFor() else s.without_window.unseen_for;
+}
+
+/// `callback` is run on the main thread when that is over.
+pub fn onSeenAgain(s: *Screen, callback: core.Callback) void {
+    if (s.window != null) s.backend.onSeenAgain(callback);
+}
+
+/// mpv has nothing but black to show once it is told to make no pictures, so
+/// the screen is told first.
+pub fn show(s: *Screen, picture: Picture) void {
+    if (s.window != null) s.backend.show(picture) else s.without_window.picture = picture;
+}
+
 pub fn hidePointer(s: *Screen, hidden: bool) void {
     if (s.window != null) s.backend.hidePointer(hidden);
 }
@@ -149,6 +169,7 @@ test "a screen without a window takes everything" {
     s.showVideo(wanted, null);
     s.hidePointer(true);
     s.keepAwake(true);
+    s.show(.last);
     s.measure();
     s.detach();
     try std.testing.expectEqual(0, s.stats().drawn);

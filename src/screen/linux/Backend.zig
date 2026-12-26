@@ -1,4 +1,5 @@
 const std = @import("std");
+const core = @import("zeno-core");
 const mpv = @import("zeno-mpv");
 const nanoui = @import("nanoui");
 const system = @import("zeno-system");
@@ -6,6 +7,7 @@ const Blurred = @import("../Blurred.zig");
 const Globals = @import("Globals.zig");
 const KeepAwake = @import("KeepAwake.zig");
 const Layer = @import("Layer.zig");
+const Picture = @import("../picture.zig").Picture;
 const Pointer = @import("Pointer.zig");
 const RenderNodes = @import("RenderNodes.zig");
 const protocol = @import("protocol.zig");
@@ -88,6 +90,18 @@ pub fn videoAt(b: *Backend, wanted: nanoui.ui.Rect, moving: bool) nanoui.ui.Rect
 
 pub fn showVideo(b: *Backend, at: nanoui.ui.Rect, blurred: ?Blurred) void {
     if (b.trouble == null) b.layer.showVideo(at, blurred);
+}
+
+pub fn unseenFor(b: *const Backend) f64 {
+    return if (b.trouble == null) b.layer.unseenFor() else 0;
+}
+
+pub fn onSeenAgain(b: *Backend, callback: core.Callback) void {
+    if (b.trouble == null) b.layer.seen_again = callback;
+}
+
+pub fn show(b: *Backend, picture: Picture) void {
+    if (b.trouble == null) b.layer.show(picture);
 }
 
 pub fn hidePointer(b: *Backend, hidden: bool) void {
